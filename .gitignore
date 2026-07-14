@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+
+# Environment secrets
+.env
+.env.local
+.env.*.local
+
+# Tooling artifacts (not project source)
+.remember/
+.playwright-mcp/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Stray log files from test/build runs
+*.log
+
+# Worktrees
+.worktrees/
+.claude/worktrees/

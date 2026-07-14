@@ -1,0 +1,186 @@
+import { Response } from 'express';
+import { z } from 'zod';
+import { prisma } from '../lib/prisma';
+import { AuthenticatedRequest } from '../middleware/auth';
+import { VISIBLE_SUBSCRIPTION_STATUSES } from './workers.controller';
+
+const createJobPostSchema = z
+  .object({
+    categoryId: z.string().uuid(),
+    title: z.string().min(3),
+    description: z.string().min(3),
+    photoUrls: z.array(z.string().url()).optional(),
+    address: z.string().min(3),
+    areaLabel: z.string().min(2),
+    urgency: z.enum(['ASAP', 'THIS_WEEK', 'FLEXIBLE']),
+    budgetMode: z.enum(['OPEN_TO_QUOTES', 'SET_RANGE']),
+    budgetMin: z.number().positive().optional(),
+    budgetMax: z.number().positive().optional(),
+  })
+  .refine(
+    (data) =>
+      data.budgetMode !== 'SET_RANGE' ||
+      (data.budgetMin !== undefined && data.budgetMax !== undefined && data.budgetMin <= data.budgetMax),
+    {
+      message: 'budgetMin and budgetMax are required and budgetMin must be <= budgetMax when budgetMode is SET_RANGE',
+      path: ['budgetMin'],
+    }
+  );
+
+export async function createJobPost(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const clientId = req.user?.userId;
+  if (!clientId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  if (req.user?.role === 'ADMIN') {
+    res.status(400).json({ error: 'Admin accounts cannot post jobs' });
+    return;
+  }
+
+  const parseResult = createJobPostSchema.safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(400).json({ error: parseResult.error.flatten().fieldErrors });
+    return;
+  }
+
+  const { categoryId, budgetMode, budgetMin, budgetMax, photoUrls, ...rest } = parseResult.data;
+
+  const category = await prisma.category.findUnique({ where: { id: categoryId } });
+  if (!category || !category.active) {
+    res.status(400).json({ error: 'categoryId does not match an existing category' });
+    return;
+  }
+
+  const jobPost = await prisma.jobPost.create({
+    data: {
+      clientId,
+      categoryId,
+      budgetMode,
+      budgetMin: budgetMode === 'SET_RANGE' ? budgetMin : null,
+      budgetMax: budgetMode === 'SET_RANGE' ? budgetMax : null,
+      photoUrls: photoUrls ?? [],
+      ...rest,
+    },
+  });
+
+  res.status(201).json(jobPost);
+}
+
+export async function listJobBoard(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const workerId = req.user?.userId;
+  if (!workerId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const workerProfile = await prisma.workerProfile.findUnique({
+    where: { userId: workerId },
+    include: { user: { select: { suspended: true } } },
+  });
+
+  if (
+    !workerProfile ||
+    workerProfile.verificationStatus !== 'APPROVED' ||
+    !VISIBLE_SUBSCRIPTION_STATUSES.includes(workerProfile.subscriptionStatus) ||
+    workerProfile.user.suspended
+  ) {
+    res.status(403).json({ error: 'Only verified, active workers can browse the Job Board' });
+    return;
+  }
+
+  const jobPosts = await prisma.jobPost.findMany({
+    where: { status: 'ACTIVE', categoryId: workerProfile.categoryId },
+    orderBy: { createdAt: 'desc' },
+    include: { offers: { where: { workerId }, select: { id: true } } },
+  });
+
+  const result = jobPosts.map((jp) => {
+    const { address, offers, ...publicFields } = jp;
+    return { ...publicFields, hasOffered: offers.length > 0 };
+  });
+
+  res.status(200).json({ jobPosts: result });
+}
+
+export async function getJobPost(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const { id } = req.params;
+  const jobPost = await prisma.jobPost.findUnique({
+    where: { id },
+    include: {
+      offers: {
+        orderBy: { createdAt: 'asc' },
+        include: { worker: { select: { fullName: true, avatarUrl: true } } },
+      },
+    },
+  });
+
+  if (!jobPost) {
+    res.status(404).json({ error: 'Job post not found' });
+    return;
+  }
+
+  if (jobPost.clientId === userId) {
+    res.status(200).json(jobPost);
+    return;
+  }
+
+  const workerProfile = await prisma.workerProfile.findUnique({
+    where: { userId },
+    include: { user: { select: { suspended: true } } },
+  });
+
+  const isGatedWorker =
+    !!workerProfile &&
+    workerProfile.verificationStatus === 'APPROVED' &&
+    VISIBLE_SUBSCRIPTION_STATUSES.includes(workerProfile.subscriptionStatus) &&
+    !workerProfile.user.suspended;
+
+  if (!isGatedWorker) {
+    res.status(403).json({ error: 'You do not have access to this job post' });
+    return;
+  }
+
+  // Workers never see the address (revealed only after their offer is
+  // accepted) or the list of competing offers -- only whether they
+  // personally have already offered.
+  const { address, offers, ...publicJobPost } = jobPost;
+  res.status(200).json({ ...publicJobPost, hasOffered: offers.some((o) => o.workerId === userId) });
+}
+
+export async function cancelJobPost(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const { id } = req.params;
+  const jobPost = await prisma.jobPost.findUnique({ where: { id } });
+
+  if (!jobPost) {
+    res.status(404).json({ error: 'Job post not found' });
+    return;
+  }
+
+  if (jobPost.clientId !== userId) {
+    res.status(403).json({ error: 'Only the client who posted this job can cancel it' });
+    return;
+  }
+
+  if (jobPost.status !== 'ACTIVE') {
+    res.status(409).json({ error: `Cannot cancel a job post with status ${jobPost.status}` });
+    return;
+  }
+
+  const updated = await prisma.jobPost.update({ where: { id }, data: { status: 'CANCELLED' } });
+
+  res.status(200).json(updated);
+}

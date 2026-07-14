@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "design-app",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--yes", "serve", "Design", "-l", "5500"],
+      "port": 5500
+    }
+  ]
+}

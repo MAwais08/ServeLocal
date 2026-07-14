@@ -1,0 +1,637 @@
+import request from 'supertest';
+import { createApp } from '../src/app';
+import { prisma } from '../src/lib/prisma';
+
+const app = createApp();
+const clientEmail = 'booking-client@example.com';
+const workerEmail = 'booking-worker@example.com';
+
+async function createClientAndToken(): Promise<string> {
+  const res = await request(app).post('/api/auth/signup').send({
+    email: clientEmail,
+    password: 'supersecret123',
+    fullName: 'Booking Client',
+    phone: '+15555550038',
+  });
+  return res.body.token;
+}
+
+async function createWorkerUserId(): Promise<string> {
+  const signupRes = await request(app).post('/api/auth/signup').send({
+    email: workerEmail,
+    password: 'supersecret123',
+    fullName: 'Booking Worker',
+    phone: '+15555550039',
+  });
+  const workerToken = signupRes.body.token;
+  const category = await prisma.category.findUniqueOrThrow({ where: { name: 'Plumbing' } });
+
+  await request(app)
+    .post('/api/workers/profile')
+    .set('Authorization', `Bearer ${workerToken}`)
+    .send({ categoryId: category.id, trade: 'Master Plumber', visitFee: 75 });
+
+  return signupRes.body.user.id;
+}
+
+describe('POST /api/bookings', () => {
+  afterEach(async () => {
+    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
+    await prisma.user.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  it('creates a booking for the authenticated client', async () => {
+    const token = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+
+    const response = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        workerId,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St, San Francisco',
+        description: 'Kitchen sink is leaking',
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.status).toBe('PENDING');
+    expect(response.body.workerId).toBe(workerId);
+  });
+
+  it('rejects booking a workerId that has no worker profile', async () => {
+    const token = await createClientAndToken();
+
+    const response = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        workerId: '00000000-0000-0000-0000-000000000000',
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St, San Francisco',
+        description: 'Kitchen sink is leaking',
+      });
+
+    expect(response.status).toBe(404);
+  });
+
+  it('rejects invalid input', async () => {
+    const token = await createClientAndToken();
+
+    const response = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ workerId: 'not-a-uuid', scheduledAt: 'not-a-date', address: '', description: '' });
+
+    expect(response.status).toBe(400);
+  });
+
+  it('rejects a worker attempting to book themselves', async () => {
+    const workerId = await createWorkerUserId();
+    const workerToken = await loginAndGetToken(workerEmail);
+
+    const response = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({
+        workerId,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St, San Francisco',
+        description: 'Kitchen sink is leaking',
+      });
+
+    expect(response.status).toBe(400);
+  });
+});
+
+describe('GET /api/bookings/mine', () => {
+  afterEach(async () => {
+    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
+    await prisma.user.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+  });
+
+  it(
+    'lists only the authenticated client\'s bookings, filtered by status group',
+    async () => {
+      const token = await createClientAndToken();
+      const workerId = await createWorkerUserId();
+
+      await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          workerId,
+          scheduledAt: '2026-08-01T09:00:00.000Z',
+          address: '142 Market St',
+          description: 'Leak',
+        });
+
+      const upcoming = await request(app)
+        .get('/api/bookings/mine?status=upcoming')
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(upcoming.status).toBe(200);
+      expect(upcoming.body.bookings).toHaveLength(1);
+
+      const past = await request(app)
+        .get('/api/bookings/mine?status=past')
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(past.status).toBe(200);
+      expect(past.body.bookings).toHaveLength(0);
+    }
+  );
+});
+
+describe('GET /api/bookings/:id', () => {
+  afterEach(async () => {
+    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
+    await prisma.user.deleteMany({ where: { email: { in: [clientEmail, workerEmail, 'booking-outsider@example.com'] } } });
+  });
+
+  it('returns the booking to its own client', async () => {
+    const token = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+
+    const created = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        workerId,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St',
+        description: 'Leak',
+      });
+
+    const response = await request(app)
+      .get(`/api/bookings/${created.body.id}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.id).toBe(created.body.id);
+  });
+
+  it(
+    'rejects a request from a user who is neither the client nor the worker',
+    async () => {
+      const token = await createClientAndToken();
+      const workerId = await createWorkerUserId();
+
+      const created = await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          workerId,
+          scheduledAt: '2026-08-01T09:00:00.000Z',
+          address: '142 Market St',
+          description: 'Leak',
+        });
+
+      const outsiderSignup = await request(app).post('/api/auth/signup').send({
+        email: 'booking-outsider@example.com',
+        password: 'supersecret123',
+        fullName: 'Outsider',
+    phone: '+15555550040',
+  });
+
+      expect(outsiderSignup.status).toBe(201);
+      const outsiderToken = outsiderSignup.body.token;
+
+      const response = await request(app)
+        .get(`/api/bookings/${created.body.id}`)
+        .set('Authorization', `Bearer ${outsiderToken}`);
+
+      expect(response.status).toBe(403);
+    }
+  );
+});
+
+describe('POST /api/bookings/:id/cancel', () => {
+  afterEach(async () => {
+    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
+    await prisma.user.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+  });
+
+  it('cancels a pending booking for its own client', async () => {
+    const token = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+
+    const created = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        workerId,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St',
+        description: 'Leak',
+      });
+
+    const response = await request(app)
+      .post(`/api/bookings/${created.body.id}/cancel`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe('CANCELLED');
+  });
+
+  it(
+    'rejects cancelling someone else\'s booking',
+    async () => {
+      const token = await createClientAndToken();
+      const workerId = await createWorkerUserId();
+
+      const created = await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          workerId,
+          scheduledAt: '2026-08-01T09:00:00.000Z',
+          address: '142 Market St',
+          description: 'Leak',
+        });
+
+      const outsiderSignup = await request(app).post('/api/auth/signup').send({
+        email: 'booking-cancel-outsider@example.com',
+        password: 'supersecret123',
+        fullName: 'Outsider',
+    phone: '+15555550041',
+  });
+
+      const response = await request(app)
+        .post(`/api/bookings/${created.body.id}/cancel`)
+        .set('Authorization', `Bearer ${outsiderSignup.body.token}`);
+
+      expect(response.status).toBe(403);
+
+      await prisma.user.deleteMany({ where: { email: 'booking-cancel-outsider@example.com' } });
+    }
+  );
+
+  it(
+    'rejects cancelling an already-cancelled booking',
+    async () => {
+      const token = await createClientAndToken();
+      const workerId = await createWorkerUserId();
+
+      const created = await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          workerId,
+          scheduledAt: '2026-08-01T09:00:00.000Z',
+          address: '142 Market St',
+          description: 'Leak',
+        });
+
+      await request(app)
+        .post(`/api/bookings/${created.body.id}/cancel`)
+        .set('Authorization', `Bearer ${token}`);
+
+      const response = await request(app)
+        .post(`/api/bookings/${created.body.id}/cancel`)
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(response.status).toBe(409);
+    }
+  );
+});
+
+async function loginAndGetToken(email: string): Promise<string> {
+  const res = await request(app).post('/api/auth/login').send({ email, password: 'supersecret123' });
+  return res.body.token;
+}
+
+describe('GET /api/bookings/worker/mine', () => {
+  afterEach(async () => {
+    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
+    await prisma.user.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+  });
+
+  it(
+    "lists only the authenticated worker's jobs, filtered by status group",
+    async () => {
+      const clientToken = await createClientAndToken();
+      const workerId = await createWorkerUserId();
+      const workerToken = await loginAndGetToken(workerEmail);
+
+      await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${clientToken}`)
+        .send({
+          workerId,
+          scheduledAt: '2026-08-01T09:00:00.000Z',
+          address: '142 Market St',
+          description: 'Leak',
+        });
+
+      const pending = await request(app)
+        .get('/api/bookings/worker/mine?status=pending')
+        .set('Authorization', `Bearer ${workerToken}`);
+
+      expect(pending.status).toBe(200);
+      expect(pending.body.bookings).toHaveLength(1);
+
+      const upcoming = await request(app)
+        .get('/api/bookings/worker/mine?status=upcoming')
+        .set('Authorization', `Bearer ${workerToken}`);
+
+      expect(upcoming.status).toBe(200);
+      expect(upcoming.body.bookings).toHaveLength(0);
+
+      const completed = await request(app)
+        .get('/api/bookings/worker/mine?status=completed')
+        .set('Authorization', `Bearer ${workerToken}`);
+
+      expect(completed.status).toBe(200);
+      expect(completed.body.bookings).toHaveLength(0);
+    }
+  );
+
+  it('does not return another worker\'s jobs', async () => {
+    const clientToken = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+
+    await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({
+        workerId,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St',
+        description: 'Leak',
+      });
+
+    const outsiderSignup = await request(app).post('/api/auth/signup').send({
+      email: 'booking-worker-outsider@example.com',
+      password: 'supersecret123',
+      fullName: 'Outsider',
+    phone: '+15555550042',
+  });
+
+    const response = await request(app)
+      .get('/api/bookings/worker/mine?status=pending')
+      .set('Authorization', `Bearer ${outsiderSignup.body.token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.bookings).toHaveLength(0);
+
+    await prisma.user.deleteMany({ where: { email: 'booking-worker-outsider@example.com' } });
+  });
+});
+
+describe('POST /api/bookings/:id/accept', () => {
+  afterEach(async () => {
+    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
+    await prisma.user.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+  });
+
+  it('confirms a pending booking for its assigned worker', async () => {
+    const clientToken = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+    const workerToken = await loginAndGetToken(workerEmail);
+
+    const created = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({
+        workerId,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St',
+        description: 'Leak',
+      });
+
+    const response = await request(app)
+      .post(`/api/bookings/${created.body.id}/accept`)
+      .set('Authorization', `Bearer ${workerToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe('CONFIRMED');
+  });
+
+  it('rejects accept from a user who is not the assigned worker', async () => {
+    const clientToken = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+
+    const created = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({
+        workerId,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St',
+        description: 'Leak',
+      });
+
+    const response = await request(app)
+      .post(`/api/bookings/${created.body.id}/accept`)
+      .set('Authorization', `Bearer ${clientToken}`);
+
+    expect(response.status).toBe(403);
+  });
+
+  it('rejects accepting an already-confirmed booking', async () => {
+    const clientToken = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+    const workerToken = await loginAndGetToken(workerEmail);
+
+    const created = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({
+        workerId,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St',
+        description: 'Leak',
+      });
+
+    await request(app)
+      .post(`/api/bookings/${created.body.id}/accept`)
+      .set('Authorization', `Bearer ${workerToken}`);
+
+    const response = await request(app)
+      .post(`/api/bookings/${created.body.id}/accept`)
+      .set('Authorization', `Bearer ${workerToken}`);
+
+    expect(response.status).toBe(409);
+  });
+});
+
+describe('POST /api/bookings/:id/decline', () => {
+  afterEach(async () => {
+    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
+    await prisma.user.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+  });
+
+  it('cancels a pending booking when declined by its assigned worker', async () => {
+    const clientToken = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+    const workerToken = await loginAndGetToken(workerEmail);
+
+    const created = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({
+        workerId,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St',
+        description: 'Leak',
+      });
+
+    const response = await request(app)
+      .post(`/api/bookings/${created.body.id}/decline`)
+      .set('Authorization', `Bearer ${workerToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe('CANCELLED');
+  });
+
+  it('rejects decline from a user who is not the assigned worker', async () => {
+    const clientToken = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+
+    const created = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({
+        workerId,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St',
+        description: 'Leak',
+      });
+
+    const response = await request(app)
+      .post(`/api/bookings/${created.body.id}/decline`)
+      .set('Authorization', `Bearer ${clientToken}`);
+
+    expect(response.status).toBe(403);
+  });
+
+  it('rejects declining a booking that is already confirmed', async () => {
+    const clientToken = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+    const workerToken = await loginAndGetToken(workerEmail);
+
+    const created = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({
+        workerId,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St',
+        description: 'Leak',
+      });
+
+    await request(app)
+      .post(`/api/bookings/${created.body.id}/accept`)
+      .set('Authorization', `Bearer ${workerToken}`);
+
+    const response = await request(app)
+      .post(`/api/bookings/${created.body.id}/decline`)
+      .set('Authorization', `Bearer ${workerToken}`);
+
+    expect(response.status).toBe(409);
+  });
+});
+
+describe('POST /api/bookings/:id/complete', () => {
+  afterEach(async () => {
+    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
+    await prisma.user.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+  });
+
+  async function createConfirmedBooking(): Promise<{ bookingId: string; workerToken: string; clientToken: string }> {
+    const clientToken = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+    const workerToken = await loginAndGetToken(workerEmail);
+
+    const created = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({
+        workerId,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St',
+        description: 'Leak',
+      });
+
+    await request(app)
+      .post(`/api/bookings/${created.body.id}/accept`)
+      .set('Authorization', `Bearer ${workerToken}`);
+
+    return { bookingId: created.body.id, workerToken, clientToken };
+  }
+
+  it('completes a confirmed booking and records the amount collected', async () => {
+    const { bookingId, workerToken } = await createConfirmedBooking();
+
+    const response = await request(app)
+      .post(`/api/bookings/${bookingId}/complete`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ finalAmount: 170, cashConfirmed: true });
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe('COMPLETED');
+    expect(Number(response.body.finalAmount)).toBe(170);
+    expect(response.body.cashConfirmed).toBe(true);
+  });
+
+  it('rejects completion when cashConfirmed is false', async () => {
+    const { bookingId, workerToken } = await createConfirmedBooking();
+
+    const response = await request(app)
+      .post(`/api/bookings/${bookingId}/complete`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ finalAmount: 170, cashConfirmed: false });
+
+    expect(response.status).toBe(400);
+  });
+
+  it('rejects completion from a user who is not the assigned worker', async () => {
+    const { bookingId, clientToken } = await createConfirmedBooking();
+
+    const response = await request(app)
+      .post(`/api/bookings/${bookingId}/complete`)
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({ finalAmount: 170, cashConfirmed: true });
+
+    expect(response.status).toBe(403);
+  });
+
+  it('rejects completing a booking that is still pending', async () => {
+    const clientToken = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+    const workerToken = await loginAndGetToken(workerEmail);
+
+    const created = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({
+        workerId,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St',
+        description: 'Leak',
+      });
+
+    const response = await request(app)
+      .post(`/api/bookings/${created.body.id}/complete`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ finalAmount: 170, cashConfirmed: true });
+
+    expect(response.status).toBe(409);
+  });
+
+  it('rejects a finalAmount exceeding the Decimal(10,2) column max', async () => {
+    const { bookingId, workerToken } = await createConfirmedBooking();
+
+    const response = await request(app)
+      .post(`/api/bookings/${bookingId}/complete`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ finalAmount: 100000000, cashConfirmed: true });
+
+    expect(response.status).toBe(400);
+  });
+});

@@ -1,0 +1,574 @@
+import request from 'supertest';
+import { createApp } from '../src/app';
+import { prisma } from '../src/lib/prisma';
+
+jest.mock('../src/services/stripe.service', () => ({
+  createCustomer: jest.fn().mockResolvedValue('cus_test123'),
+  createCheckoutSession: jest.fn().mockResolvedValue('https://checkout.stripe.com/test-session'),
+  constructWebhookEvent: jest.fn(),
+  cancelAtPeriodEnd: jest.fn().mockResolvedValue({}),
+}));
+
+import * as stripeService from '../src/services/stripe.service';
+
+const app = createApp();
+const email = 'subscription-worker@example.com';
+
+async function getPlumbingCategoryId(): Promise<string> {
+  const category = await prisma.category.findUniqueOrThrow({ where: { name: 'Plumbing' } });
+  return category.id;
+}
+
+describe('POST /api/subscriptions/checkout', () => {
+  let token: string;
+
+  beforeEach(async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker',
+    phone: '+15555550051',
+  });
+    token = signupResponse.body.token;
+    jest.clearAllMocks();
+  });
+
+  afterEach(async () => {
+    await prisma.user.deleteMany({ where: { email } });
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  it('creates a Stripe customer and returns a checkout URL for a worker with no existing customer', async () => {
+    const categoryId = await getPlumbingCategoryId();
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+    const response = await request(app)
+      .post('/api/subscriptions/checkout')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.checkoutUrl).toBe('https://checkout.stripe.com/test-session');
+    expect(stripeService.createCustomer).toHaveBeenCalledTimes(1);
+  });
+
+  it('reuses an existing Stripe customer on a second checkout attempt', async () => {
+    const categoryId = await getPlumbingCategoryId();
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+    await request(app).post('/api/subscriptions/checkout').set('Authorization', `Bearer ${token}`);
+    jest.clearAllMocks();
+
+    const response = await request(app)
+      .post('/api/subscriptions/checkout')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(stripeService.createCustomer).not.toHaveBeenCalled();
+    expect(stripeService.createCheckoutSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects checkout for a user with no worker profile', async () => {
+    const response = await request(app)
+      .post('/api/subscriptions/checkout')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(404);
+  });
+
+  it('rejects unauthenticated requests', async () => {
+    const response = await request(app).post('/api/subscriptions/checkout');
+
+    expect(response.status).toBe(401);
+  });
+});
+
+describe('POST /api/subscriptions/webhook', () => {
+  afterEach(async () => {
+    await prisma.workerProfile.deleteMany({ where: { user: { email } } });
+    await prisma.user.deleteMany({ where: { email } });
+  });
+
+  it('activates a trial on checkout.session.completed', async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker',
+    phone: '+15555550052',
+  });
+    const workerUserId = signupResponse.body.user.id;
+    const categoryId = await getPlumbingCategoryId();
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${signupResponse.body.token}`)
+      .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+    (stripeService.constructWebhookEvent as jest.Mock).mockReturnValue({
+      type: 'checkout.session.completed',
+      data: { object: { client_reference_id: workerUserId, subscription: 'sub_test123' } },
+    });
+
+    const response = await request(app)
+      .post('/api/subscriptions/webhook')
+      .set('Stripe-Signature', 'test-signature')
+      .set('Content-Type', 'application/json')
+      .send(Buffer.from('{}'));
+
+    expect(response.status).toBe(200);
+
+    const profile = await prisma.workerProfile.findUnique({ where: { userId: workerUserId } });
+    expect(profile?.stripeSubscriptionId).toBe('sub_test123');
+    expect(profile?.subscriptionStatus).toBe('TRIALING');
+  });
+
+  it('updates status on customer.subscription.updated', async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker',
+    phone: '+15555550053',
+  });
+    const workerUserId = signupResponse.body.user.id;
+    const categoryId = await getPlumbingCategoryId();
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${signupResponse.body.token}`)
+      .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+    await prisma.workerProfile.update({
+      where: { userId: workerUserId },
+      data: { stripeSubscriptionId: 'sub_test456', subscriptionStatus: 'TRIALING' },
+    });
+
+    const periodEndSeconds = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
+    (stripeService.constructWebhookEvent as jest.Mock).mockReturnValue({
+      type: 'customer.subscription.updated',
+      data: { object: { id: 'sub_test456', status: 'active', current_period_end: periodEndSeconds } },
+    });
+
+    const response = await request(app)
+      .post('/api/subscriptions/webhook')
+      .set('Stripe-Signature', 'test-signature')
+      .set('Content-Type', 'application/json')
+      .send(Buffer.from('{}'));
+
+    expect(response.status).toBe(200);
+
+    const profile = await prisma.workerProfile.findUnique({ where: { userId: workerUserId } });
+    expect(profile?.subscriptionStatus).toBe('ACTIVE');
+    expect(profile?.currentPeriodEnd).not.toBeNull();
+  });
+
+  it('marks the subscription cancelled on customer.subscription.deleted', async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker',
+    phone: '+15555550054',
+  });
+    const workerUserId = signupResponse.body.user.id;
+    const categoryId = await getPlumbingCategoryId();
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${signupResponse.body.token}`)
+      .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+    await prisma.workerProfile.update({
+      where: { userId: workerUserId },
+      data: { stripeSubscriptionId: 'sub_test789', subscriptionStatus: 'ACTIVE' },
+    });
+
+    (stripeService.constructWebhookEvent as jest.Mock).mockReturnValue({
+      type: 'customer.subscription.deleted',
+      data: { object: { id: 'sub_test789', status: 'canceled', current_period_end: Math.floor(Date.now() / 1000) } },
+    });
+
+    const response = await request(app)
+      .post('/api/subscriptions/webhook')
+      .set('Stripe-Signature', 'test-signature')
+      .set('Content-Type', 'application/json')
+      .send(Buffer.from('{}'));
+
+    expect(response.status).toBe(200);
+
+    const profile = await prisma.workerProfile.findUnique({ where: { userId: workerUserId } });
+    expect(profile?.subscriptionStatus).toBe('CANCELLED');
+  });
+
+  it('rejects a webhook request with an invalid signature', async () => {
+    (stripeService.constructWebhookEvent as jest.Mock).mockImplementation(() => {
+      throw new Error('Invalid signature');
+    });
+
+    const response = await request(app)
+      .post('/api/subscriptions/webhook')
+      .set('Stripe-Signature', 'bad-signature')
+      .set('Content-Type', 'application/json')
+      .send(Buffer.from('{}'));
+
+    expect(response.status).toBe(400);
+  });
+
+  it('rejects a webhook request with no Stripe-Signature header', async () => {
+    const response = await request(app)
+      .post('/api/subscriptions/webhook')
+      .set('Content-Type', 'application/json')
+      .send(Buffer.from('{}'));
+
+    expect(response.status).toBe(400);
+  });
+});
+
+describe('GET /api/subscriptions/me', () => {
+  afterEach(async () => {
+    await prisma.user.deleteMany({ where: { email } });
+  });
+
+  it("returns the authenticated worker's subscription status", async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker',
+    phone: '+15555550055',
+  });
+    const token = signupResponse.body.token;
+    const categoryId = await getPlumbingCategoryId();
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+    const response = await request(app).get('/api/subscriptions/me').set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.subscriptionStatus).toBe('INACTIVE');
+    expect(response.body.currentPeriodEnd).toBeNull();
+  });
+
+  it('rejects a user with no worker profile', async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker',
+    phone: '+15555550056',
+  });
+
+    const response = await request(app)
+      .get('/api/subscriptions/me')
+      .set('Authorization', `Bearer ${signupResponse.body.token}`);
+
+    expect(response.status).toBe(404);
+  });
+
+  it('rejects unauthenticated requests', async () => {
+    const response = await request(app).get('/api/subscriptions/me');
+
+    expect(response.status).toBe(401);
+  });
+});
+
+describe('POST /api/subscriptions/webhook — invoices', () => {
+  afterEach(async () => {
+    await prisma.invoice.deleteMany({ where: { workerProfile: { user: { email } } } });
+    await prisma.workerProfile.deleteMany({ where: { user: { email } } });
+    await prisma.user.deleteMany({ where: { email } });
+  });
+
+  it('records a paid invoice on invoice.paid', async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker',
+    phone: '+15555550057',
+  });
+    const workerUserId = signupResponse.body.user.id;
+    const categoryId = await getPlumbingCategoryId();
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${signupResponse.body.token}`)
+      .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+    await prisma.workerProfile.update({
+      where: { userId: workerUserId },
+      data: { stripeSubscriptionId: 'sub_invoice_test', subscriptionStatus: 'ACTIVE' },
+    });
+
+    (stripeService.constructWebhookEvent as jest.Mock).mockReturnValue({
+      type: 'invoice.paid',
+      data: { object: { id: 'in_test123', subscription: 'sub_invoice_test', amount_paid: 500, amount_due: 500 } },
+    });
+
+    const response = await request(app)
+      .post('/api/subscriptions/webhook')
+      .set('Stripe-Signature', 'test-signature')
+      .set('Content-Type', 'application/json')
+      .send(Buffer.from('{}'));
+
+    expect(response.status).toBe(200);
+
+    const profile = await prisma.workerProfile.findUnique({ where: { userId: workerUserId } });
+    const invoice = await prisma.invoice.findUnique({ where: { stripeInvoiceId: 'in_test123' } });
+    expect(invoice).not.toBeNull();
+    expect(invoice?.workerProfileId).toBe(profile?.id);
+    expect(Number(invoice?.amount)).toBe(5);
+    expect(invoice?.status).toBe('PAID');
+  });
+
+  it('records a failed invoice on invoice.payment_failed', async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker',
+    phone: '+15555550058',
+  });
+    const workerUserId = signupResponse.body.user.id;
+    const categoryId = await getPlumbingCategoryId();
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${signupResponse.body.token}`)
+      .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+    await prisma.workerProfile.update({
+      where: { userId: workerUserId },
+      data: { stripeSubscriptionId: 'sub_invoice_fail_test', subscriptionStatus: 'ACTIVE' },
+    });
+
+    (stripeService.constructWebhookEvent as jest.Mock).mockReturnValue({
+      type: 'invoice.payment_failed',
+      data: {
+        object: { id: 'in_test456', subscription: 'sub_invoice_fail_test', amount_paid: 0, amount_due: 500 },
+      },
+    });
+
+    const response = await request(app)
+      .post('/api/subscriptions/webhook')
+      .set('Stripe-Signature', 'test-signature')
+      .set('Content-Type', 'application/json')
+      .send(Buffer.from('{}'));
+
+    expect(response.status).toBe(200);
+
+    const invoice = await prisma.invoice.findUnique({ where: { stripeInvoiceId: 'in_test456' } });
+    expect(invoice?.status).toBe('FAILED');
+    expect(Number(invoice?.amount)).toBe(5);
+  });
+
+  it('does not create a duplicate invoice for a repeated webhook event (idempotency)', async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker',
+    phone: '+15555550059',
+  });
+    const workerUserId = signupResponse.body.user.id;
+    const categoryId = await getPlumbingCategoryId();
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${signupResponse.body.token}`)
+      .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+    await prisma.workerProfile.update({
+      where: { userId: workerUserId },
+      data: { stripeSubscriptionId: 'sub_invoice_dup_test', subscriptionStatus: 'ACTIVE' },
+    });
+
+    (stripeService.constructWebhookEvent as jest.Mock).mockReturnValue({
+      type: 'invoice.paid',
+      data: { object: { id: 'in_dup_test', subscription: 'sub_invoice_dup_test', amount_paid: 500, amount_due: 500 } },
+    });
+
+    await request(app)
+      .post('/api/subscriptions/webhook')
+      .set('Stripe-Signature', 'test-signature')
+      .set('Content-Type', 'application/json')
+      .send(Buffer.from('{}'));
+
+    const response = await request(app)
+      .post('/api/subscriptions/webhook')
+      .set('Stripe-Signature', 'test-signature')
+      .set('Content-Type', 'application/json')
+      .send(Buffer.from('{}'));
+
+    expect(response.status).toBe(200);
+
+    const invoices = await prisma.invoice.findMany({ where: { stripeInvoiceId: 'in_dup_test' } });
+    expect(invoices).toHaveLength(1);
+  });
+});
+
+describe('GET /api/subscriptions/invoices', () => {
+  afterEach(async () => {
+    await prisma.invoice.deleteMany({ where: { workerProfile: { user: { email } } } });
+    await prisma.workerProfile.deleteMany({ where: { user: { email } } });
+    await prisma.user.deleteMany({ where: { email } });
+  });
+
+  it("lists the authenticated worker's billing history, newest first", async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker',
+    phone: '+15555550060',
+  });
+    const token = signupResponse.body.token;
+    const workerUserId = signupResponse.body.user.id;
+    const categoryId = await getPlumbingCategoryId();
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+    await prisma.workerProfile.update({
+      where: { userId: workerUserId },
+      data: { stripeSubscriptionId: 'sub_list_invoices_test', subscriptionStatus: 'ACTIVE' },
+    });
+
+    (stripeService.constructWebhookEvent as jest.Mock).mockReturnValueOnce({
+      type: 'invoice.paid',
+      data: {
+        object: { id: 'in_list_1', subscription: 'sub_list_invoices_test', amount_paid: 500, amount_due: 500 },
+      },
+    });
+    await request(app)
+      .post('/api/subscriptions/webhook')
+      .set('Stripe-Signature', 'test-signature')
+      .set('Content-Type', 'application/json')
+      .send(Buffer.from('{}'));
+
+    (stripeService.constructWebhookEvent as jest.Mock).mockReturnValueOnce({
+      type: 'invoice.paid',
+      data: {
+        object: { id: 'in_list_2', subscription: 'sub_list_invoices_test', amount_paid: 500, amount_due: 500 },
+      },
+    });
+    await request(app)
+      .post('/api/subscriptions/webhook')
+      .set('Stripe-Signature', 'test-signature')
+      .set('Content-Type', 'application/json')
+      .send(Buffer.from('{}'));
+
+    const response = await request(app)
+      .get('/api/subscriptions/invoices')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.invoices).toHaveLength(2);
+    expect(response.body.page).toBe(1);
+    expect(response.body.limit).toBe(20);
+  });
+
+  it('returns an empty list for a worker with no invoices', async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker',
+    phone: '+15555550061',
+  });
+    const token = signupResponse.body.token;
+    const categoryId = await getPlumbingCategoryId();
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+    const response = await request(app)
+      .get('/api/subscriptions/invoices')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.invoices).toEqual([]);
+  });
+
+  it('rejects a user with no worker profile', async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker',
+    phone: '+15555550062',
+  });
+
+    const response = await request(app)
+      .get('/api/subscriptions/invoices')
+      .set('Authorization', `Bearer ${signupResponse.body.token}`);
+
+    expect(response.status).toBe(404);
+  });
+});
+
+describe('POST /api/subscriptions/cancel', () => {
+  afterEach(async () => {
+    await prisma.user.deleteMany({ where: { email } });
+  });
+
+  it('cancels an active subscription at period end', async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker',
+    phone: '+15555550063',
+  });
+    const token = signupResponse.body.token;
+    const workerUserId = signupResponse.body.user.id;
+    const categoryId = await getPlumbingCategoryId();
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+    await prisma.workerProfile.update({
+      where: { userId: workerUserId },
+      data: { stripeSubscriptionId: 'sub_cancel_test', subscriptionStatus: 'ACTIVE' },
+    });
+
+    const response = await request(app)
+      .post('/api/subscriptions/cancel')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(stripeService.cancelAtPeriodEnd).toHaveBeenCalledWith('sub_cancel_test');
+  });
+
+  it('rejects cancellation when there is no active subscription', async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker',
+    phone: '+15555550064',
+  });
+    const token = signupResponse.body.token;
+    const categoryId = await getPlumbingCategoryId();
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+    const response = await request(app)
+      .post('/api/subscriptions/cancel')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(409);
+  });
+
+  it('rejects a user with no worker profile', async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker',
+    phone: '+15555550065',
+  });
+
+    const response = await request(app)
+      .post('/api/subscriptions/cancel')
+      .set('Authorization', `Bearer ${signupResponse.body.token}`);
+
+    expect(response.status).toBe(404);
+  });
+});
