@@ -22,9 +22,9 @@ class ClientInboxScreen extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: const [
-                  Icon(Icons.chat_bubble_outline_rounded, size: 48, color: AppColors.lightTextTertiary),
+                  Icon(Icons.chat_bubble_outline_rounded, size: 48, color: AppColors.textTertiary),
                   SizedBox(height: 12),
-                  Text('No messages yet', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.lightTextSecondary)),
+                  Text('No messages yet', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
                 ],
               ),
             )
@@ -60,7 +60,7 @@ class ClientInboxScreen extends StatelessWidget {
                       ),
                       Text(
                         conv.time,
-                        style: const TextStyle(fontSize: 11, color: AppColors.lightTextTertiary),
+                        style: const TextStyle(fontSize: 11, color: AppColors.textTertiary),
                       ),
                     ],
                   ),
@@ -71,7 +71,7 @@ class ClientInboxScreen extends StatelessWidget {
                           conv.lastMessage,
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: conv.unreadCount > 0 ? AppColors.lightTextPrimary : AppColors.lightTextSecondary,
+                            color: conv.unreadCount > 0 ? AppColors.textPrimary : AppColors.textSecondary,
                             fontWeight: conv.unreadCount > 0 ? FontWeight.bold : FontWeight.normal,
                           ),
                           maxLines: 1,
@@ -156,7 +156,7 @@ class _ClientChatScreenState extends State<ClientChatScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(_conv.name, style: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold, fontSize: 16)),
-            Text(_conv.trade, style: const TextStyle(fontSize: 11, color: AppColors.lightTextSecondary)),
+            Text(_conv.trade, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
           ],
         ),
         backgroundColor: Colors.white,
@@ -213,7 +213,7 @@ class _ClientChatScreenState extends State<ClientChatScreen> {
                           msg.text,
                           style: TextStyle(
                             fontSize: 14,
-                            color: isMe ? Colors.white : AppColors.lightTextPrimary,
+                            color: isMe ? Colors.white : AppColors.textPrimary,
                             height: 1.35,
                           ),
                         ),
@@ -222,7 +222,7 @@ class _ClientChatScreenState extends State<ClientChatScreen> {
                           msg.time,
                           style: TextStyle(
                             fontSize: 9.5,
-                            color: isMe ? Colors.white70 : AppColors.lightTextTertiary,
+                            color: isMe ? Colors.white70 : AppColors.textTertiary,
                           ),
                         ),
                       ],
@@ -254,7 +254,7 @@ class _ClientChatScreenState extends State<ClientChatScreen> {
                       decoration: const InputDecoration(
                         hintText: 'Type a message...',
                         border: InputBorder.none,
-                        hintStyle: TextStyle(color: AppColors.lightTextTertiary, fontSize: 14),
+                        hintStyle: TextStyle(color: AppColors.textTertiary, fontSize: 14),
                       ),
                       onSubmitted: (_) => _send(),
                     ),
@@ -305,12 +305,12 @@ class _ClientChatScreenState extends State<ClientChatScreen> {
             const SizedBox(height: 10),
             Text(
               msg.cardTitle ?? 'Booking Confirmed',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5, color: AppColors.lightTextPrimary),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5, color: AppColors.textPrimary),
             ),
             const SizedBox(height: 4),
             Text(
               msg.cardDetails ?? 'Confirmed appointment details.',
-              style: const TextStyle(fontSize: 12, color: AppColors.lightTextSecondary),
+              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
               textAlign: TextAlign.center,
             ),
           ],
@@ -359,7 +359,7 @@ class _ClientRateReviewScreenState extends State<ClientRateReviewScreen> {
             const SizedBox(height: 6),
             const Text(
               'Your feedback helps pros build their reputation and helps others make informed choices.',
-              style: TextStyle(fontSize: 13.5, color: AppColors.lightTextSecondary),
+              style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 26),

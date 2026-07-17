@@ -13,7 +13,7 @@ class ClientNavigationShell extends StatelessWidget {
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           border: const Border(
-            top: BorderSide(color: AppColors.lightBorder, width: 1),
+            top: BorderSide(color: AppColors.border, width: 1),
           ),
           boxShadow: [
             BoxShadow(
@@ -29,7 +29,7 @@ class ClientNavigationShell extends StatelessWidget {
           type: BottomNavigationBarType.fixed,
           backgroundColor: Colors.white,
           selectedItemColor: AppColors.teal,
-          unselectedItemColor: AppColors.lightTextTertiary,
+          unselectedItemColor: AppColors.textTertiary,
           selectedFontSize: 11,
           unselectedFontSize: 11,
           selectedLabelStyle: const TextStyle(
@@ -96,7 +96,7 @@ class WorkerNavigationShell extends StatelessWidget {
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           border: const Border(
-            top: BorderSide(color: AppColors.lightBorder, width: 1),
+            top: BorderSide(color: AppColors.border, width: 1),
           ),
           boxShadow: [
             BoxShadow(
@@ -112,7 +112,7 @@ class WorkerNavigationShell extends StatelessWidget {
           type: BottomNavigationBarType.fixed,
           backgroundColor: Colors.white,
           selectedItemColor: AppColors.teal,
-          unselectedItemColor: AppColors.lightTextTertiary,
+          unselectedItemColor: AppColors.textTertiary,
           selectedFontSize: 11,
           unselectedFontSize: 11,
           selectedLabelStyle: const TextStyle(

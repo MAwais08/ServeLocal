@@ -63,7 +63,7 @@ class ClientAccountScreen extends ConsumerWidget {
                         'jenna.torres@email.com',
                         style: TextStyle(
                           fontSize: 13.5,
-                          color: AppColors.lightTextSecondary,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
@@ -103,7 +103,7 @@ class ClientAccountScreen extends ConsumerWidget {
                   ),
                   const Divider(
                     height: 1,
-                    color: AppColors.lightBorder,
+                    color: AppColors.border,
                     indent: 20,
                     endIndent: 20,
                   ),
@@ -145,18 +145,18 @@ class ClientAccountScreen extends ConsumerWidget {
   }) {
     return ListTile(
       onTap: onTap,
-      leading: Icon(icon, color: textColor ?? AppColors.lightTextSecondary),
+      leading: Icon(icon, color: textColor ?? AppColors.textSecondary),
       title: Text(
         title,
         style: TextStyle(
           fontSize: 14.5,
           fontWeight: FontWeight.w600,
-          color: textColor ?? AppColors.lightTextPrimary,
+          color: textColor ?? AppColors.textPrimary,
         ),
       ),
       trailing: const Icon(
         Icons.chevron_right_rounded,
-        color: AppColors.lightTextTertiary,
+        color: AppColors.textTertiary,
       ),
     );
   }
@@ -186,7 +186,7 @@ class ClientMyBookingsScreen extends StatelessWidget {
           elevation: 0.5,
           bottom: const TabBar(
             labelColor: AppColors.teal,
-            unselectedLabelColor: AppColors.lightTextSecondary,
+            unselectedLabelColor: AppColors.textSecondary,
             indicatorColor: AppColors.teal,
             labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
             tabs: [
@@ -225,14 +225,14 @@ class ClientMyBookingsScreen extends StatelessWidget {
             Icon(
               Icons.calendar_today_rounded,
               size: 48,
-              color: AppColors.lightTextTertiary,
+              color: AppColors.textTertiary,
             ),
             SizedBox(height: 12),
             Text(
               'No bookings found',
               style: TextStyle(
                 fontWeight: FontWeight.bold,
-                color: AppColors.lightTextSecondary,
+                color: AppColors.textSecondary,
               ),
             ),
           ],
@@ -293,7 +293,7 @@ class ClientMyBookingsScreen extends StatelessWidget {
                             b.trade,
                             style: const TextStyle(
                               fontSize: 12.5,
-                              color: AppColors.lightTextSecondary,
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ],
@@ -319,7 +319,7 @@ class ClientMyBookingsScreen extends StatelessWidget {
                         style: TextStyle(
                           color: b.status == 'active'
                               ? AppColors.teal
-                              : AppColors.lightTextSecondary,
+                              : AppColors.textSecondary,
                           fontWeight: FontWeight.bold,
                           fontSize: 11,
                         ),
@@ -327,13 +327,13 @@ class ClientMyBookingsScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                const Divider(height: 24, color: AppColors.lightBorder),
+                const Divider(height: 24, color: AppColors.border),
                 Row(
                   children: [
                     const Icon(
                       Icons.calendar_today_rounded,
                       size: 14,
-                      color: AppColors.lightTextTertiary,
+                      color: AppColors.textTertiary,
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -341,7 +341,7 @@ class ClientMyBookingsScreen extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.lightTextSecondary,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     const Spacer(),
@@ -483,7 +483,7 @@ class ClientBookingDetailScreen extends StatelessWidget {
                           b.trade,
                           style: const TextStyle(
                             fontSize: 12,
-                            color: AppColors.lightTextSecondary,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ],
@@ -522,11 +522,11 @@ class ClientBookingDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   _buildSummaryInfo('Date & Time', '${b.date} at ${b.time}'),
-                  const Divider(height: 24, color: AppColors.lightBorder),
+                  const Divider(height: 24, color: AppColors.border),
                   _buildSummaryInfo('Address', b.address),
-                  const Divider(height: 24, color: AppColors.lightBorder),
+                  const Divider(height: 24, color: AppColors.border),
                   _buildSummaryInfo('Job Details', b.jobDetails),
-                  const Divider(height: 24, color: AppColors.lightBorder),
+                  const Divider(height: 24, color: AppColors.border),
                   _buildSummaryInfo(
                     'Payment Estimate',
                     '\$${b.amount.toStringAsFixed(0)} (Cash directly to pro)',
@@ -643,8 +643,8 @@ class ClientBookingDetailScreen extends StatelessWidget {
                   fontWeight: FontWeight.bold,
                   fontSize: 13.5,
                   color: isCompleted
-                      ? AppColors.lightTextPrimary
-                      : AppColors.lightTextTertiary,
+                      ? AppColors.textPrimary
+                      : AppColors.textTertiary,
                 ),
               ),
               const SizedBox(height: 2),
@@ -652,7 +652,7 @@ class ClientBookingDetailScreen extends StatelessWidget {
                 desc,
                 style: const TextStyle(
                   fontSize: 12,
-                  color: AppColors.lightTextSecondary,
+                  color: AppColors.textSecondary,
                 ),
               ),
               const SizedBox(height: 12),
@@ -671,7 +671,7 @@ class ClientBookingDetailScreen extends StatelessWidget {
           label,
           style: const TextStyle(
             fontSize: 12,
-            color: AppColors.lightTextTertiary,
+            color: AppColors.textTertiary,
             fontWeight: FontWeight.w500,
           ),
         ),
@@ -681,7 +681,7 @@ class ClientBookingDetailScreen extends StatelessWidget {
           style: const TextStyle(
             fontWeight: FontWeight.w600,
             fontSize: 13.5,
-            color: AppColors.lightTextPrimary,
+            color: AppColors.textPrimary,
           ),
         ),
       ],
@@ -759,7 +759,7 @@ class ClientFavouritesScreen extends StatelessWidget {
                           w.trade,
                           style: const TextStyle(
                             fontSize: 12,
-                            color: AppColors.lightTextSecondary,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ],
@@ -817,14 +817,14 @@ class ClientNotificationsScreen extends StatelessWidget {
                   Icon(
                     Icons.notifications_none_rounded,
                     size: 48,
-                    color: AppColors.lightTextTertiary,
+                    color: AppColors.textTertiary,
                   ),
                   SizedBox(height: 12),
                   Text(
                     'No new notifications',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: AppColors.lightTextSecondary,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
@@ -862,7 +862,7 @@ class ClientNotificationsScreen extends StatelessWidget {
                           n.body,
                           style: const TextStyle(
                             fontSize: 12.5,
-                            color: AppColors.lightTextSecondary,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -870,7 +870,7 @@ class ClientNotificationsScreen extends StatelessWidget {
                           n.time,
                           style: const TextStyle(
                             fontSize: 10,
-                            color: AppColors.lightTextTertiary,
+                            color: AppColors.textTertiary,
                           ),
                         ),
                       ],
@@ -938,7 +938,7 @@ class ClientHelpScreen extends StatelessWidget {
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 13.5,
-                  color: AppColors.lightTextPrimary,
+                  color: AppColors.textPrimary,
                 ),
               ),
               children: [
@@ -948,7 +948,7 @@ class ClientHelpScreen extends StatelessWidget {
                     faq['a']!,
                     style: const TextStyle(
                       fontSize: 12.5,
-                      color: AppColors.lightTextSecondary,
+                      color: AppColors.textSecondary,
                       height: 1.45,
                     ),
                   ),

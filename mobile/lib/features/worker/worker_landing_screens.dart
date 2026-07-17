@@ -13,7 +13,7 @@ class WorkerLandingScreen extends StatelessWidget {
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.lightTextPrimary),
+          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
           onPressed: () => context.go('/welcome'),
         ),
       ),
@@ -40,7 +40,7 @@ class WorkerLandingScreen extends StatelessWidget {
                   fontFamily: 'Poppins',
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.lightTextPrimary,
+                  color: AppColors.textPrimary,
                   height: 1.25,
                 ),
                 textAlign: TextAlign.center,
@@ -50,7 +50,7 @@ class WorkerLandingScreen extends StatelessWidget {
                 'ServLocal never takes commissions. You keep every dollar client pays you directly.',
                 style: TextStyle(
                   fontSize: 14.5,
-                  color: AppColors.lightTextSecondary,
+                  color: AppColors.textSecondary,
                   height: 1.45,
                 ),
                 textAlign: TextAlign.center,
@@ -75,14 +75,14 @@ class WorkerLandingScreen extends StatelessWidget {
                         ),
                         Text(
                           ' / month',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.lightTextSecondary),
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
                     const Text('Flat Monthly Membership Fee', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
                     const SizedBox(height: 14),
-                    const Divider(height: 1, color: AppColors.lightBorder),
+                    const Divider(height: 1, color: AppColors.border),
                     const SizedBox(height: 14),
                     _buildFeatureRow('🔧 List unlimited services'),
                     const SizedBox(height: 8),
@@ -127,7 +127,7 @@ class WorkerLandingScreen extends StatelessWidget {
       children: [
         Text(
           text,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.lightTextSecondary),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
         ),
       ],
     );
@@ -275,7 +275,7 @@ class _WorkerRegisterScreenState extends State<WorkerRegisterScreen> {
           Container(
             decoration: const BoxDecoration(
               color: Colors.white,
-              border: Border(top: BorderSide(color: AppColors.lightBorder, width: 1)),
+              border: Border(top: BorderSide(color: AppColors.border, width: 1)),
             ),
             padding: const EdgeInsets.all(20),
             child: FilledButton(
@@ -341,13 +341,13 @@ class WorkerChoosePlanScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: const [
                       Text('\$5', style: TextStyle(fontFamily: 'Poppins', fontSize: 44, fontWeight: FontWeight.w800, color: AppColors.teal)),
-                      Text(' / month', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.lightTextSecondary)),
+                      Text(' / month', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  const Text('Unlimited bookings. 100% direct payouts.', style: TextStyle(fontSize: 13.5, color: AppColors.lightTextSecondary)),
+                  const Text('Unlimited bookings. 100% direct payouts.', style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary)),
                   const SizedBox(height: 20),
-                  const Divider(height: 1, color: AppColors.lightBorder),
+                  const Divider(height: 1, color: AppColors.border),
                   const SizedBox(height: 20),
                   _buildBullet('✅ Get listed in explore results'),
                   const SizedBox(height: 10),
@@ -373,7 +373,7 @@ class WorkerChoosePlanScreen extends StatelessWidget {
             const SizedBox(height: 14),
             const Text(
               'Secure subscription billing powered by Stripe. Cancel anytime.',
-              style: TextStyle(fontSize: 11.5, color: AppColors.lightTextTertiary),
+              style: TextStyle(fontSize: 11.5, color: AppColors.textTertiary),
               textAlign: TextAlign.center,
             ),
           ],
@@ -385,7 +385,7 @@ class WorkerChoosePlanScreen extends StatelessWidget {
   Widget _buildBullet(String text) {
     return Row(
       children: [
-        Text(text, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: AppColors.lightTextPrimary)),
+        Text(text, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: AppColors.textPrimary)),
       ],
     );
   }
@@ -423,7 +423,7 @@ class WorkerLiveScreen extends StatelessWidget {
                   fontFamily: 'Poppins',
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.lightTextPrimary,
+                  color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 10),
@@ -431,7 +431,7 @@ class WorkerLiveScreen extends StatelessWidget {
                 'Your pro profile is active and visible to nearby clients. Start accepting service requests on your dashboard.',
                 style: TextStyle(
                   fontSize: 14.5,
-                  color: AppColors.lightTextSecondary,
+                  color: AppColors.textSecondary,
                   height: 1.45,
                 ),
                 textAlign: TextAlign.center,

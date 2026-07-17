@@ -17,7 +17,7 @@ class ServLocalApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'ServLocal',
       theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
+      themeMode: ThemeMode.light,
       routerConfig: router,
     );
   }

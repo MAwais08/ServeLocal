@@ -24,7 +24,7 @@ class ClientHomeScreen extends StatelessWidget {
                       'Good morning 👋',
                       style: TextStyle(
                         fontSize: 15,
-                        color: AppColors.lightTextSecondary,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -34,7 +34,7 @@ class ClientHomeScreen extends StatelessWidget {
                         fontFamily: 'Poppins',
                         fontSize: 26,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.lightTextPrimary,
+                        color: AppColors.textPrimary,
                         height: 1.2,
                         letterSpacing: -0.5,
                       ),
@@ -52,12 +52,12 @@ class ClientHomeScreen extends StatelessWidget {
                         ),
                         child: Row(
                           children: const [
-                            Icon(Icons.search_rounded, color: AppColors.lightTextTertiary, size: 20),
+                            Icon(Icons.search_rounded, color: AppColors.textTertiary, size: 20),
                             SizedBox(width: 10),
                             Text(
                               'Find a plumber, electrician...',
                               style: TextStyle(
-                                color: AppColors.lightTextTertiary,
+                                color: AppColors.textTertiary,
                                 fontSize: 15,
                               ),
                             ),
@@ -153,7 +153,7 @@ class ClientHomeScreen extends StatelessWidget {
                             fontFamily: 'Poppins',
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.lightTextPrimary,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         GestureDetector(
@@ -265,14 +265,14 @@ class ClientHomeScreen extends StatelessWidget {
                                     fontFamily: 'Poppins',
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.lightTextPrimary,
+                                    color: AppColors.textPrimary,
                                   ),
                                 ),
                                 Text(
                                   'Pros on call right now',
                                   style: TextStyle(
                                     fontSize: 12.5,
-                                    color: AppColors.lightTextSecondary,
+                                    color: AppColors.textSecondary,
                                   ),
                                 ),
                               ],
@@ -282,7 +282,7 @@ class ClientHomeScreen extends StatelessWidget {
                             '›',
                             style: TextStyle(
                               fontSize: 18,
-                              color: AppColors.lightTextTertiary,
+                              color: AppColors.textTertiary,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -330,14 +330,14 @@ class ClientHomeScreen extends StatelessWidget {
                                       fontFamily: 'Poppins',
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
-                                      color: AppColors.lightTextPrimary,
+                                      color: AppColors.textPrimary,
                                     ),
                                   ),
                                   Text(
                                     'Describe it once — verified pros send offers',
                                     style: TextStyle(
                                       fontSize: 12.5,
-                                      color: AppColors.lightTextSecondary,
+                                      color: AppColors.textSecondary,
                                     ),
                                   ),
                                 ],
@@ -373,7 +373,7 @@ class ClientHomeScreen extends StatelessWidget {
                             fontFamily: 'Poppins',
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.lightTextPrimary,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         Text(
@@ -452,7 +452,7 @@ class ClientHomeScreen extends StatelessWidget {
                                             fontFamily: 'Poppins',
                                             fontWeight: FontWeight.w700,
                                             fontSize: 15,
-                                            color: AppColors.lightTextPrimary,
+                                            color: AppColors.textPrimary,
                                           ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
@@ -461,7 +461,7 @@ class ClientHomeScreen extends StatelessWidget {
                                           worker.trade,
                                           style: const TextStyle(
                                             fontSize: 12.5,
-                                            color: AppColors.lightTextSecondary,
+                                            color: AppColors.textSecondary,
                                           ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
@@ -476,7 +476,7 @@ class ClientHomeScreen extends StatelessWidget {
                                                 style: const TextStyle(
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w600,
-                                                  color: AppColors.lightTextSecondary,
+                                                  color: AppColors.textSecondary,
                                                 ),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
@@ -501,7 +501,7 @@ class ClientHomeScreen extends StatelessWidget {
                                               'visit fee',
                                               style: TextStyle(
                                                 fontSize: 12,
-                                                color: AppColors.lightTextTertiary,
+                                                color: AppColors.textTertiary,
                                               ),
                                             ),
                                           ],
@@ -527,7 +527,7 @@ class ClientHomeScreen extends StatelessWidget {
                             fontFamily: 'Poppins',
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.lightTextPrimary,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         Text(
@@ -563,7 +563,7 @@ class ClientHomeScreen extends StatelessWidget {
                             fontFamily: 'Poppins',
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.lightTextPrimary,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         Text(
@@ -672,7 +672,7 @@ class ClientHomeScreen extends StatelessWidget {
               trade,
               style: const TextStyle(
                 fontSize: 11.5,
-                color: AppColors.lightTextSecondary,
+                color: AppColors.textSecondary,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -763,7 +763,7 @@ class ClientHomeScreen extends StatelessWidget {
                         trade,
                         style: const TextStyle(
                           fontSize: 11.5,
-                          color: AppColors.lightTextSecondary,
+                          color: AppColors.textSecondary,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

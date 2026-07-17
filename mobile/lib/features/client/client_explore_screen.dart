@@ -71,7 +71,7 @@ class ClientCategoriesScreen extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.lightTextPrimary,
+                      color: AppColors.textPrimary,
                     ),
                     textAlign: TextAlign.center,
                     maxLines: 2,
@@ -131,13 +131,13 @@ class _ClientExploreScreenState extends State<ClientExploreScreen> {
                     ),
                     child: Row(
                       children: const [
-                        Icon(Icons.search_rounded, color: AppColors.lightTextTertiary, size: 20),
+                        Icon(Icons.search_rounded, color: AppColors.textTertiary, size: 20),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             'Plumbing services near SF',
                             style: TextStyle(
-                              color: AppColors.lightTextPrimary,
+                              color: AppColors.textPrimary,
                               fontWeight: FontWeight.w600,
                               fontSize: 14.5,
                             ),
@@ -162,7 +162,7 @@ class _ClientExploreScreenState extends State<ClientExploreScreen> {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.lightTextSecondary,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
@@ -232,7 +232,7 @@ class _ClientExploreScreenState extends State<ClientExploreScreen> {
                                           fontFamily: 'Poppins',
                                           fontWeight: FontWeight.w700,
                                           fontSize: 16,
-                                          color: AppColors.lightTextPrimary,
+                                          color: AppColors.textPrimary,
                                         ),
                                       ),
                                       const SizedBox(height: 2),
@@ -241,7 +241,7 @@ class _ClientExploreScreenState extends State<ClientExploreScreen> {
                                         style: const TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w500,
-                                          color: AppColors.lightTextSecondary,
+                                          color: AppColors.textSecondary,
                                         ),
                                       ),
                                       const SizedBox(height: 6),
@@ -261,17 +261,17 @@ class _ClientExploreScreenState extends State<ClientExploreScreen> {
                                             ' (${worker.reviewsCount})',
                                             style: const TextStyle(
                                               fontSize: 12.5,
-                                              color: AppColors.lightTextTertiary,
+                                              color: AppColors.textTertiary,
                                             ),
                                           ),
                                           const SizedBox(width: 10),
-                                          const Icon(Icons.location_on_rounded, color: AppColors.lightTextTertiary, size: 14),
+                                          const Icon(Icons.location_on_rounded, color: AppColors.textTertiary, size: 14),
                                           const SizedBox(width: 2),
                                           Text(
                                             worker.distance,
                                             style: const TextStyle(
                                               fontSize: 12.5,
-                                              color: AppColors.lightTextSecondary,
+                                              color: AppColors.textSecondary,
                                               fontWeight: FontWeight.w500,
                                             ),
                                           ),
@@ -297,7 +297,7 @@ class _ClientExploreScreenState extends State<ClientExploreScreen> {
                                       worker.priceLabel,
                                       style: const TextStyle(
                                         fontSize: 11,
-                                        color: AppColors.lightTextTertiary,
+                                        color: AppColors.textTertiary,
                                       ),
                                     ),
                                   ],
@@ -375,7 +375,7 @@ class _ClientExploreScreenState extends State<ClientExploreScreen> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: isSelected ? Colors.white : AppColors.lightTextSecondary,
+            color: isSelected ? Colors.white : AppColors.textSecondary,
           ),
         ),
       ),

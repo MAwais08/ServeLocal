@@ -48,7 +48,7 @@ class _ClientPostJobScreenState extends State<ClientPostJobScreen> {
                 children: [
                   const Text(
                     'Job Title',
-                    style: TextStyle(fontFamily: 'Poppins', fontSize: 14.5, fontWeight: FontWeight.bold, color: AppColors.lightTextPrimary),
+                    style: TextStyle(fontFamily: 'Poppins', fontSize: 14.5, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                   ),
                   const SizedBox(height: 6),
                   TextField(
@@ -64,7 +64,7 @@ class _ClientPostJobScreenState extends State<ClientPostJobScreen> {
                   const SizedBox(height: 16),
                   const Text(
                     'Category',
-                    style: TextStyle(fontFamily: 'Poppins', fontSize: 14.5, fontWeight: FontWeight.bold, color: AppColors.lightTextPrimary),
+                    style: TextStyle(fontFamily: 'Poppins', fontSize: 14.5, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                   ),
                   const SizedBox(height: 6),
                   // Dropdown Container
@@ -79,7 +79,7 @@ class _ClientPostJobScreenState extends State<ClientPostJobScreen> {
                       child: DropdownButton<String>(
                         value: _selectedCategory,
                         isExpanded: true,
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.lightTextSecondary),
+                        icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppColors.textSecondary),
                         items: _categories.map((cat) {
                           return DropdownMenuItem(value: cat, child: Text(cat));
                         }).toList(),
@@ -92,7 +92,7 @@ class _ClientPostJobScreenState extends State<ClientPostJobScreen> {
                   const SizedBox(height: 16),
                   const Text(
                     'Describe what needs to be done',
-                    style: TextStyle(fontFamily: 'Poppins', fontSize: 14.5, fontWeight: FontWeight.bold, color: AppColors.lightTextPrimary),
+                    style: TextStyle(fontFamily: 'Poppins', fontSize: 14.5, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                   ),
                   const SizedBox(height: 6),
                   TextField(
@@ -115,7 +115,7 @@ class _ClientPostJobScreenState extends State<ClientPostJobScreen> {
                           children: [
                             const Text(
                               'Budget (USD)',
-                              style: TextStyle(fontFamily: 'Poppins', fontSize: 14.5, fontWeight: FontWeight.bold, color: AppColors.lightTextPrimary),
+                              style: TextStyle(fontFamily: 'Poppins', fontSize: 14.5, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                             ),
                             const SizedBox(height: 6),
                             TextField(
@@ -140,7 +140,7 @@ class _ClientPostJobScreenState extends State<ClientPostJobScreen> {
                           children: [
                             const Text(
                               'Urgency',
-                              style: TextStyle(fontFamily: 'Poppins', fontSize: 14.5, fontWeight: FontWeight.bold, color: AppColors.lightTextPrimary),
+                              style: TextStyle(fontFamily: 'Poppins', fontSize: 14.5, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                             ),
                             const SizedBox(height: 6),
                             Container(
@@ -176,7 +176,7 @@ class _ClientPostJobScreenState extends State<ClientPostJobScreen> {
           Container(
             decoration: const BoxDecoration(
               color: Colors.white,
-              border: Border(top: BorderSide(color: AppColors.lightBorder, width: 1)),
+              border: Border(top: BorderSide(color: AppColors.border, width: 1)),
             ),
             padding: const EdgeInsets.all(20),
             child: FilledButton(
@@ -285,7 +285,7 @@ class ClientJobOffersScreen extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   'Budget: \$${post.budget.toStringAsFixed(0)} · Urgency: ${post.urgency}',
-                  style: const TextStyle(fontSize: 13, color: AppColors.lightTextSecondary),
+                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -294,7 +294,7 @@ class ClientJobOffersScreen extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(20, 20, 20, 10),
             child: Text(
               'PROPOSALS RECEIVED',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.lightTextTertiary, letterSpacing: 0.8),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textTertiary, letterSpacing: 0.8),
             ),
           ),
           // Bids list
@@ -349,7 +349,7 @@ class ClientJobOffersScreen extends StatelessWidget {
                                     ),
                                     Text(
                                       ' (${offer.reviewsCount}) · ${offer.trade}',
-                                      style: const TextStyle(fontSize: 12, color: AppColors.lightTextSecondary),
+                                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                                     ),
                                   ],
                                 ),
@@ -363,7 +363,7 @@ class ClientJobOffersScreen extends StatelessWidget {
                                 '\$${offer.price.toStringAsFixed(0)}',
                                 style: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w800, fontSize: 18, color: AppColors.teal),
                               ),
-                              const Text('estimated', style: TextStyle(fontSize: 10, color: AppColors.lightTextTertiary)),
+                              const Text('estimated', style: TextStyle(fontSize: 10, color: AppColors.textTertiary)),
                             ],
                           ),
                         ],
@@ -378,7 +378,7 @@ class ClientJobOffersScreen extends StatelessWidget {
                         ),
                         child: Text(
                           offer.message,
-                          style: const TextStyle(fontSize: 13, color: AppColors.lightTextSecondary, height: 1.4),
+                          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.4),
                         ),
                       ),
                       const SizedBox(height: 14),

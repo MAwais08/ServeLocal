@@ -73,7 +73,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.lightTextPrimary),
+          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
           onPressed: () => context.go('/sign-in'),
         ),
       ),
@@ -92,7 +92,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                     fontWeight: FontWeight.w800,
                     fontSize: 26,
                     letterSpacing: -0.5,
-                    color: AppColors.lightTextPrimary,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -113,19 +113,19 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    const Text('Step 1 of 2', style: TextStyle(fontSize: 12, color: AppColors.lightTextTertiary, fontWeight: FontWeight.bold)),
+                    const Text('Step 1 of 2', style: TextStyle(fontSize: 12, color: AppColors.textTertiary, fontWeight: FontWeight.bold)),
                   ],
                 ),
                 const SizedBox(height: 24),
                 // Full name
-                const Text('Full Name', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.lightTextPrimary)),
+                const Text('Full Name', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
                 const SizedBox(height: 6),
                 TextFormField(
                   key: const Key('create_account_full_name_field'),
                   controller: _fullNameController,
                   decoration: InputDecoration(
                     hintText: 'e.g. Jenna Torres',
-                    hintStyle: const TextStyle(color: AppColors.lightTextTertiary),
+                    hintStyle: const TextStyle(color: AppColors.textTertiary),
                     fillColor: const Color(0xFFF8FAFC),
                     filled: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -136,7 +136,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                 ),
                 const SizedBox(height: 14),
                 // Email
-                const Text('Email', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.lightTextPrimary)),
+                const Text('Email', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
                 const SizedBox(height: 6),
                 TextFormField(
                   key: const Key('create_account_email_field'),
@@ -144,7 +144,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                   keyboardType: TextInputType.emailAddress,
                   decoration: InputDecoration(
                     hintText: 'you@example.com',
-                    hintStyle: const TextStyle(color: AppColors.lightTextTertiary),
+                    hintStyle: const TextStyle(color: AppColors.textTertiary),
                     fillColor: const Color(0xFFF8FAFC),
                     filled: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -155,7 +155,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                 ),
                 const SizedBox(height: 14),
                 // Phone Number
-                const Text('Phone Number', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.lightTextPrimary)),
+                const Text('Phone Number', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
                 const SizedBox(height: 6),
                 TextFormField(
                   key: const Key('create_account_phone_field'),
@@ -164,10 +164,10 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                   decoration: InputDecoration(
                     prefixIcon: const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 14),
-                      child: Text('🇺🇸 +1', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.lightTextPrimary)),
+                      child: Text('🇺🇸 +1', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
                     ),
                     hintText: '(555) 555-0123',
-                    hintStyle: const TextStyle(color: AppColors.lightTextTertiary),
+                    hintStyle: const TextStyle(color: AppColors.textTertiary),
                     fillColor: const Color(0xFFF8FAFC),
                     filled: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -178,7 +178,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                 ),
                 const SizedBox(height: 14),
                 // Password
-                const Text('Password', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.lightTextPrimary)),
+                const Text('Password', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
                 const SizedBox(height: 6),
                 TextFormField(
                   key: const Key('create_account_password_field'),
@@ -190,7 +190,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                       child: Text('🔒', style: TextStyle(fontSize: 16)),
                     ),
                     hintText: 'Create a password',
-                    hintStyle: const TextStyle(color: AppColors.lightTextTertiary),
+                    hintStyle: const TextStyle(color: AppColors.textTertiary),
                     fillColor: const Color(0xFFF8FAFC),
                     filled: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -221,7 +221,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                       const Expanded(
                         child: Text(
                           'I agree to the Terms & Privacy Policy',
-                          style: TextStyle(fontSize: 13, color: AppColors.lightTextSecondary, height: 1.4),
+                          style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.4),
                         ),
                       ),
                     ],
@@ -250,7 +250,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text('Already have an account? ', style: TextStyle(fontSize: 13.5, color: AppColors.lightTextSecondary)),
+                    const Text('Already have an account? ', style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary)),
                     GestureDetector(
                       onTap: () => context.go('/sign-in'),
                       child: const Text('Sign in', style: TextStyle(color: AppColors.teal, fontWeight: FontWeight.w700, fontSize: 13.5)),

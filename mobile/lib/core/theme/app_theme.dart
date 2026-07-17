@@ -14,34 +14,25 @@ class AppSpacing {
 class AppTheme {
   const AppTheme._();
 
-  static ThemeData get light => _build(Brightness.light);
-  static ThemeData get dark => _build(Brightness.dark);
-
-  static ThemeData _build(Brightness brightness) {
-    final isDark = brightness == Brightness.dark;
-    final colorScheme = ColorScheme(
-      brightness: brightness,
-      primary: isDark ? AppColors.tealDarkMode : AppColors.teal,
-      onPrimary: Colors.white,
-      secondary: isDark ? AppColors.greenDark : AppColors.green,
-      onSecondary: Colors.white,
-      error: isDark ? AppColors.errorDark : AppColors.error,
-      onError: Colors.white,
-      surface: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-      onSurface: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+  static ThemeData get light {
+    const colorScheme = ColorScheme.light(
+      primary: AppColors.teal,
+      onPrimary: AppColors.onPrimary,
+      secondary: AppColors.green,
+      onSecondary: AppColors.onPrimary,
+      error: AppColors.error,
+      onError: AppColors.onPrimary,
+      surface: AppColors.surface,
+      onSurface: AppColors.textPrimary,
     );
 
     return ThemeData(
       useMaterial3: true,
-      brightness: brightness,
+      brightness: Brightness.light,
       colorScheme: colorScheme,
-      // Inter is the design's body typeface. Setting it here makes every Text
-      // that doesn't opt into Poppins render in Inter instead of falling back
-      // to the platform default (Roboto), which is what made the built screens
-      // look off versus the approved design.
       fontFamily: 'Inter',
-      scaffoldBackgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
-      dividerColor: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+      scaffoldBackgroundColor: AppColors.background,
+      dividerColor: AppColors.border,
     );
   }
 }

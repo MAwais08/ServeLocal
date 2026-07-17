@@ -62,7 +62,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         leading: IconButton(
           icon: const Icon(
             Icons.arrow_back_rounded,
-            color: AppColors.lightTextPrimary,
+            color: AppColors.textPrimary,
           ),
           onPressed: () => context.go('/welcome'),
         ),
@@ -82,7 +82,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     fontWeight: FontWeight.w800,
                     fontSize: 24,
                     letterSpacing: -0.5,
-                    color: AppColors.lightTextPrimary,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -90,7 +90,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   'Sign in to book local pros',
                   style: TextStyle(
                     fontSize: 14,
-                    color: AppColors.lightTextSecondary,
+                    color: AppColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -123,7 +123,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
-                      color: AppColors.lightTextPrimary,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ),
@@ -161,7 +161,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         'or continue with email',
                         style: TextStyle(
                           fontSize: 11,
-                          color: AppColors.lightTextTertiary,
+                          color: AppColors.textTertiary,
                         ),
                       ),
                     ),
@@ -175,7 +175,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.lightTextPrimary,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -190,7 +190,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     ),
                     hintText: 'you@example.com',
                     hintStyle: const TextStyle(
-                      color: AppColors.lightTextTertiary,
+                      color: AppColors.textTertiary,
                     ),
                     fillColor: const Color(0xFFF8FAFC),
                     filled: true,
@@ -218,7 +218,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.lightTextPrimary,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -244,7 +244,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     ),
                     hintText: 'Password',
                     hintStyle: const TextStyle(
-                      color: AppColors.lightTextTertiary,
+                      color: AppColors.textTertiary,
                     ),
                     fillColor: const Color(0xFFF8FAFC),
                     filled: true,
@@ -328,7 +328,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       'New here? ',
                       style: TextStyle(
                         fontSize: 13,
-                        color: AppColors.lightTextSecondary,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     GestureDetector(

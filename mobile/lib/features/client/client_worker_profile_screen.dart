@@ -60,7 +60,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
                           fontFamily: 'Poppins',
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.lightTextPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -70,7 +70,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
                         style: const TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w500,
-                          color: AppColors.lightTextSecondary,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -91,7 +91,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
                             ' (${worker.reviewsCount} reviews)',
                             style: const TextStyle(
                               fontSize: 15,
-                              color: AppColors.lightTextTertiary,
+                              color: AppColors.textTertiary,
                             ),
                           ),
                           const SizedBox(width: 16),
@@ -110,7 +110,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
                             ' ${worker.priceLabel}',
                             style: const TextStyle(
                               fontSize: 13,
-                              color: AppColors.lightTextSecondary,
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ],
@@ -148,7 +148,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
                           fontFamily: 'Poppins',
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.lightTextPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -156,7 +156,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
                         worker.bio,
                         style: const TextStyle(
                           fontSize: 14.5,
-                          color: AppColors.lightTextSecondary,
+                          color: AppColors.textSecondary,
                           height: 1.5,
                         ),
                       ),
@@ -178,7 +178,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
                           fontFamily: 'Poppins',
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.lightTextPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -206,7 +206,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
                               fontFamily: 'Poppins',
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.lightTextPrimary,
+                              color: AppColors.textPrimary,
                             ),
                           ),
                           Text(
@@ -214,7 +214,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.lightTextSecondary,
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ],
@@ -252,7 +252,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
                       ],
                     ),
                     alignment: Alignment.center,
-                    child: const Icon(Icons.arrow_back_rounded, color: AppColors.lightTextPrimary),
+                    child: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
                   ),
                 ),
                 GestureDetector(
@@ -283,7 +283,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
                     alignment: Alignment.center,
                     child: Icon(
                       _isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                      color: _isFav ? Colors.red : AppColors.lightTextPrimary,
+                      color: _isFav ? Colors.red : AppColors.textPrimary,
                     ),
                   ),
                 ),
@@ -299,7 +299,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
               decoration: const BoxDecoration(
                 color: Colors.white,
                 border: Border(
-                  top: BorderSide(color: AppColors.lightBorder, width: 1),
+                  top: BorderSide(color: AppColors.border, width: 1),
                 ),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -358,7 +358,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
               fontFamily: 'Poppins',
               fontSize: 17,
               fontWeight: FontWeight.w800,
-              color: AppColors.lightTextPrimary,
+              color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 2),
@@ -366,7 +366,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
             label,
             style: const TextStyle(
               fontSize: 12,
-              color: AppColors.lightTextTertiary,
+              color: AppColors.textTertiary,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -395,7 +395,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 14,
-                  color: AppColors.lightTextPrimary,
+                  color: AppColors.textPrimary,
                 ),
               ),
               Text(
@@ -413,7 +413,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
             desc,
             style: const TextStyle(
               fontSize: 12.5,
-              color: AppColors.lightTextSecondary,
+              color: AppColors.textSecondary,
             ),
           ),
         ],
@@ -469,7 +469,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
                       const SizedBox(width: 8),
                       Text(
                         rev.date,
-                        style: const TextStyle(fontSize: 11, color: AppColors.lightTextTertiary),
+                        style: const TextStyle(fontSize: 11, color: AppColors.textTertiary),
                       ),
                     ],
                   ),
@@ -482,7 +482,7 @@ class _ClientWorkerProfileScreenState extends State<ClientWorkerProfileScreen> {
             rev.comment,
             style: const TextStyle(
               fontSize: 13.5,
-              color: AppColors.lightTextSecondary,
+              color: AppColors.textSecondary,
               height: 1.45,
             ),
           ),

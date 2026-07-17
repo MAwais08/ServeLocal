@@ -135,7 +135,7 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.arrow_back_rounded, color: AppColors.lightTextPrimary),
+                    icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
                     onPressed: () => context.pop(),
                   ),
                   const SizedBox(width: 4),
@@ -143,12 +143,12 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
                     child: TextField(
                       decoration: InputDecoration(
                         hintText: 'Search address or zip code...',
-                        hintStyle: TextStyle(color: AppColors.lightTextTertiary),
+                        hintStyle: TextStyle(color: AppColors.textTertiary),
                         border: InputBorder.none,
                       ),
                     ),
                   ),
-                  const Icon(Icons.search_rounded, color: AppColors.lightTextSecondary),
+                  const Icon(Icons.search_rounded, color: AppColors.textSecondary),
                 ],
               ),
             ),
@@ -218,7 +218,7 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
                                 fontFamily: 'Poppins',
                                 fontWeight: FontWeight.bold,
                                 fontSize: 15.5,
-                                color: AppColors.lightTextPrimary,
+                                color: AppColors.textPrimary,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -228,7 +228,7 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
                               _addressDetails,
                               style: const TextStyle(
                                 fontSize: 12.5,
-                                color: AppColors.lightTextSecondary,
+                                color: AppColors.textSecondary,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,

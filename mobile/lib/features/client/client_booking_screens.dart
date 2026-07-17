@@ -53,7 +53,7 @@ class _ClientBookingDateTimeScreenState extends State<ClientBookingDateTimeScree
                 children: [
                   const Text(
                     'Select Date',
-                    style: TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.lightTextPrimary),
+                    style: TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                   ),
                   const SizedBox(height: 12),
                   // Horizontal Date Picker
@@ -91,7 +91,7 @@ class _ClientBookingDateTimeScreenState extends State<ClientBookingDateTimeScree
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: isSel ? Colors.white70 : AppColors.lightTextTertiary,
+                                    color: isSel ? Colors.white70 : AppColors.textTertiary,
                                   ),
                                 ),
                                 const SizedBox(height: 4),
@@ -101,7 +101,7 @@ class _ClientBookingDateTimeScreenState extends State<ClientBookingDateTimeScree
                                     fontFamily: 'Poppins',
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
-                                    color: isSel ? Colors.white : AppColors.lightTextPrimary,
+                                    color: isSel ? Colors.white : AppColors.textPrimary,
                                   ),
                                 ),
                               ],
@@ -114,7 +114,7 @@ class _ClientBookingDateTimeScreenState extends State<ClientBookingDateTimeScree
                   const SizedBox(height: 26),
                   const Text(
                     'Available Time Slots',
-                    style: TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.lightTextPrimary),
+                    style: TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                   ),
                   const SizedBox(height: 12),
                   // Slots Wrap
@@ -137,7 +137,7 @@ class _ClientBookingDateTimeScreenState extends State<ClientBookingDateTimeScree
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: isSel ? Colors.white : AppColors.lightTextSecondary,
+                              color: isSel ? Colors.white : AppColors.textSecondary,
                             ),
                           ),
                         ),
@@ -152,7 +152,7 @@ class _ClientBookingDateTimeScreenState extends State<ClientBookingDateTimeScree
           Container(
             decoration: const BoxDecoration(
               color: Colors.white,
-              border: Border(top: BorderSide(color: AppColors.lightBorder, width: 1)),
+              border: Border(top: BorderSide(color: AppColors.border, width: 1)),
             ),
             padding: const EdgeInsets.all(20),
             child: FilledButton(
@@ -217,12 +217,12 @@ class _ClientBookingDetailsScreenState extends State<ClientBookingDetailsScreen>
                 children: [
                   const Text(
                     'Describe the problem',
-                    style: TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.lightTextPrimary),
+                    style: TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                   ),
                   const SizedBox(height: 4),
                   const Text(
                     'Provide details on what needs to be fixed so the pro can bring the right tools.',
-                    style: TextStyle(fontSize: 13, color: AppColors.lightTextSecondary),
+                    style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 12),
                   // Text Area
@@ -231,7 +231,7 @@ class _ClientBookingDetailsScreenState extends State<ClientBookingDetailsScreen>
                     maxLines: 6,
                     decoration: InputDecoration(
                       hintText: 'e.g. Toilet is constantly running after flushing, causing water leak. Need gasket replaced...',
-                      hintStyle: const TextStyle(color: AppColors.lightTextTertiary, fontSize: 14),
+                      hintStyle: const TextStyle(color: AppColors.textTertiary, fontSize: 14),
                       fillColor: Colors.white,
                       filled: true,
                       contentPadding: const EdgeInsets.all(16),
@@ -252,7 +252,7 @@ class _ClientBookingDetailsScreenState extends State<ClientBookingDetailsScreen>
                   const SizedBox(height: 24),
                   const Text(
                     'Attach Photos (Optional)',
-                    style: TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.lightTextPrimary),
+                    style: TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                   ),
                   const SizedBox(height: 12),
                   // Attachment Box
@@ -286,7 +286,7 @@ class _ClientBookingDetailsScreenState extends State<ClientBookingDetailsScreen>
                                       children: const [
                                         Icon(Icons.check_circle_outline_rounded, color: AppColors.green, size: 24),
                                         SizedBox(width: 8),
-                                        Text('1 Photo Attached', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.lightTextPrimary)),
+                                        Text('1 Photo Attached', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
                                       ],
                                     ),
                                   ),
@@ -326,7 +326,7 @@ class _ClientBookingDetailsScreenState extends State<ClientBookingDetailsScreen>
           Container(
             decoration: const BoxDecoration(
               color: Colors.white,
-              border: Border(top: BorderSide(color: AppColors.lightBorder, width: 1)),
+              border: Border(top: BorderSide(color: AppColors.border, width: 1)),
             ),
             padding: const EdgeInsets.all(20),
             child: FilledButton(
@@ -420,7 +420,7 @@ class _ClientBookingConfirmScreenState extends State<ClientBookingConfirmScreen>
                             ),
                             Text(
                               worker.trade,
-                              style: const TextStyle(fontSize: 12, color: AppColors.lightTextSecondary),
+                              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                             ),
                           ],
                         ),
@@ -439,11 +439,11 @@ class _ClientBookingConfirmScreenState extends State<ClientBookingConfirmScreen>
                     child: Column(
                       children: [
                         _buildSummaryRow(Icons.calendar_today_rounded, 'Date', date),
-                        const Divider(height: 24, color: AppColors.lightBorder),
+                        const Divider(height: 24, color: AppColors.border),
                         _buildSummaryRow(Icons.access_time_rounded, 'Time', time),
-                        const Divider(height: 24, color: AppColors.lightBorder),
+                        const Divider(height: 24, color: AppColors.border),
                         _buildSummaryRow(Icons.location_on_outlined, 'Address', '244 California St, San Francisco'),
-                        const Divider(height: 24, color: AppColors.lightBorder),
+                        const Divider(height: 24, color: AppColors.border),
                         _buildSummaryRow(Icons.description_outlined, 'Details', details, maxLines: 1),
                       ],
                     ),
@@ -452,12 +452,12 @@ class _ClientBookingConfirmScreenState extends State<ClientBookingConfirmScreen>
                   // Payment method card
                   const Text(
                     'Payment Method',
-                    style: TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.lightTextPrimary),
+                    style: TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                   ),
                   const SizedBox(height: 4),
                   const Text(
                     'Zero commission. You pay the professional directly.',
-                    style: TextStyle(fontSize: 13, color: AppColors.lightTextSecondary),
+                    style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 12),
                   // Cash option (cash first constraint!)
@@ -479,7 +479,7 @@ class _ClientBookingConfirmScreenState extends State<ClientBookingConfirmScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: const [
                                 Text('Cash Payment (Recommended)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                                Text('Pay directly to the worker after completion.', style: TextStyle(fontSize: 12, color: AppColors.lightTextSecondary)),
+                                Text('Pay directly to the worker after completion.', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                               ],
                             ),
                           ),
@@ -496,7 +496,7 @@ class _ClientBookingConfirmScreenState extends State<ClientBookingConfirmScreen>
           Container(
             decoration: const BoxDecoration(
               color: Colors.white,
-              border: Border(top: BorderSide(color: AppColors.lightBorder, width: 1)),
+              border: Border(top: BorderSide(color: AppColors.border, width: 1)),
             ),
             padding: const EdgeInsets.all(20),
             child: Column(
@@ -554,18 +554,18 @@ class _ClientBookingConfirmScreenState extends State<ClientBookingConfirmScreen>
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: AppColors.lightTextSecondary, size: 20),
+        Icon(icon, color: AppColors.textSecondary, size: 20),
         const SizedBox(width: 12),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: const TextStyle(fontSize: 12, color: AppColors.lightTextTertiary, fontWeight: FontWeight.w500)),
+            Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textTertiary, fontWeight: FontWeight.w500)),
             const SizedBox(height: 2),
             SizedBox(
               width: 280,
               child: Text(
                 value,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.lightTextPrimary),
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textPrimary),
                 maxLines: maxLines,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -610,7 +610,7 @@ class ClientBookingSuccessScreen extends StatelessWidget {
                   fontFamily: 'Poppins',
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.lightTextPrimary,
+                  color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 10),
@@ -618,7 +618,7 @@ class ClientBookingSuccessScreen extends StatelessWidget {
                 'Your service professional has been notified. They will update you once on the way.',
                 style: TextStyle(
                   fontSize: 14.5,
-                  color: AppColors.lightTextSecondary,
+                  color: AppColors.textSecondary,
                   height: 1.45,
                 ),
                 textAlign: TextAlign.center,

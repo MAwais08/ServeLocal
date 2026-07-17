@@ -69,7 +69,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
         elevation: 0,
         toolbarHeight: 40,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.lightTextPrimary),
+          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
           onPressed: () => context.go('/verify-phone'),
         ),
       ),
@@ -88,7 +88,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                     fontWeight: FontWeight.w800,
                     fontSize: 24,
                     letterSpacing: -0.5,
-                    color: AppColors.lightTextPrimary,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -130,7 +130,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            const Icon(Icons.camera_alt_outlined, color: AppColors.lightTextTertiary, size: 24),
+                            const Icon(Icons.camera_alt_outlined, color: AppColors.textTertiary, size: 24),
                             Positioned(
                               bottom: 2,
                               right: 2,
@@ -147,8 +147,8 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: const [
-                          Text('Add photo', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: AppColors.lightTextPrimary)),
-                          Text('Optional — builds trust with pros', style: TextStyle(fontSize: 12, color: AppColors.lightTextTertiary)),
+                          Text('Add photo', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                          Text('Optional — builds trust with pros', style: TextStyle(fontSize: 12, color: AppColors.textTertiary)),
                         ],
                       ),
                     ],
@@ -156,7 +156,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                const Text('What do you need help with?', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: AppColors.lightTextPrimary)),
+                const Text('What do you need help with?', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
                 const SizedBox(height: 10),
 
                 // Categories grid
@@ -202,7 +202,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
-                                  color: isSel ? AppColors.teal : AppColors.lightTextSecondary,
+                                  color: isSel ? AppColors.teal : AppColors.textSecondary,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -216,7 +216,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                const Text('Your location', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: AppColors.lightTextPrimary)),
+                const Text('Your location', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
                 const SizedBox(height: 8),
 
                 // Location display card styled as input field with "Change" button
@@ -226,7 +226,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                   decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.location_on_rounded, color: AppColors.teal, size: 18),
                     hintText: 'e.g. San Francisco, CA',
-                    hintStyle: const TextStyle(color: AppColors.lightTextTertiary),
+                    hintStyle: const TextStyle(color: AppColors.textTertiary),
                     suffixIcon: TextButton(
                       onPressed: _openMapPicker,
                       child: const Text(
@@ -265,7 +265,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                   onTap: () => context.go('/home'),
                   child: const Text(
                     'You can always update this later',
-                    style: TextStyle(color: AppColors.lightTextTertiary, fontWeight: FontWeight.bold, fontSize: 13),
+                    style: TextStyle(color: AppColors.textTertiary, fontWeight: FontWeight.bold, fontSize: 13),
                     textAlign: TextAlign.center,
                   ),
                 ),

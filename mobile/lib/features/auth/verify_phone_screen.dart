@@ -100,7 +100,7 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.lightTextPrimary),
+          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
           onPressed: () => context.go('/create-account'),
         ),
       ),
@@ -132,7 +132,7 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
                         fontWeight: FontWeight.w800,
                         fontSize: 24,
                         letterSpacing: -0.5,
-                        color: AppColors.lightTextPrimary,
+                        color: AppColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -140,7 +140,7 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
                       'We sent a code to\n$_phone',
                       style: const TextStyle(
                         fontSize: 14,
-                        color: AppColors.lightTextSecondary,
+                        color: AppColors.textSecondary,
                         height: 1.45,
                       ),
                       textAlign: TextAlign.center,
@@ -202,7 +202,7 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
                               fontFamily: 'Poppins',
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.lightTextPrimary,
+                              color: AppColors.textPrimary,
                             ),
                           ),
                         );
@@ -224,7 +224,7 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
                         : 'Resend code',
                     style: TextStyle(
                       fontSize: 13.5,
-                      color: _secondsRemaining > 0 ? AppColors.lightTextTertiary : AppColors.teal,
+                      color: _secondsRemaining > 0 ? AppColors.textTertiary : AppColors.teal,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -255,7 +255,7 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
                 onTap: () => context.go('/location'),
                 child: const Text(
                   'Skip for now',
-                  style: TextStyle(color: AppColors.lightTextSecondary, fontWeight: FontWeight.bold, fontSize: 13.5),
+                  style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold, fontSize: 13.5),
                   textAlign: TextAlign.center,
                 ),
               ),

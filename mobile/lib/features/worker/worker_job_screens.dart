@@ -39,22 +39,22 @@ class WorkerIncomingRequestScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
                     Text(req['clientName'] as String, style: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold, fontSize: 20)),
-                    Text(req['location'] as String, style: const TextStyle(fontSize: 13.5, color: AppColors.lightTextSecondary)),
+                    Text(req['location'] as String, style: const TextStyle(fontSize: 13.5, color: AppColors.textSecondary)),
                   ],
                 ),
               ),
               const SizedBox(height: 30),
-              const Text('REQUESTED SERVICE', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.lightTextTertiary, letterSpacing: 0.8)),
+              const Text('REQUESTED SERVICE', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.textTertiary, letterSpacing: 0.8)),
               const SizedBox(height: 6),
               Text(req['service'] as String, style: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold, fontSize: 16)),
               const SizedBox(height: 16),
-              const Text('CLIENT MESSAGE', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.lightTextTertiary, letterSpacing: 0.8)),
+              const Text('CLIENT MESSAGE', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.textTertiary, letterSpacing: 0.8)),
               const SizedBox(height: 6),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE6EAF0))),
-                child: Text(req['message'] as String, style: const TextStyle(fontSize: 13.5, color: AppColors.lightTextSecondary, height: 1.45)),
+                child: Text(req['message'] as String, style: const TextStyle(fontSize: 13.5, color: AppColors.textSecondary, height: 1.45)),
               ),
               const SizedBox(height: 24),
               Row(
@@ -145,9 +145,9 @@ class WorkerJobBoardScreen extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: const [
-                  Icon(Icons.list_alt_rounded, size: 48, color: AppColors.lightTextTertiary),
+                  Icon(Icons.list_alt_rounded, size: 48, color: AppColors.textTertiary),
                   SizedBox(height: 12),
-                  Text('No jobs available right now', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.lightTextSecondary)),
+                  Text('No jobs available right now', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
                 ],
               ),
             )
@@ -175,21 +175,21 @@ class WorkerJobBoardScreen extends StatelessWidget {
                             decoration: BoxDecoration(color: AppColors.teal.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(6)),
                             child: Text(job.category, style: const TextStyle(color: AppColors.teal, fontWeight: FontWeight.bold, fontSize: 11)),
                           ),
-                          Text(job.date, style: const TextStyle(fontSize: 11, color: AppColors.lightTextTertiary)),
+                          Text(job.date, style: const TextStyle(fontSize: 11, color: AppColors.textTertiary)),
                         ],
                       ),
                       const SizedBox(height: 10),
                       Text(job.title, style: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold, fontSize: 15)),
                       const SizedBox(height: 4),
-                      Text(job.description, style: const TextStyle(fontSize: 12.5, color: AppColors.lightTextSecondary), maxLines: 2, overflow: TextOverflow.ellipsis),
-                      const Divider(height: 24, color: AppColors.lightBorder),
+                      Text(job.description, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary), maxLines: 2, overflow: TextOverflow.ellipsis),
+                      const Divider(height: 24, color: AppColors.border),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Budget Estimate', style: TextStyle(fontSize: 11, color: AppColors.lightTextTertiary)),
+                              const Text('Budget Estimate', style: TextStyle(fontSize: 11, color: AppColors.textTertiary)),
                               Text('\$${job.budget.toStringAsFixed(0)}', style: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.teal)),
                             ],
                           ),
@@ -261,7 +261,7 @@ class _WorkerSendOfferScreenState extends State<WorkerSendOfferScreen> {
                       children: [
                         Text(job.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                         const SizedBox(height: 4),
-                        Text(job.description, style: const TextStyle(fontSize: 12.5, color: AppColors.lightTextSecondary)),
+                        Text(job.description, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
                       ],
                     ),
                   ),
@@ -300,7 +300,7 @@ class _WorkerSendOfferScreenState extends State<WorkerSendOfferScreen> {
           Container(
             decoration: const BoxDecoration(
               color: Colors.white,
-              border: Border(top: BorderSide(color: AppColors.lightBorder, width: 1)),
+              border: Border(top: BorderSide(color: AppColors.border, width: 1)),
             ),
             padding: const EdgeInsets.all(20),
             child: FilledButton(
@@ -341,7 +341,7 @@ class WorkerJobsScreen extends StatelessWidget {
           elevation: 0.5,
           bottom: const TabBar(
             labelColor: AppColors.teal,
-            unselectedLabelColor: AppColors.lightTextSecondary,
+            unselectedLabelColor: AppColors.textSecondary,
             indicatorColor: AppColors.teal,
             labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
             tabs: [
@@ -368,9 +368,9 @@ class WorkerJobsScreen extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: const [
-            Icon(Icons.work_outline_rounded, size: 48, color: AppColors.lightTextTertiary),
+            Icon(Icons.work_outline_rounded, size: 48, color: AppColors.textTertiary),
             SizedBox(height: 12),
-            Text('No jobs logged', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.lightTextSecondary)),
+            Text('No jobs logged', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
           ],
         ),
       );
@@ -402,19 +402,19 @@ class WorkerJobsScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(b.workerName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5)),
-                          Text(b.jobDetails, style: const TextStyle(fontSize: 12.5, color: AppColors.lightTextSecondary), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(b.jobDetails, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary), maxLines: 1, overflow: TextOverflow.ellipsis),
                         ],
                       ),
                     ),
                     Text('\$${b.amount.toStringAsFixed(0)}', style: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w800, color: AppColors.teal, fontSize: 14.5)),
                   ],
                 ),
-                const Divider(height: 20, color: AppColors.lightBorder),
+                const Divider(height: 20, color: AppColors.border),
                 Row(
                   children: [
-                    const Icon(Icons.calendar_today_rounded, size: 13, color: AppColors.lightTextTertiary),
+                    const Icon(Icons.calendar_today_rounded, size: 13, color: AppColors.textTertiary),
                     const SizedBox(width: 6),
-                    Text('${b.date} · ${b.time}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.lightTextSecondary)),
+                    Text('${b.date} · ${b.time}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
                   ],
                 ),
               ],
@@ -473,7 +473,7 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(_b.workerName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                        const Text('Client', style: TextStyle(fontSize: 12, color: AppColors.lightTextSecondary)),
+                        const Text('Client', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                       ],
                     ),
                   ),
@@ -496,11 +496,11 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
                   const Text('Job Details', style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold, fontSize: 15)),
                   const SizedBox(height: 12),
                   _buildDetailRow('Scheduled Time', '${_b.date} at ${_b.time}'),
-                  const Divider(height: 24, color: AppColors.lightBorder),
+                  const Divider(height: 24, color: AppColors.border),
                   _buildDetailRow('Client Address', _b.address),
-                  const Divider(height: 24, color: AppColors.lightBorder),
+                  const Divider(height: 24, color: AppColors.border),
                   _buildDetailRow('Description', _b.jobDetails),
-                  const Divider(height: 24, color: AppColors.lightBorder),
+                  const Divider(height: 24, color: AppColors.border),
                   _buildDetailRow('Cash Payout Estimate', '\$${_b.amount.toStringAsFixed(0)} (Keep 100%)'),
                 ],
               ),
@@ -526,7 +526,7 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 11.5, color: AppColors.lightTextTertiary, fontWeight: FontWeight.bold)),
+        Text(label, style: const TextStyle(fontSize: 11.5, color: AppColors.textTertiary, fontWeight: FontWeight.bold)),
         const SizedBox(height: 2),
         Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
       ],
@@ -570,7 +570,7 @@ class _WorkerCompleteJobScreenState extends State<WorkerCompleteJobScreen> {
             const SizedBox(height: 16),
             Text('Complete Job with ${_b.workerName}?', style: const TextStyle(fontFamily: 'Poppins', fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 6),
-            Text('Please confirm the final cash payment directly from the client is \$${_b.amount.toStringAsFixed(0)}.', style: const TextStyle(fontSize: 13, color: AppColors.lightTextSecondary), textAlign: TextAlign.center),
+            Text('Please confirm the final cash payment directly from the client is \$${_b.amount.toStringAsFixed(0)}.', style: const TextStyle(fontSize: 13, color: AppColors.textSecondary), textAlign: TextAlign.center),
             const SizedBox(height: 32),
             const Align(
               alignment: Alignment.centerLeft,
@@ -633,7 +633,7 @@ class WorkerInboxScreen extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: const [
                 Text('Jenna Torres', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5)),
-                Text('2:15 PM', style: TextStyle(fontSize: 10, color: AppColors.lightTextTertiary)),
+                Text('2:15 PM', style: TextStyle(fontSize: 10, color: AppColors.textTertiary)),
               ],
             ),
             subtitle: const Text('I am on my way to your address now.', style: TextStyle(fontSize: 12.5)),
@@ -656,7 +656,7 @@ class WorkerChatScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: const [
             Text('Jenna Torres', style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold, fontSize: 16)),
-            Text('Client', style: TextStyle(fontSize: 11, color: AppColors.lightTextSecondary)),
+            Text('Client', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
           ],
         ),
         backgroundColor: Colors.white,
@@ -666,9 +666,9 @@ class WorkerChatScreen extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.chat_bubble_outline_rounded, size: 42, color: AppColors.lightTextTertiary),
+            const Icon(Icons.chat_bubble_outline_rounded, size: 42, color: AppColors.textTertiary),
             const SizedBox(height: 12),
-            const Text('Chat initialized. Coordinate directly.', style: TextStyle(fontSize: 13, color: AppColors.lightTextSecondary)),
+            const Text('Chat initialized. Coordinate directly.', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
             const SizedBox(height: 20),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal, foregroundColor: Colors.white),

@@ -47,7 +47,7 @@ class WelcomeScreen extends StatelessWidget {
                       fontSize: 30,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.5,
-                      color: AppColors.lightTextPrimary,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ],
@@ -57,7 +57,7 @@ class WelcomeScreen extends StatelessWidget {
                 'Local services. Zero commission.',
                 style: TextStyle(
                   fontSize: 15,
-                  color: AppColors.lightTextSecondary,
+                  color: AppColors.textSecondary,
                 ),
               ),
               // Custom schematic drawing
@@ -117,7 +117,7 @@ class WelcomeScreen extends StatelessWidget {
                     '🛡 Join 5,000+ verified professionals',
                     style: TextStyle(
                       fontSize: 13,
-                      color: AppColors.lightTextTertiary,
+                      color: AppColors.textTertiary,
                     ),
                   ),
                 ],

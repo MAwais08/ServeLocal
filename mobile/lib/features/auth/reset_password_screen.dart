@@ -73,7 +73,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.lightTextPrimary),
+          icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
           onPressed: () => context.go('/forgot-password'),
         ),
       ),
@@ -106,7 +106,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                           fontWeight: FontWeight.w800,
                           fontSize: 24,
                           letterSpacing: -0.5,
-                          color: AppColors.lightTextPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -114,7 +114,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                         "Enter your email and we'll send a secure reset link",
                         style: TextStyle(
                           fontSize: 14,
-                          color: AppColors.lightTextSecondary,
+                          color: AppColors.textSecondary,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -148,7 +148,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                         Text(
                           'We sent a reset link to\n$_email',
                           style: const TextStyle(
-                            color: AppColors.lightTextSecondary,
+                            color: AppColors.textSecondary,
                             fontSize: 12.5,
                             height: 1.4,
                           ),
@@ -173,7 +173,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                 ],
 
                 // Reset Code field
-                const Text('Reset Code', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.lightTextPrimary)),
+                const Text('Reset Code', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
                 const SizedBox(height: 6),
                 TextFormField(
                   key: const Key('reset_password_code_field'),
@@ -181,7 +181,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
                     hintText: 'e.g. 123456',
-                    hintStyle: const TextStyle(color: AppColors.lightTextTertiary),
+                    hintStyle: const TextStyle(color: AppColors.textTertiary),
                     fillColor: const Color(0xFFF8FAFC),
                     filled: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -193,7 +193,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                 const SizedBox(height: 14),
 
                 // New Password field
-                const Text('New Password', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.lightTextPrimary)),
+                const Text('New Password', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
                 const SizedBox(height: 6),
                 TextFormField(
                   key: const Key('reset_password_new_password_field'),
@@ -201,7 +201,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                   obscureText: true,
                   decoration: InputDecoration(
                     hintText: 'Create new password',
-                    hintStyle: const TextStyle(color: AppColors.lightTextTertiary),
+                    hintStyle: const TextStyle(color: AppColors.textTertiary),
                     fillColor: const Color(0xFFF8FAFC),
                     filled: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -213,7 +213,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                 const SizedBox(height: 14),
 
                 // Confirm Password field
-                const Text('Confirm Password', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.lightTextPrimary)),
+                const Text('Confirm Password', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
                 const SizedBox(height: 6),
                 TextFormField(
                   key: const Key('reset_password_confirm_password_field'),
@@ -221,7 +221,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                   obscureText: true,
                   decoration: InputDecoration(
                     hintText: 'Re-enter new password',
-                    hintStyle: const TextStyle(color: AppColors.lightTextTertiary),
+                    hintStyle: const TextStyle(color: AppColors.textTertiary),
                     fillColor: const Color(0xFFF8FAFC),
                     filled: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

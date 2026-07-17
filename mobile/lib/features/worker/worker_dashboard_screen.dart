@@ -172,7 +172,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                                   fontFamily: 'Poppins',
                                   fontWeight: FontWeight.w700,
                                   fontSize: 16,
-                                  color: AppColors.lightTextPrimary,
+                                  color: AppColors.textPrimary,
                                 ),
                               ),
                               GestureDetector(
@@ -245,7 +245,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                                   fontFamily: 'Poppins',
                                   fontWeight: FontWeight.w700,
                                   fontSize: 15,
-                                  color: AppColors.lightTextPrimary,
+                                  color: AppColors.textPrimary,
                                 ),
                               ),
                               Text(
@@ -329,7 +329,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                                       '12 open jobs near you — send offers',
                                       style: TextStyle(
                                         fontSize: 12.5,
-                                        color: AppColors.lightTextSecondary,
+                                        color: AppColors.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -367,7 +367,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                               fontFamily: 'Poppins',
                               fontWeight: FontWeight.w700,
                               fontSize: 16,
-                              color: AppColors.lightTextPrimary,
+                              color: AppColors.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -437,7 +437,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
               label,
               style: const TextStyle(
                 fontSize: 11,
-                color: AppColors.lightTextSecondary,
+                color: AppColors.textSecondary,
               ),
             ),
           ],
@@ -488,7 +488,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                         time,
                         style: const TextStyle(
                           fontSize: 12,
-                          color: AppColors.lightTextSecondary,
+                          color: AppColors.textSecondary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -507,7 +507,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                         clientName,
                         style: const TextStyle(
                           fontSize: 13,
-                          color: AppColors.lightTextSecondary,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
@@ -546,7 +546,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                       '142 Market St',
                       style: TextStyle(
                         fontSize: 13,
-                        color: AppColors.lightTextSecondary,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],
@@ -586,7 +586,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
           day,
           style: TextStyle(
             fontSize: 11,
-            color: isPeak ? AppColors.teal : AppColors.lightTextTertiary,
+            color: isPeak ? AppColors.teal : AppColors.textTertiary,
             fontWeight: isPeak ? FontWeight.bold : FontWeight.normal,
             fontFamily: 'Inter',
           ),
@@ -634,7 +634,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 13.5,
-                      color: AppColors.lightTextPrimary,
+                      color: AppColors.textPrimary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -708,7 +708,7 @@ class WorkerEarningsDetailScreen extends StatelessWidget {
                     children: [
                       Text(log['job'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                       const SizedBox(height: 2),
-                      Text('Client: ${log['client'] as String} · ${log['date'] as String}', style: const TextStyle(fontSize: 12, color: AppColors.lightTextSecondary)),
+                      Text('Client: ${log['client'] as String} · ${log['date'] as String}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                     ],
                   ),
                 ),
@@ -779,7 +779,7 @@ class WorkerServicesScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(desc, style: const TextStyle(fontSize: 12.5, color: AppColors.lightTextSecondary)),
+          Text(desc, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
         ],
       ),
     );
@@ -827,13 +827,13 @@ class WorkerSubscriptionScreen extends StatelessWidget {
                   Row(
                     children: const [
                       Text('\$5.00', style: TextStyle(fontFamily: 'Poppins', fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.teal)),
-                      Text(' / month', style: TextStyle(fontSize: 13, color: AppColors.lightTextSecondary)),
+                      Text(' / month', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
                     ],
                   ),
-                  const Divider(height: 24, color: AppColors.lightBorder),
-                  const Text('Payment detail: Stripe checkout subscription.', style: TextStyle(fontSize: 13, color: AppColors.lightTextSecondary)),
+                  const Divider(height: 24, color: AppColors.border),
+                  const Text('Payment detail: Stripe checkout subscription.', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
                   const SizedBox(height: 4),
-                  const Text('Next billing date: Aug 12, 2026', style: TextStyle(fontSize: 13, color: AppColors.lightTextSecondary, fontWeight: FontWeight.bold)),
+                  const Text('Next billing date: Aug 12, 2026', style: TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.bold)),
                 ],
               ),
             ),
@@ -849,7 +849,7 @@ class WorkerSubscriptionScreen extends StatelessWidget {
               child: const Text('Cancel Subscription Plan', style: TextStyle(fontWeight: FontWeight.bold)),
             ),
             const SizedBox(height: 10),
-            const Text('Note: Cancelling blocks profile listing and job board access.', style: TextStyle(fontSize: 11.5, color: AppColors.lightTextTertiary), textAlign: TextAlign.center),
+            const Text('Note: Cancelling blocks profile listing and job board access.', style: TextStyle(fontSize: 11.5, color: AppColors.textTertiary), textAlign: TextAlign.center),
           ],
         ),
       ),
@@ -883,13 +883,13 @@ class WorkerCalendarScreen extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: const [
-                    Text('M', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.lightTextTertiary)),
-                    Text('T', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.lightTextTertiary)),
-                    Text('W', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.lightTextTertiary)),
-                    Text('T', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.lightTextTertiary)),
-                    Text('F', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.lightTextTertiary)),
-                    Text('S', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.lightTextTertiary)),
-                    Text('S', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.lightTextTertiary)),
+                    Text('M', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textTertiary)),
+                    Text('T', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textTertiary)),
+                    Text('W', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textTertiary)),
+                    Text('T', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textTertiary)),
+                    Text('F', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textTertiary)),
+                    Text('S', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textTertiary)),
+                    Text('S', style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textTertiary)),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -915,7 +915,7 @@ class WorkerCalendarScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               children: [
-                const Text('SCHEDULED TODAY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.lightTextTertiary, letterSpacing: 0.8)),
+                const Text('SCHEDULED TODAY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textTertiary, letterSpacing: 0.8)),
                 const SizedBox(height: 10),
                 _buildScheduleTile('4:00 PM', 'John Doe (Client)', 'Faucet leak repair', '\$95.00'),
               ],
@@ -939,7 +939,7 @@ class WorkerCalendarScreen extends StatelessWidget {
         num,
         style: TextStyle(
           fontWeight: FontWeight.bold,
-          color: isToday ? Colors.white : AppColors.lightTextPrimary,
+          color: isToday ? Colors.white : AppColors.textPrimary,
         ),
       ),
     );
@@ -961,7 +961,7 @@ class WorkerCalendarScreen extends StatelessWidget {
               Text(time, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.teal)),
               const SizedBox(height: 2),
               Text(client, style: const TextStyle(fontWeight: FontWeight.bold)),
-              Text(desc, style: const TextStyle(fontSize: 12, color: AppColors.lightTextSecondary)),
+              Text(desc, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
             ],
           ),
           const Spacer(),
@@ -1009,7 +1009,7 @@ class WorkerProfileTabScreen extends ConsumerWidget {
                       SizedBox(height: 2),
                       Text(
                         'Master Plumber · SF Bay Area',
-                        style: TextStyle(fontSize: 13.5, color: AppColors.lightTextSecondary),
+                        style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary),
                       ),
                     ],
                   ),
@@ -1026,7 +1026,7 @@ class WorkerProfileTabScreen extends ConsumerWidget {
                   _buildMenuItem(context, Icons.payments_outlined, 'Earnings Payouts', () => context.push('/worker/profile/earnings')),
                   _buildMenuItem(context, Icons.engineering_rounded, 'Services & Pricing', () => context.push('/worker/profile/services')),
                   _buildMenuItem(context, Icons.credit_card_rounded, 'Subscription Settings', () => context.push('/worker/profile/subscription')),
-                  const Divider(height: 1, color: AppColors.lightBorder, indent: 20, endIndent: 20),
+                  const Divider(height: 1, color: AppColors.border, indent: 20, endIndent: 20),
                   _buildMenuItem(
                     context, 
                     Icons.switch_account_rounded, 
@@ -1058,16 +1058,16 @@ class WorkerProfileTabScreen extends ConsumerWidget {
   Widget _buildMenuItem(BuildContext context, IconData icon, String title, VoidCallback onTap, {Color? textColor}) {
     return ListTile(
       onTap: onTap,
-      leading: Icon(icon, color: textColor ?? AppColors.lightTextSecondary),
+      leading: Icon(icon, color: textColor ?? AppColors.textSecondary),
       title: Text(
         title,
         style: TextStyle(
           fontSize: 14.5,
           fontWeight: FontWeight.w600,
-          color: textColor ?? AppColors.lightTextPrimary,
+          color: textColor ?? AppColors.textPrimary,
         ),
       ),
-      trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.lightTextTertiary),
+      trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textTertiary),
     );
   }
 }
