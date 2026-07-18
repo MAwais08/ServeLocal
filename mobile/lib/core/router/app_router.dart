@@ -12,6 +12,7 @@ import 'package:mobile/features/auth/choose_location_screen.dart';
 import 'package:mobile/features/auth/forgot_password_screen.dart';
 import 'package:mobile/features/auth/reset_password_screen.dart';
 import 'package:mobile/features/splash/splash_screen.dart';
+import 'package:mobile/features/dev/component_gallery_screen.dart';
 
 // Client Imports
 import 'package:mobile/features/client/client_home_screen.dart';
@@ -61,6 +62,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/home', redirect: (context, state) => '/client/home'),
       GoRoute(path: '/forgot-password', builder: (context, state) => const ForgotPasswordScreen()),
       GoRoute(path: '/reset-password', builder: (context, state) => const ResetPasswordScreen()),
+
+      // Dev-only
+      GoRoute(
+        path: '/dev/gallery',
+        builder: (context, state) => const ComponentGalleryScreen(),
+      ),
 
       // Worker Onboarding
       GoRoute(path: '/worker/landing', builder: (context, state) => const WorkerLandingScreen()),
@@ -301,6 +308,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
     redirect: (context, state) {
+      // Dev-only routes bypass auth gating.
+      if (state.matchedLocation.startsWith('/dev')) return null;
+
       final authState = ref.read(authNotifierProvider);
       final healthCheck = ref.read(healthCheckProvider);
       final location = state.matchedLocation;
