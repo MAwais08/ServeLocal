@@ -43,7 +43,6 @@ class AppTheme {
           disabledBackgroundColor: AppColors.textDisabled,
           disabledForegroundColor: AppColors.onPrimary,
           elevation: 0,
-          minimumSize: const Size.fromHeight(56),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.card),
           ),
@@ -55,7 +54,6 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.teal,
-          minimumSize: const Size.fromHeight(56),
           side: const BorderSide(color: AppColors.border),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.card),

@@ -38,6 +38,17 @@ void main() {
     expect(find.text('Verified'), findsOneWidget);
   });
 
+  testWidgets('omits the Verified pill when isVerified is false',
+      (tester) async {
+    await tester.pumpWidget(_host(const WorkerCard(
+      name: 'Marcus Johnson',
+      trade: 'Master Plumber',
+      initials: 'MJ',
+    )));
+
+    expect(find.text('Verified'), findsNothing);
+  });
+
   testWidgets('onTap fires', (tester) async {
     var taps = 0;
     await tester.pumpWidget(_host(WorkerCard(

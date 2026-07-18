@@ -64,10 +64,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/reset-password', builder: (context, state) => const ResetPasswordScreen()),
 
       // Dev-only
-      GoRoute(
-        path: '/dev/gallery',
-        builder: (context, state) => const ComponentGalleryScreen(),
-      ),
+      if (kDebugMode)
+        GoRoute(
+          path: '/dev/gallery',
+          builder: (context, state) => const ComponentGalleryScreen(),
+        ),
 
       // Worker Onboarding
       GoRoute(path: '/worker/landing', builder: (context, state) => const WorkerLandingScreen()),
@@ -308,8 +309,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
     redirect: (context, state) {
-      // Dev-only routes bypass auth gating.
-      if (state.matchedLocation.startsWith('/dev')) return null;
+      // Dev-only routes bypass auth gating (debug builds only).
+      if (kDebugMode && state.matchedLocation.startsWith('/dev/')) {
+        return null;
+      }
 
       final authState = ref.read(authNotifierProvider);
       final healthCheck = ref.read(healthCheckProvider);

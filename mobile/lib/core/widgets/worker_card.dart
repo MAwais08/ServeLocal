@@ -73,8 +73,8 @@ class WorkerCard extends StatelessWidget {
                         icon: Icons.star_rounded,
                         iconColor: AppColors.green,
                         label: reviewCount != null
-                            ? '$rating ($reviewCount)'
-                            : '$rating',
+                            ? '${rating!.toStringAsFixed(1)} ($reviewCount)'
+                            : rating!.toStringAsFixed(1),
                       ),
                     if (distance != null)
                       _Meta(icon: Icons.place_outlined, label: distance!),

@@ -38,7 +38,7 @@ class AppColors {
   static const tealTint = Color(0x1A0097A7); // teal  @ 10%
   static const infoTint = Color(0xFFE8F0FF);
   static const warningTint = Color(0xFFFFF6DA);
-  static const successSolid = Color(0xFFE5F7EC);
+  static const successSurface = Color(0xFFE5F7EC); // pale green surface tint
   static const whiteAlpha18 = Color(0x2EFFFFFF); // white @ 18%
 
   // Status
