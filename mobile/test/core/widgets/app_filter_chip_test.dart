@@ -19,19 +19,32 @@ void main() {
     expect(taps, 1);
   });
 
-  testWidgets('selected uses the teal fill', (tester) async {
+  testWidgets('selected uses the teal fill, teal border, and onPrimary text',
+      (tester) async {
     await tester.pumpWidget(_host(
       const AppFilterChip(label: 'Plumbing', selected: true),
     ));
 
     final container = tester.widget<Container>(find.byType(Container));
-    expect((container.decoration! as BoxDecoration).color, AppColors.teal);
+    final decoration = container.decoration! as BoxDecoration;
+    expect(decoration.color, AppColors.teal);
+    expect(decoration.border!.top.color, AppColors.teal);
+
+    final label = tester.widget<Text>(find.text('Plumbing'));
+    expect(label.style?.color, AppColors.onPrimary);
   });
 
-  testWidgets('unselected uses the surface fill', (tester) async {
+  testWidgets(
+      'unselected uses the surface fill, border color, and textSecondary text',
+      (tester) async {
     await tester.pumpWidget(_host(const AppFilterChip(label: 'Plumbing')));
 
     final container = tester.widget<Container>(find.byType(Container));
-    expect((container.decoration! as BoxDecoration).color, AppColors.surface);
+    final decoration = container.decoration! as BoxDecoration;
+    expect(decoration.color, AppColors.surface);
+    expect(decoration.border!.top.color, AppColors.border);
+
+    final label = tester.widget<Text>(find.text('Plumbing'));
+    expect(label.style?.color, AppColors.textSecondary);
   });
 }
