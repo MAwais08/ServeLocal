@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/theme/app_colors.dart';
+import 'package:mobile/core/theme/app_spacing.dart';
+import 'package:mobile/core/theme/app_typography.dart';
+import 'package:mobile/core/widgets/app_text_field.dart';
+import 'package:mobile/core/widgets/primary_button.dart';
 import 'package:mobile/features/auth/auth_repository.dart';
 
 class ResetPasswordScreen extends ConsumerStatefulWidget {
@@ -68,9 +72,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
@@ -79,7 +83,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 4.0),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xxl,
+            vertical: AppSpacing.xs,
+          ),
           child: Form(
             key: _formKey,
             child: Column(
@@ -92,76 +99,67 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                         width: 80,
                         height: 80,
                         decoration: BoxDecoration(
-                          color: AppColors.teal.withOpacity(0.08),
+                          color: AppColors.teal.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: AppColors.teal.withOpacity(0.2), width: 2),
+                          border: Border.all(
+                            color: AppColors.teal.withValues(alpha: 0.2),
+                            width: 2,
+                          ),
                         ),
-                        child: const Icon(Icons.lock_open_rounded, color: AppColors.teal, size: 36),
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Reset password',
-                        style: TextStyle(
-                          fontFamily: 'Poppins',
-                          fontWeight: FontWeight.w800,
-                          fontSize: 24,
-                          letterSpacing: -0.5,
-                          color: AppColors.textPrimary,
+                        child: const Icon(
+                          Icons.lock_open_rounded,
+                          color: AppColors.teal,
+                          size: 36,
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      const Text(
+                      const SizedBox(height: AppSpacing.lg + AppSpacing.sm),
+                      Text('Reset password', style: AppTypography.displayLarge),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
                         "Enter your email and we'll send a secure reset link",
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: AppColors.textSecondary,
-                        ),
+                        style: AppTypography.bodyMedium,
                         textAlign: TextAlign.center,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpacing.xl),
 
-                // Green check/alert card
+                // Green check / alert card
                 if (_email.isNotEmpty) ...[
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(AppSpacing.lg),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFDCFCE7)),
+                      color: AppColors.successSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(color: AppColors.successBorder),
                     ),
                     child: Column(
                       children: [
-                        const Text('📬', style: TextStyle(fontSize: 26)),
-                        const SizedBox(height: 8),
-                        const Text(
+                        const Text('📬', style: TextStyle(fontSize: 26)), // emoji size — no font token
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
                           'Check your inbox!',
-                          style: TextStyle(
-                            color: Color(0xFF15803D),
-                            fontSize: 15,
+                          style: AppTypography.bodyLarge.copyWith(
+                            color: AppColors.success,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpacing.xs),
                         Text(
                           'We sent a reset link to\n$_email',
-                          style: const TextStyle(
+                          style: AppTypography.labelSmall.copyWith(
                             color: AppColors.textSecondary,
-                            fontSize: 12.5,
-                            height: 1.4,
                           ),
                           textAlign: TextAlign.center,
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.sm),
                         GestureDetector(
                           onTap: () {},
-                          child: const Text(
-                            'Didn\'t get it? Resend',
-                            style: TextStyle(
-                              color: Color(0xFF15803D),
-                              fontSize: 13,
+                          child: Text(
+                            "Didn't get it? Resend",
+                            style: AppTypography.bodyMedium.copyWith(
+                              color: AppColors.success,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -169,96 +167,77 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppSpacing.xxl),
                 ],
 
                 // Reset Code field
-                const Text('Reset Code', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-                const SizedBox(height: 6),
-                TextFormField(
+                AppTextField(
                   key: const Key('reset_password_code_field'),
+                  label: 'Reset Code',
+                  hint: 'e.g. 123456',
                   controller: _codeController,
                   keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    hintText: 'e.g. 123456',
-                    hintStyle: const TextStyle(color: AppColors.textTertiary),
-                    fillColor: const Color(0xFFF8FAFC),
-                    filled: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
-                  ),
-                  validator: (value) => (value == null || value.trim().length != 6) ? 'Enter the 6-digit code' : null,
+                  validator: (value) =>
+                      (value == null || value.trim().length != 6)
+                          ? 'Enter the 6-digit code'
+                          : null,
                 ),
                 const SizedBox(height: 14),
 
                 // New Password field
-                const Text('New Password', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-                const SizedBox(height: 6),
-                TextFormField(
+                AppTextField(
                   key: const Key('reset_password_new_password_field'),
+                  label: 'New Password',
+                  hint: 'Create new password',
                   controller: _newPasswordController,
                   obscureText: true,
-                  decoration: InputDecoration(
-                    hintText: 'Create new password',
-                    hintStyle: const TextStyle(color: AppColors.textTertiary),
-                    fillColor: const Color(0xFFF8FAFC),
-                    filled: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
-                  ),
-                  validator: (value) => (value == null || value.length < 8) ? 'Password must be at least 8 characters' : null,
+                  validator: (value) =>
+                      (value == null || value.length < 8)
+                          ? 'Password must be at least 8 characters'
+                          : null,
                 ),
                 const SizedBox(height: 14),
 
                 // Confirm Password field
-                const Text('Confirm Password', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-                const SizedBox(height: 6),
-                TextFormField(
+                AppTextField(
                   key: const Key('reset_password_confirm_password_field'),
+                  label: 'Confirm Password',
+                  hint: 'Re-enter new password',
                   controller: _confirmPasswordController,
                   obscureText: true,
-                  decoration: InputDecoration(
-                    hintText: 'Re-enter new password',
-                    hintStyle: const TextStyle(color: AppColors.textTertiary),
-                    fillColor: const Color(0xFFF8FAFC),
-                    filled: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
-                  ),
-                  validator: (value) => (value != _newPasswordController.text) ? 'Passwords do not match' : null,
+                  validator: (value) =>
+                      (value != _newPasswordController.text)
+                          ? 'Passwords do not match'
+                          : null,
                 ),
                 if (_errorMessage != null) ...[
-                  const SizedBox(height: 12),
-                  Text(_errorMessage!, style: const TextStyle(color: AppColors.error, fontSize: 13.5), textAlign: TextAlign.center),
-                ],
-                const SizedBox(height: 26),
-                FilledButton(
-                  key: const Key('reset_password_submit_button'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(56),
-                    backgroundColor: AppColors.teal,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    elevation: 2,
-                    shadowColor: AppColors.teal.withOpacity(0.4),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    _errorMessage!,
+                    style: AppTypography.bodyMedium.copyWith(color: AppColors.error),
+                    textAlign: TextAlign.center,
                   ),
+                ],
+                const SizedBox(height: AppSpacing.xxl),
+                PrimaryButton(
+                  key: const Key('reset_password_submit_button'),
+                  label: 'Reset Password',
+                  isLoading: _isSubmitting,
                   onPressed: _isSubmitting ? null : _submit,
-                  child: _isSubmitting
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Text('Reset Password', style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w700, fontSize: 16)),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppSpacing.xxl),
                 GestureDetector(
                   onTap: () => context.go('/sign-in'),
-                  child: const Text(
+                  child: Text(
                     '← Back to Sign In',
-                    style: TextStyle(color: AppColors.teal, fontWeight: FontWeight.w700, fontSize: 13.5),
+                    style: AppTypography.bodyMedium.copyWith(
+                      color: AppColors.teal,
+                      fontWeight: FontWeight.w700,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpacing.xl),
               ],
             ),
           ),
