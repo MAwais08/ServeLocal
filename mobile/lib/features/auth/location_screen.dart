@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/theme/app_colors.dart';
+import 'package:mobile/core/theme/app_spacing.dart';
+import 'package:mobile/core/theme/app_typography.dart';
+import 'package:mobile/core/widgets/app_text_field.dart';
+import 'package:mobile/core/widgets/primary_button.dart';
 import 'package:mobile/features/auth/auth_repository.dart';
 
 class LocationScreen extends ConsumerStatefulWidget {
@@ -63,9 +67,9 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         elevation: 0,
         toolbarHeight: 40,
         leading: IconButton(
@@ -75,46 +79,54 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 22.0, vertical: 2.0),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xl + AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   'Almost there! 🎈',
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontWeight: FontWeight.w800,
-                    fontSize: 24,
-                    letterSpacing: -0.5,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: AppTypography.displayLarge,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpacing.md),
                 // Progress Bar (Step 2 of 2)
                 Row(
                   children: [
                     Expanded(
                       child: Container(
                         height: 5,
-                        decoration: BoxDecoration(color: AppColors.teal, borderRadius: BorderRadius.circular(99)),
+                        decoration: BoxDecoration(
+                          color: AppColors.teal,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Container(
                         height: 5,
-                        decoration: BoxDecoration(color: AppColors.teal, borderRadius: BorderRadius.circular(99)),
+                        decoration: BoxDecoration(
+                          color: AppColors.teal,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    const Text('Step 2 of 2', style: TextStyle(fontSize: 12, color: AppColors.teal, fontWeight: FontWeight.bold)),
+                    const SizedBox(width: AppSpacing.md),
+                    Text(
+                      'Step 2 of 2',
+                      style: AppTypography.labelSmall.copyWith(
+                        color: AppColors.teal,
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppSpacing.xxl),
 
-                // Add Profile Photo Box (Dotted Circle)
+                // Add Profile Photo Box
                 Center(
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -123,21 +135,35 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
+                          color: AppColors.surfaceSubtle,
                           shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFFE6EAF0), width: 1.5, style: BorderStyle.solid),
+                          border: Border.all(
+                            color: AppColors.border,
+                            width: 1.5,
+                          ),
                         ),
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
-                            const Icon(Icons.camera_alt_outlined, color: AppColors.textTertiary, size: 24),
+                            const Icon(
+                              Icons.camera_alt_outlined,
+                              color: AppColors.textTertiary,
+                              size: 24,
+                            ),
                             Positioned(
                               bottom: 2,
                               right: 2,
                               child: Container(
                                 padding: const EdgeInsets.all(2),
-                                decoration: const BoxDecoration(color: AppColors.teal, shape: BoxShape.circle),
-                                child: const Icon(Icons.add, color: Colors.white, size: 12),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.teal,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.add,
+                                  color: Colors.white,
+                                  size: 12,
+                                ),
                               ),
                             ),
                           ],
@@ -146,18 +172,34 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                       const SizedBox(width: 14),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
-                          Text('Add photo', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-                          Text('Optional — builds trust with pros', style: TextStyle(fontSize: 12, color: AppColors.textTertiary)),
+                        children: [
+                          Text(
+                            'Add photo',
+                            style: AppTypography.bodyLarge.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            'Optional — builds trust with pros',
+                            style: AppTypography.labelSmall.copyWith(
+                              color: AppColors.textTertiary,
+                            ),
+                          ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppSpacing.xxl),
 
-                const Text('What do you need help with?', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-                const SizedBox(height: 10),
+                Text(
+                  'What do you need help with?',
+                  style: AppTypography.labelSmall.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
 
                 // Categories grid
                 GridView.builder(
@@ -185,24 +227,33 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                         });
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs,
+                          vertical: AppSpacing.xs,
+                        ),
                         decoration: BoxDecoration(
-                          color: isSel ? AppColors.teal.withOpacity(0.06) : const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: isSel ? AppColors.teal : const Color(0xFFE6EAF0), width: 1.5),
+                          color: isSel
+                              ? AppColors.teal.withValues(alpha: 0.06)
+                              : AppColors.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          border: Border.all(
+                            color: isSel ? AppColors.teal : AppColors.border,
+                            width: 1.5,
+                          ),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(s['icon']!, style: const TextStyle(fontSize: 14)),
-                            const SizedBox(width: 6),
+                            Text(s['icon']!, style: const TextStyle(fontSize: 14)), // emoji size — no color token needed
+                            const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: Text(
                                 label,
-                                style: TextStyle(
-                                  fontSize: 11,
+                                style: AppTypography.labelSmall.copyWith(
                                   fontWeight: FontWeight.bold,
-                                  color: isSel ? AppColors.teal : AppColors.textSecondary,
+                                  color: isSel
+                                      ? AppColors.teal
+                                      : AppColors.textSecondary,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -214,62 +265,59 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                     );
                   },
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppSpacing.xxl),
 
-                const Text('Your location', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-                const SizedBox(height: 8),
+                Text(
+                  'Your location',
+                  style: AppTypography.labelSmall.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
 
-                // Location display card styled as input field with "Change" button
-                TextFormField(
+                AppTextField(
                   key: const Key('location_field'),
+                  hint: 'e.g. San Francisco, CA',
                   controller: _locationController,
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.location_on_rounded, color: AppColors.teal, size: 18),
-                    hintText: 'e.g. San Francisco, CA',
-                    hintStyle: const TextStyle(color: AppColors.textTertiary),
-                    suffixIcon: TextButton(
-                      onPressed: _openMapPicker,
-                      child: const Text(
-                        'Change',
-                        style: TextStyle(color: AppColors.teal, fontWeight: FontWeight.bold, fontSize: 13.5),
+                  icon: Icons.location_on_rounded,
+                  trailing: TextButton(
+                    onPressed: _openMapPicker,
+                    child: Text(
+                      'Change',
+                      style: AppTypography.bodyMedium.copyWith(
+                        color: AppColors.teal,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    fillColor: const Color(0xFFF8FAFC),
-                    filled: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.teal, width: 1.5)),
                   ),
-                  validator: (value) => (value == null || value.trim().isEmpty) ? 'Enter your location' : null,
+                  validator: (value) =>
+                      (value == null || value.trim().isEmpty)
+                          ? 'Enter your location'
+                          : null,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
 
-                FilledButton(
+                PrimaryButton(
                   key: const Key('location_submit_button'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(54),
-                    backgroundColor: AppColors.teal,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    elevation: 2,
-                    shadowColor: AppColors.teal.withOpacity(0.4),
-                  ),
+                  label: 'Find Pros Near Me →',
+                  isLoading: _isSubmitting,
                   onPressed: _isSubmitting ? null : _submit,
-                  child: _isSubmitting
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Text('Find Pros Near Me →', style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w700, fontSize: 16)),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpacing.md),
                 GestureDetector(
                   key: const Key('location_skip_button'),
                   onTap: () => context.go('/home'),
-                  child: const Text(
+                  child: Text(
                     'You can always update this later',
-                    style: TextStyle(color: AppColors.textTertiary, fontWeight: FontWeight.bold, fontSize: 13),
+                    style: AppTypography.labelSmall.copyWith(
+                      color: AppColors.textTertiary,
+                      fontWeight: FontWeight.bold,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpacing.xl),
               ],
             ),
           ),

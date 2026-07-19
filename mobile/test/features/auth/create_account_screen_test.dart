@@ -48,6 +48,7 @@ void main() {
     addTearDown(container.dispose);
 
     await tester.pumpWidget(wrap(container));
+    await tester.ensureVisible(find.byKey(const Key('create_account_submit_button')));
     await tester.tap(find.byKey(const Key('create_account_submit_button')));
     await tester.pump();
 
@@ -85,6 +86,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('create_account_email_field')), 'jenna@example.com');
     await tester.enterText(find.byKey(const Key('create_account_phone_field')), '+15555550123');
     await tester.enterText(find.byKey(const Key('create_account_password_field')), 'hunter2hunter');
+    await tester.ensureVisible(find.byKey(const Key('create_account_submit_button')));
     await tester.tap(find.byKey(const Key('create_account_submit_button')));
     await tester.pumpAndSettle();
 
@@ -116,6 +118,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('create_account_email_field')), 'jenna@example.com');
     await tester.enterText(find.byKey(const Key('create_account_phone_field')), '+15555550123');
     await tester.enterText(find.byKey(const Key('create_account_password_field')), 'hunter2hunter');
+    await tester.ensureVisible(find.byKey(const Key('create_account_submit_button')));
     await tester.tap(find.byKey(const Key('create_account_submit_button')));
     await tester.pumpAndSettle();
 

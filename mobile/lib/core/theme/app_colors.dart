@@ -39,6 +39,8 @@ class AppColors {
   static const infoTint = Color(0xFFE8F0FF);
   static const warningTint = Color(0xFFFFF6DA);
   static const successSurface = Color(0xFFE5F7EC); // pale green surface tint
+  static const successBorder = Color(0xFFD1FADF); // green border for success cards
+  static const success = greenDark; // green body text for success states
   static const whiteAlpha18 = Color(0x2EFFFFFF); // white @ 18%
 
   // Status

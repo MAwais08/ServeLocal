@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:mobile/core/theme/app_colors.dart';
+import 'package:mobile/core/theme/app_spacing.dart';
+import 'package:mobile/core/theme/app_typography.dart';
+import 'package:mobile/core/widgets/primary_button.dart';
 
 class ChooseLocationScreen extends StatefulWidget {
   const ChooseLocationScreen({super.key});
@@ -72,7 +75,7 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
           // 2. Central Pin Overlay
           Center(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 36), // Offset pin slightly so its point is at the center
+              padding: const EdgeInsets.only(bottom: 36),
               child: AnimatedTranslate(
                 offset: _isMoving ? const Offset(0, -10) : Offset.zero,
                 duration: const Duration(milliseconds: 150),
@@ -80,24 +83,25 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.xs + 1,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.teal,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(AppSpacing.sm),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.15),
+                            color: AppColors.textPrimary.withValues(alpha: 0.15),
                             blurRadius: 8,
                             offset: const Offset(0, 4),
                           ),
                         ],
                       ),
-                      child: const Text(
+                      child: Text(
                         'Pin Location',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
+                        style: AppTypography.labelSmall.copyWith(
+                          color: AppColors.onPrimary,
                         ),
                       ),
                     ),
@@ -114,19 +118,19 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
 
           // 3. Search Bar Header
           Positioned(
-            top: MediaQuery.of(context).padding.top + 16,
-            left: 20,
-            right: 20,
+            top: MediaQuery.of(context).padding.top + AppSpacing.lg,
+            left: AppSpacing.xl,
+            right: AppSpacing.xl,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               height: 54,
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFEEF1F5)),
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(color: AppColors.borderSubtle),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.08),
+                    color: AppColors.textPrimary.withValues(alpha: 0.08),
                     blurRadius: 16,
                     offset: const Offset(0, 4),
                   ),
@@ -135,15 +139,20 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
+                    icon: const Icon(
+                      Icons.arrow_back_rounded,
+                      color: AppColors.textPrimary,
+                    ),
                     onPressed: () => context.pop(),
                   ),
-                  const SizedBox(width: 4),
-                  const Expanded(
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
                     child: TextField(
                       decoration: InputDecoration(
                         hintText: 'Search address or zip code...',
-                        hintStyle: TextStyle(color: AppColors.textTertiary),
+                        hintStyle: AppTypography.bodyLarge.copyWith(
+                          color: AppColors.textTertiary,
+                        ),
                         border: InputBorder.none,
                       ),
                     ),
@@ -157,13 +166,15 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
           // 4. Current Location Button
           Positioned(
             bottom: 194,
-            right: 20,
+            right: AppSpacing.xl,
             child: FloatingActionButton(
               mini: true,
-              backgroundColor: Colors.white,
+              backgroundColor: AppColors.surface,
               foregroundColor: AppColors.teal,
               elevation: 4,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
               onPressed: () {
                 if (!_isTestEnv) {
                   _mapController.animateCamera(
@@ -177,17 +188,17 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
 
           // 5. Selected Address Details & Confirm
           Positioned(
-            bottom: 20,
-            left: 20,
-            right: 20,
+            bottom: AppSpacing.xl,
+            left: AppSpacing.xl,
+            right: AppSpacing.xl,
             child: Container(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(AppSpacing.xl),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppSpacing.xl),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
+                    color: AppColors.textPrimary.withValues(alpha: 0.1),
                     blurRadius: 20,
                     offset: const Offset(0, 4),
                   ),
@@ -200,36 +211,32 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(AppSpacing.sm),
                         decoration: BoxDecoration(
-                          color: AppColors.teal.withOpacity(0.1),
+                          color: AppColors.teal.withValues(alpha: 0.1),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.location_on_rounded, color: AppColors.teal, size: 20),
+                        child: const Icon(
+                          Icons.location_on_rounded,
+                          color: AppColors.teal,
+                          size: 20,
+                        ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               _currentAddress,
-                              style: const TextStyle(
-                                fontFamily: 'Poppins',
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15.5,
-                                color: AppColors.textPrimary,
-                              ),
+                              style: AppTypography.titleMedium,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 2),
                             Text(
                               _addressDetails,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: AppColors.textSecondary,
-                              ),
+                              style: AppTypography.labelSmall,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -238,25 +245,13 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 18),
-                  FilledButton(
+                  const SizedBox(height: AppSpacing.lg + AppSpacing.sm),
+                  PrimaryButton(
                     key: const Key('confirm_location_button'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.teal,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      minimumSize: const Size.fromHeight(52),
-                    ),
+                    label: 'Confirm Location',
                     onPressed: () {
                       context.pop('$_currentAddress - 94105');
                     },
-                    child: const Text(
-                      'Confirm Location',
-                      style: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                      ),
-                    ),
                   ),
                 ],
               ),
@@ -270,10 +265,9 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
   // Simulated Map background for widget tests
   Widget _buildMockMapCanvas() {
     return Container(
-      color: const Color(0xFFECEFF1),
+      color: AppColors.surfaceMuted,
       child: Stack(
         children: [
-          // Grid lines and roads layout mockup
           CustomPaint(
             size: Size.infinite,
             painter: _MockMapPainter(),
@@ -292,12 +286,10 @@ class _MockMapPainter extends CustomPainter {
       ..strokeWidth = 14
       ..style = PaintingStyle.stroke;
 
-    // Drawing basic road lines
     canvas.drawLine(Offset(0, size.height * 0.3), Offset(size.width, size.height * 0.3), paint);
     canvas.drawLine(Offset(0, size.height * 0.7), Offset(size.width, size.height * 0.7), paint);
     canvas.drawLine(Offset(size.width * 0.4, 0), Offset(size.width * 0.4, size.height), paint);
 
-    // Minor roads
     paint.strokeWidth = 6;
     paint.color = Colors.white70;
     canvas.drawLine(Offset(0, size.height * 0.5), Offset(size.width, size.height * 0.5), paint);
