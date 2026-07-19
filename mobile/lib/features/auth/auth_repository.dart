@@ -27,11 +27,22 @@ class AuthResult {
 }
 
 class AuthRepository {
-  AuthRepository(this._dio);
+  AuthRepository(this._dio, {this.isDummy = false});
 
   final Dio _dio;
+  final bool isDummy;
 
   Future<AuthResult> signIn({required String email, required String password}) async {
+    if (isDummy) {
+      await Future<void>.delayed(const Duration(milliseconds: 800)); // Simulate network latency
+      return AuthResult(
+        token: 'dummy_token_${email.split('@')[0]}',
+        userId: 'dummy_user_123',
+        email: email,
+        fullName: 'Jenna Torres',
+      );
+    }
+
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/auth/login',
@@ -55,6 +66,16 @@ class AuthRepository {
     required String phone,
     required String password,
   }) async {
+    if (isDummy) {
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      return AuthResult(
+        token: 'dummy_token_${email.split('@')[0]}',
+        userId: 'dummy_user_123',
+        email: email,
+        fullName: fullName,
+      );
+    }
+
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/auth/signup',
@@ -72,6 +93,11 @@ class AuthRepository {
   }
 
   Future<void> sendOtp(String phone) async {
+    if (isDummy) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      return;
+    }
+
     try {
       await _dio.post<void>('/auth/otp/send', data: {'phone': phone});
     } catch (e) {
@@ -80,6 +106,11 @@ class AuthRepository {
   }
 
   Future<bool> verifyOtp({required String phone, required String code}) async {
+    if (isDummy) {
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      return true; // Accept any code in dummy mode
+    }
+
     try {
       await _dio.post<void>('/auth/otp/verify', data: {'phone': phone, 'code': code});
       return true;
@@ -90,6 +121,11 @@ class AuthRepository {
   }
 
   Future<void> requestPasswordReset(String email) async {
+    if (isDummy) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      return;
+    }
+
     try {
       await _dio.post<void>('/auth/password-reset/request', data: {'email': email});
     } catch (e) {
@@ -102,6 +138,11 @@ class AuthRepository {
     required String code,
     required String newPassword,
   }) async {
+    if (isDummy) {
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      return true;
+    }
+
     try {
       await _dio.post<void>(
         '/auth/password-reset/confirm',
@@ -115,6 +156,11 @@ class AuthRepository {
   }
 
   Future<void> updateLocation(String location) async {
+    if (isDummy) {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      return;
+    }
+
     try {
       await _dio.patch<void>('/users/me', data: {'location': location});
     } catch (e) {
@@ -124,5 +170,5 @@ class AuthRepository {
 }
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  return AuthRepository(ref.watch(apiClientProvider));
+  return AuthRepository(ref.watch(apiClientProvider), isDummy: true);
 });
