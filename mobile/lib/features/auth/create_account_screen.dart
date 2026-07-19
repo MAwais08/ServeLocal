@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/theme/app_colors.dart';
+import 'package:mobile/core/theme/app_spacing.dart';
+import 'package:mobile/core/theme/app_typography.dart';
+import 'package:mobile/core/widgets/app_text_field.dart';
+import 'package:mobile/core/widgets/primary_button.dart';
 import 'package:mobile/features/auth/auth_repository.dart';
 import 'package:mobile/features/auth/auth_state.dart';
 
@@ -68,9 +72,9 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
@@ -79,127 +83,159 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 10.0),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xxl,
+            vertical: AppSpacing.md,
+          ),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   'Create your account',
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontWeight: FontWeight.w800,
-                    fontSize: 26,
-                    letterSpacing: -0.5,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: AppTypography.displayLarge,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
                 // Step Progress Row
                 Row(
                   children: [
                     Expanded(
                       child: Container(
                         height: 5,
-                        decoration: BoxDecoration(color: AppColors.teal, borderRadius: BorderRadius.circular(99)),
+                        decoration: BoxDecoration(
+                          color: AppColors.teal,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Container(
                         height: 5,
-                        decoration: BoxDecoration(color: const Color(0xFFE6EAF0), borderRadius: BorderRadius.circular(99)),
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    const Text('Step 1 of 2', style: TextStyle(fontSize: 12, color: AppColors.textTertiary, fontWeight: FontWeight.bold)),
+                    const SizedBox(width: AppSpacing.md),
+                    Text(
+                      'Step 1 of 2',
+                      style: AppTypography.labelSmall.copyWith(
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppSpacing.xxl),
+
                 // Full name
-                const Text('Full Name', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-                const SizedBox(height: 6),
-                TextFormField(
+                AppTextField(
                   key: const Key('create_account_full_name_field'),
+                  label: 'Full Name',
+                  hint: 'e.g. Jenna Torres',
                   controller: _fullNameController,
-                  decoration: InputDecoration(
-                    hintText: 'e.g. Jenna Torres',
-                    hintStyle: const TextStyle(color: AppColors.textTertiary),
-                    fillColor: const Color(0xFFF8FAFC),
-                    filled: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
-                  ),
-                  validator: (value) => (value == null || value.trim().isEmpty) ? 'Full name is required' : null,
+                  validator: (value) =>
+                      (value == null || value.trim().isEmpty)
+                          ? 'Full name is required'
+                          : null,
                 ),
                 const SizedBox(height: 14),
+
                 // Email
-                const Text('Email', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-                const SizedBox(height: 6),
-                TextFormField(
+                AppTextField(
                   key: const Key('create_account_email_field'),
+                  label: 'Email',
+                  hint: 'you@example.com',
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(
-                    hintText: 'you@example.com',
-                    hintStyle: const TextStyle(color: AppColors.textTertiary),
-                    fillColor: const Color(0xFFF8FAFC),
-                    filled: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
-                  ),
-                  validator: (value) => (value == null || !value.contains('@')) ? 'Enter a valid email' : null,
+                  validator: (value) =>
+                      (value == null || !value.contains('@'))
+                          ? 'Enter a valid email'
+                          : null,
                 ),
                 const SizedBox(height: 14),
-                // Phone Number
-                const Text('Phone Number', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-                const SizedBox(height: 6),
+
+                // Phone Number — prefix icon is a styled widget, not IconData
+                Text(
+                  'Phone Number',
+                  style: AppTypography.labelSmall.copyWith(
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
                 TextFormField(
                   key: const Key('create_account_phone_field'),
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
+                  style: AppTypography.bodyLarge,
                   decoration: InputDecoration(
-                    prefixIcon: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 14),
-                      child: Text('🇺🇸 +1', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                    prefixIcon: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14.0,
+                        vertical: 14,
+                      ),
+                      child: Text(
+                        '🇺🇸 +1',
+                        style: AppTypography.bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
                     ),
                     hintText: '(555) 555-0123',
-                    hintStyle: const TextStyle(color: AppColors.textTertiary),
-                    fillColor: const Color(0xFFF8FAFC),
+                    hintStyle: AppTypography.bodyLarge.copyWith(
+                      color: AppColors.textTertiary,
+                    ),
                     filled: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
+                    fillColor: AppColors.surfaceSubtle,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.lg,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderSide: const BorderSide(color: AppColors.teal, width: 1.5),
+                    ),
+                    errorBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderSide: const BorderSide(color: AppColors.error),
+                    ),
+                    focusedErrorBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+                    ),
                   ),
-                  validator: (value) => (value == null || value.trim().isEmpty) ? 'Enter a valid phone number, e.g. +15555550123' : null,
+                  validator: (value) =>
+                      (value == null || value.trim().isEmpty)
+                          ? 'Enter a valid phone number, e.g. +15555550123'
+                          : null,
                 ),
                 const SizedBox(height: 14),
+
                 // Password
-                const Text('Password', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
-                const SizedBox(height: 6),
-                TextFormField(
+                AppTextField(
                   key: const Key('create_account_password_field'),
+                  label: 'Password',
+                  hint: 'Create a password',
                   controller: _passwordController,
                   obscureText: true,
-                  decoration: InputDecoration(
-                    prefixIcon: const Padding(
-                      padding: EdgeInsets.all(12.0),
-                      child: Text('🔒', style: TextStyle(fontSize: 16)),
-                    ),
-                    hintText: 'Create a password',
-                    hintStyle: const TextStyle(color: AppColors.textTertiary),
-                    fillColor: const Color(0xFFF8FAFC),
-                    filled: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE6EAF0))),
-                  ),
-                  validator: (value) => (value == null || value.length < 8) ? 'Password must be at least 8 characters' : null,
+                  validator: (value) =>
+                      (value == null || value.length < 8)
+                          ? 'Password must be at least 8 characters'
+                          : null,
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSpacing.lg + AppSpacing.sm),
+
                 // Agree Checkbox
                 GestureDetector(
                   onTap: () => setState(() => _agree = !_agree),
@@ -210,50 +246,63 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                         width: 24,
                         height: 24,
                         decoration: BoxDecoration(
-                          color: _agree ? AppColors.teal : Colors.white,
+                          color: _agree ? AppColors.teal : AppColors.surface,
                           borderRadius: BorderRadius.circular(7),
-                          border: Border.all(color: _agree ? AppColors.teal : const Color(0xFFC8D0DC), width: 1.8),
+                          border: Border.all(
+                            color: _agree ? AppColors.teal : AppColors.border,
+                            width: 1.8,
+                          ),
                         ),
                         alignment: Alignment.center,
-                        child: _agree ? const Icon(Icons.check_rounded, color: Colors.white, size: 16) : null,
+                        child: _agree
+                            ? const Icon(
+                                Icons.check_rounded,
+                                color: Colors.white,
+                                size: 16,
+                              )
+                            : null,
                       ),
                       const SizedBox(width: 11),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'I agree to the Terms & Privacy Policy',
-                          style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.4),
+                          style: AppTypography.bodyMedium,
                         ),
                       ),
                     ],
                   ),
                 ),
                 if (_errorMessage != null) ...[
-                  const SizedBox(height: 12),
-                  Text(_errorMessage!, style: const TextStyle(color: AppColors.error, fontSize: 13.5)),
-                ],
-                const SizedBox(height: 22),
-                FilledButton(
-                  key: const Key('create_account_submit_button'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(56),
-                    backgroundColor: AppColors.teal,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    elevation: 2,
-                    shadowColor: AppColors.teal.withValues(alpha: 0.4),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    _errorMessage!,
+                    style: AppTypography.bodyMedium.copyWith(color: AppColors.error),
                   ),
+                ],
+                const SizedBox(height: AppSpacing.xl),
+                PrimaryButton(
+                  key: const Key('create_account_submit_button'),
+                  label: 'Continue',
+                  isLoading: _isSubmitting,
                   onPressed: _isSubmitting ? null : _submit,
-                  child: _isSubmitting
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : const Text('Continue', style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w700, fontSize: 16)),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSpacing.lg + AppSpacing.sm),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text('Already have an account? ', style: TextStyle(fontSize: 13.5, color: AppColors.textSecondary)),
+                    Text(
+                      'Already have an account? ',
+                      style: AppTypography.bodyMedium,
+                    ),
                     GestureDetector(
                       onTap: () => context.go('/sign-in'),
-                      child: const Text('Sign in', style: TextStyle(color: AppColors.teal, fontWeight: FontWeight.w700, fontSize: 13.5)),
+                      child: Text(
+                        'Sign in',
+                        style: AppTypography.bodyMedium.copyWith(
+                          color: AppColors.teal,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ],
                 ),
