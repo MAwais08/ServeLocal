@@ -4,6 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/theme/app_colors.dart';
+import 'package:mobile/core/theme/app_spacing.dart';
+import 'package:mobile/core/theme/app_typography.dart';
+import 'package:mobile/core/widgets/primary_button.dart';
 import 'package:mobile/features/auth/auth_repository.dart';
 
 class VerifyPhoneScreen extends ConsumerStatefulWidget {
@@ -95,9 +98,9 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
     final code = _codeController.text;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary),
@@ -106,11 +109,14 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 10.0),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xxl,
+            vertical: AppSpacing.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               Center(
                 child: Column(
                   children: [
@@ -118,37 +124,31 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
                       width: 76,
                       height: 76,
                       decoration: BoxDecoration(
-                        color: AppColors.teal.withOpacity(0.08),
+                        color: AppColors.teal.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: AppColors.teal.withOpacity(0.2), width: 2),
+                        border: Border.all(
+                          color: AppColors.teal.withValues(alpha: 0.2),
+                          width: 2,
+                        ),
                       ),
-                      child: const Icon(Icons.phone_android_rounded, color: AppColors.teal, size: 34),
-                    ),
-                    const SizedBox(height: 18),
-                    const Text(
-                      'Verify your number',
-                      style: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontWeight: FontWeight.w800,
-                        fontSize: 24,
-                        letterSpacing: -0.5,
-                        color: AppColors.textPrimary,
+                      child: const Icon(
+                        Icons.phone_android_rounded,
+                        color: AppColors.teal,
+                        size: 34,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.lg + AppSpacing.sm),
+                    Text('Verify your number', style: AppTypography.displayLarge),
+                    const SizedBox(height: AppSpacing.sm),
                     Text(
                       'We sent a code to\n$_phone',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: AppColors.textSecondary,
-                        height: 1.45,
-                      ),
+                      style: AppTypography.bodyMedium,
                       textAlign: TextAlign.center,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 30),
+              const SizedBox(height: AppSpacing.xxxl),
 
               // Custom Input Boxes Grid (6 boxes)
               GestureDetector(
@@ -188,21 +188,19 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
                           width: 48,
                           height: 54,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(12),
+                            color: AppColors.surfaceSubtle,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
                             border: Border.all(
-                              color: isFocused ? AppColors.teal : const Color(0xFFE6EAF0),
+                              color: isFocused ? AppColors.teal : AppColors.border,
                               width: isFocused ? 2.0 : 1.2,
                             ),
                           ),
                           alignment: Alignment.center,
                           child: Text(
                             char,
-                            style: const TextStyle(
-                              fontFamily: 'Poppins',
+                            style: AppTypography.displayMedium.copyWith(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
                             ),
                           ),
                         );
@@ -211,7 +209,7 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: AppSpacing.xl),
 
               // Resend code timer or button
               Center(
@@ -222,49 +220,52 @@ class _VerifyPhoneScreenState extends ConsumerState<VerifyPhoneScreen> {
                     _secondsRemaining > 0
                         ? 'Resend code in 0:${_secondsRemaining.toString().padLeft(2, '0')}'
                         : 'Resend code',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      color: _secondsRemaining > 0 ? AppColors.textTertiary : AppColors.teal,
+                    style: AppTypography.bodyMedium.copyWith(
+                      color: _secondsRemaining > 0
+                          ? AppColors.textTertiary
+                          : AppColors.teal,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
               ),
               if (_errorMessage != null) ...[
-                const SizedBox(height: 12),
-                Text(_errorMessage!, style: const TextStyle(color: AppColors.error, fontSize: 13.5), textAlign: TextAlign.center),
-              ],
-              const SizedBox(height: 26),
-              FilledButton(
-                key: const Key('verify_phone_verify_button'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(56),
-                  backgroundColor: AppColors.teal,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  elevation: 2,
-                  shadowColor: AppColors.teal.withOpacity(0.4),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  _errorMessage!,
+                  style: AppTypography.bodyMedium.copyWith(color: AppColors.error),
+                  textAlign: TextAlign.center,
                 ),
+              ],
+              const SizedBox(height: AppSpacing.xxl),
+              PrimaryButton(
+                key: const Key('verify_phone_verify_button'),
+                label: 'Verify',
+                isLoading: _isSubmitting,
                 onPressed: _isSubmitting ? null : _submit,
-                child: _isSubmitting
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Text('Verify', style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w700, fontSize: 16)),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpacing.lg + AppSpacing.sm),
               GestureDetector(
                 key: const Key('verify_phone_skip_button'),
                 onTap: () => context.go('/location'),
-                child: const Text(
+                child: Text(
                   'Skip for now',
-                  style: TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold, fontSize: 13.5),
+                  style: AppTypography.bodyMedium.copyWith(
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.bold,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               GestureDetector(
                 onTap: () => context.go('/create-account'),
-                child: const Text(
+                child: Text(
                   'Change number',
-                  style: TextStyle(color: AppColors.teal, fontWeight: FontWeight.w700, fontSize: 13.5),
+                  style: AppTypography.bodyMedium.copyWith(
+                    color: AppColors.teal,
+                    fontWeight: FontWeight.w700,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),
