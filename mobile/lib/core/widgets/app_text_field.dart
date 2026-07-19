@@ -20,6 +20,14 @@ class AppTextField extends StatelessWidget {
     this.variant = AppTextFieldVariant.form,
     this.onChanged,
     this.keyboardType,
+    // Form-field extras (all optional, backward-compatible)
+    this.validator,
+    this.autovalidateMode,
+    this.maxLines = 1,
+    this.enabled,
+    this.focusNode,
+    this.textInputAction,
+    this.onFieldSubmitted,
   });
 
   final String? label;
@@ -32,6 +40,15 @@ class AppTextField extends StatelessWidget {
   final AppTextFieldVariant variant;
   final ValueChanged<String>? onChanged;
   final TextInputType? keyboardType;
+
+  // FormField parameters
+  final FormFieldValidator<String>? validator;
+  final AutovalidateMode? autovalidateMode;
+  final int? maxLines;
+  final bool? enabled;
+  final FocusNode? focusNode;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onFieldSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -46,11 +63,18 @@ class AppTextField extends StatelessWidget {
           borderSide: BorderSide(color: color, width: width),
         );
 
-    final field = TextField(
+    final field = TextFormField(
       controller: controller,
       obscureText: obscureText,
       onChanged: onChanged,
       keyboardType: keyboardType,
+      validator: validator,
+      autovalidateMode: autovalidateMode,
+      maxLines: obscureText ? 1 : maxLines,
+      enabled: enabled,
+      focusNode: focusNode,
+      textInputAction: textInputAction,
+      onFieldSubmitted: onFieldSubmitted,
       style: AppTypography.bodyLarge,
       decoration: InputDecoration(
         hintText: hint,
