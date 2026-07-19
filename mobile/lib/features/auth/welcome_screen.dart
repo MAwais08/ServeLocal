@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/theme/app_colors.dart';
+import 'package:mobile/core/theme/app_spacing.dart';
+import 'package:mobile/core/theme/app_typography.dart';
+import 'package:mobile/core/widgets/primary_button.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -8,10 +11,10 @@ class WelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 26.0),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
           child: Column(
             children: [
               const SizedBox(height: 54),
@@ -31,7 +34,7 @@ class WelcomeScreen extends StatelessWidget {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.teal.withOpacity(0.35),
+                          color: AppColors.teal.withValues(alpha: 0.35),
                           blurRadius: 20,
                           offset: const Offset(0, 8),
                         ),
@@ -39,26 +42,20 @@ class WelcomeScreen extends StatelessWidget {
                     ),
                     child: const Icon(Icons.home_rounded, color: Colors.white, size: 28),
                   ),
-                  const SizedBox(width: 12),
-                  const Text(
+                  const SizedBox(width: AppSpacing.md),
+                  Text(
                     'ServLocal',
-                    style: TextStyle(
-                      fontFamily: 'Poppins',
+                    style: AppTypography.displayLarge.copyWith(
                       fontSize: 30,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                      color: AppColors.textPrimary,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              const Text(
+              const SizedBox(height: AppSpacing.md),
+              Text(
                 'Local services. Zero commission.',
-                style: TextStyle(
-                  fontSize: 15,
-                  color: AppColors.textSecondary,
-                ),
+                style: AppTypography.bodyMedium,
               ),
               // Custom schematic drawing
               Expanded(
@@ -69,60 +66,23 @@ class WelcomeScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(56),
-                  backgroundColor: AppColors.teal,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  elevation: 2,
-                  shadowColor: AppColors.teal.withOpacity(0.4),
-                ),
+              PrimaryButton(
+                label: 'Find a Pro',
                 onPressed: () => context.go('/sign-in'),
-                child: const Text(
-                  'Find a Pro',
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                  ),
-                ),
               ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(56),
-                  foregroundColor: AppColors.teal,
-                  side: const BorderSide(color: AppColors.teal, width: 1.6),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
+              const SizedBox(height: AppSpacing.md),
+              SecondaryButton(
+                label: "I'm a Service Pro",
                 onPressed: () => context.go('/worker/landing'),
-                child: const Text(
-                  "I'm a Service Pro",
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                  ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              Text(
+                '🛡 Join 5,000+ verified professionals',
+                style: AppTypography.labelSmall.copyWith(
+                  color: AppColors.textTertiary,
                 ),
               ),
-              const SizedBox(height: 22),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  Text(
-                    '🛡 Join 5,000+ verified professionals',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textTertiary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 30),
+              const SizedBox(height: AppSpacing.xxxl),
             ],
           ),
         ),
@@ -134,16 +94,14 @@ class WelcomeScreen extends StatelessWidget {
 class _WelcomeDrawingPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    // Standard drawing parameters matching the mockup SVG
     final double scaleX = size.width / 240.0;
     final double scaleY = size.height / 220.0;
 
     final paintCircle = Paint()
-      ..color = AppColors.teal.withOpacity(0.14)
+      ..color = AppColors.teal.withValues(alpha: 0.14)
       ..strokeWidth = 2.0
       ..style = PaintingStyle.stroke;
 
-    // Background circle: cx=120, cy=118, r=92
     canvas.drawCircle(Offset(120 * scaleX, 118 * scaleY), 92 * scaleX, paintCircle);
 
     final paintLine = Paint()
@@ -153,7 +111,7 @@ class _WelcomeDrawingPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;
 
-    // 1. House Outline: M70 130 L120 92 L170 130 V178 H70 Z
+    // 1. House Outline
     final pathHouse = Path()
       ..moveTo(70 * scaleX, 130 * scaleY)
       ..lineTo(120 * scaleX, 92 * scaleY)
@@ -163,7 +121,7 @@ class _WelcomeDrawingPainter extends CustomPainter {
       ..close();
     canvas.drawPath(pathHouse, paintLine);
 
-    // 2. Door: M104 178 V150 H136 V178
+    // 2. Door
     final pathDoor = Path()
       ..moveTo(104 * scaleX, 178 * scaleY)
       ..lineTo(104 * scaleX, 150 * scaleY)
@@ -171,10 +129,10 @@ class _WelcomeDrawingPainter extends CustomPainter {
       ..lineTo(136 * scaleX, 178 * scaleY);
     canvas.drawPath(pathDoor, paintLine);
 
-    // 3. Chimney/top line: M120 92 V70
+    // 3. Chimney/top line
     canvas.drawLine(Offset(120 * scaleX, 92 * scaleY), Offset(120 * scaleX, 70 * scaleY), paintLine);
 
-    // 4. Window: M152 116 V100 H168 V116 Z
+    // 4. Window
     final pathWindow = Path()
       ..moveTo(152 * scaleX, 116 * scaleY)
       ..lineTo(152 * scaleX, 100 * scaleY)
@@ -183,23 +141,23 @@ class _WelcomeDrawingPainter extends CustomPainter {
       ..close();
     canvas.drawPath(pathWindow, paintLine);
 
-    // 5. Left tool circle: cx=48, cy=86, r=13
+    // 5. Left tool circle
     final paintToolCircle = Paint()
       ..color = AppColors.teal
       ..strokeWidth = 3.4
       ..style = PaintingStyle.stroke;
     canvas.drawCircle(Offset(48 * scaleX, 86 * scaleY), 13 * scaleX, paintToolCircle);
 
-    // 6. Left tool line: M48 99 L48 120
+    // 6. Left tool line
     canvas.drawLine(Offset(48 * scaleX, 99 * scaleY), Offset(48 * scaleX, 120 * scaleY), paintLine);
 
-    // 7. Right tool mark 1: M180 74 L206 100 and M196 64 L172 88
+    // 7. Right tool mark 1
     canvas.drawLine(Offset(180 * scaleX, 74 * scaleY), Offset(206 * scaleX, 100 * scaleY), paintLine);
     canvas.drawLine(Offset(196 * scaleX, 64 * scaleY), Offset(172 * scaleX, 88 * scaleY), paintLine);
 
-    // 8. Right tool mark 2 (Secondary color): M198 150 L214 166 and M206 142 L182 166
+    // 8. Right tool mark 2 (secondary, dimmed)
     final paintToolSecondary = Paint()
-      ..color = AppColors.teal.withOpacity(0.5)
+      ..color = AppColors.teal.withValues(alpha: 0.5)
       ..strokeWidth = 3.0
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
