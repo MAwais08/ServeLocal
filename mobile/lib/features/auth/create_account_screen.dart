@@ -185,6 +185,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   style: AppTypography.bodyLarge,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   decoration: InputDecoration(
                     prefixIcon: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -244,6 +245,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                   hint: 'Create a password',
                   controller: _passwordController,
                   obscureText: true,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   validator: (value) =>
                       (value == null || value.length < 8)
                           ? 'Password must be at least 8 characters'

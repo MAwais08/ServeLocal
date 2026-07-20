@@ -16,16 +16,32 @@ class ChooseLocationScreen extends StatefulWidget {
 }
 
 class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
-  late GoogleMapController _mapController;
+  GoogleMapController? _mapController;
+  final _searchController = TextEditingController();
   LatLng _currentCenter = const LatLng(37.7749, -122.4194); // Default: SF
   String _currentAddress = 'San Francisco, CA';
   String _addressDetails = 'Market St, Financial District';
   bool _isMoving = false;
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   // Detect if we are running inside widget tests
   bool get _isTestEnv {
     if (kIsWeb) return false;
     return Platform.environment.containsKey('FLUTTER_TEST');
+  }
+
+  void _performSearch(String query) {
+    final cleanQuery = query.trim();
+    if (cleanQuery.isEmpty) return;
+    setState(() {
+      _currentAddress = cleanQuery;
+      _addressDetails = 'Selected via Search';
+    });
   }
 
   void _onCameraMove(CameraPosition position) {
@@ -148,6 +164,9 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: TextField(
+                      controller: _searchController,
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: _performSearch,
                       decoration: InputDecoration(
                         hintText: 'Search address or zip code...',
                         hintStyle: AppTypography.bodyLarge.copyWith(
@@ -157,7 +176,10 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
                       ),
                     ),
                   ),
-                  const Icon(Icons.search_rounded, color: AppColors.textSecondary),
+                  GestureDetector(
+                    onTap: () => _performSearch(_searchController.text),
+                    child: const Icon(Icons.search_rounded, color: AppColors.textSecondary),
+                  ),
                 ],
               ),
             ),
@@ -176,8 +198,8 @@ class _ChooseLocationScreenState extends State<ChooseLocationScreen> {
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),
               onPressed: () {
-                if (!_isTestEnv) {
-                  _mapController.animateCamera(
+                if (!_isTestEnv && _mapController != null) {
+                  _mapController!.animateCamera(
                     CameraUpdate.newLatLng(const LatLng(37.7749, -122.4194)),
                   );
                 }
