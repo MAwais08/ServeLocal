@@ -35,6 +35,17 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
     super.dispose();
   }
 
+  /// Strips everything but digits, then drops a redundant leading country
+  /// code ("1" typed before the local number) so both "5555550123" and
+  /// "+15555550123" normalize to the same 10-digit US local number.
+  static String _normalizePhoneDigits(String raw) {
+    var digits = raw.replaceAll(RegExp(r'\D'), '');
+    if (digits.length == 11 && digits.startsWith('1')) {
+      digits = digits.substring(1);
+    }
+    return digits;
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (!_agree) {
@@ -47,18 +58,22 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
       _errorMessage = null;
     });
 
+    // The field only collects the local number after the "🇺🇸 +1" prefix,
+    // so the E.164 phone the backend expects is assembled here.
+    final phoneE164 = '+1${_normalizePhoneDigits(_phoneController.text)}';
+
     try {
       final repo = ref.read(authRepositoryProvider);
       final result = await repo.signUp(
         fullName: _fullNameController.text.trim(),
         email: _emailController.text.trim(),
-        phone: _phoneController.text.trim(),
+        phone: phoneE164,
         password: _passwordController.text,
       );
       // Store the token and flip auth state to logged in
       await ref.read(authNotifierProvider.notifier).signIn(result.token);
       if (mounted) {
-        context.go('/verify-phone', extra: _phoneController.text.trim());
+        context.go('/verify-phone', extra: phoneE164);
       }
     } catch (e) {
       setState(() {
@@ -216,9 +231,9 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                     ),
                   ),
                   validator: (value) =>
-                      (value == null || value.trim().isEmpty)
-                          ? 'Enter a valid phone number, e.g. +15555550123'
-                          : null,
+                      _normalizePhoneDigits(value ?? '').length == 10
+                          ? null
+                          : 'Enter a valid phone number, e.g. +15555550123',
                 ),
                 const SizedBox(height: 14),
 
