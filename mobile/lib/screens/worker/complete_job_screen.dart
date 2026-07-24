@@ -1,0 +1,252 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../routes.dart';
+import '../../theme.dart';
+import '../../widgets/common.dart';
+import '../../widgets/sl_text_field.dart';
+
+/// N — Worker · Complete Job. Editable charge amounts with a live total, a
+/// required cash confirmation, and a client rating.
+class CompleteJobScreen extends StatefulWidget {
+  const CompleteJobScreen({super.key});
+
+  @override
+  State<CompleteJobScreen> createState() => _CompleteJobScreenState();
+}
+
+class _CompleteJobScreenState extends State<CompleteJobScreen> {
+  static const _chips = ['On time', 'Paid promptly', 'Clear description', 'Easy to work with'];
+  final _visitFee = TextEditingController(text: '75');
+  final _repair = TextEditingController(text: '95');
+  final _note = TextEditingController();
+  bool _cashReceived = true;
+  int _stars = 5;
+  final Set<int> _selectedChips = {0, 1, 3};
+
+  @override
+  void initState() {
+    super.initState();
+    _visitFee.addListener(() => setState(() {}));
+    _repair.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _visitFee.dispose();
+    _repair.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  int get _total =>
+      (int.tryParse(_visitFee.text) ?? 0) + (int.tryParse(_repair.text) ?? 0);
+
+  void _complete() {
+    if (!_cashReceived) {
+      slSnack(context, 'Confirm you received cash first', icon: Icons.info_outline);
+      return;
+    }
+    if (_stars == 0) {
+      slSnack(context, 'Please rate your client', icon: Icons.star_border_rounded);
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    Navigator.pushNamed(context, Routes.earnings);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: Column(
+          children: [
+            const SLHeader(title: 'Complete job', subtitle: 'Kitchen sink repair · Jenna Torres'),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
+                children: [
+                  SLCard(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SLSectionLabel('Amount charged'),
+                        const SizedBox(height: 12),
+                        _amountRow('Visit fee', _visitFee, focused: false),
+                        const SizedBox(height: 9),
+                        _amountRow('Repair & parts', _repair, focused: true),
+                        const SizedBox(height: 13),
+                        Container(
+                          padding: const EdgeInsets.only(top: 12),
+                          decoration:
+                              const BoxDecoration(border: Border(top: BorderSide(color: SL.divider))),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text('Total collected',
+                                    style: SL.manrope(13.5, weight: FontWeight.w800)),
+                              ),
+                              Text('\$$_total',
+                                  style: SL.sora(19, weight: FontWeight.w800, color: SL.teal)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SLCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+                    onTap: () => setState(() => _cashReceived = !_cashReceived),
+                    child: Row(
+                      children: [
+                        SLCheckbox(checked: _cashReceived, color: SL.green),
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Cash received from client',
+                                style: SL.manrope(13.5, weight: FontWeight.w800)),
+                            Text('Confirm Jenna paid in full', style: SL.manrope(11.5, color: SL.hint)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text('Rate your client', style: SL.sora(15)),
+                  const SizedBox(height: 10),
+                  SLCard(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            const SLAvatar('JT', gradient: SL.avatarOrange, size: 40),
+                            const SizedBox(width: 11),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Jenna Torres', style: SL.manrope(13.5, weight: FontWeight.w800)),
+                                Text('Client · 5.0 avg', style: SL.manrope(11.5, color: SL.hint)),
+                              ],
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 13),
+                        SLStars(filled: _stars, size: 30, onTap: (n) => setState(() => _stars = n)),
+                        const SizedBox(height: 13),
+                        Wrap(
+                          spacing: 7,
+                          runSpacing: 7,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            for (var i = 0; i < _chips.length; i++)
+                              GestureDetector(
+                                onTap: () => setState(() {
+                                  _selectedChips.contains(i)
+                                      ? _selectedChips.remove(i)
+                                      : _selectedChips.add(i);
+                                }),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: _selectedChips.contains(i)
+                                        ? SL.teal.withValues(alpha: .09)
+                                        : SL.bgSubtle,
+                                    border: Border.all(
+                                        color: _selectedChips.contains(i) ? SL.teal : SL.border,
+                                        width: 1.3),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: Text(
+                                    _selectedChips.contains(i) ? '✓ ${_chips[i]}' : _chips[i],
+                                    style: SL.manrope(11,
+                                        weight: FontWeight.w700,
+                                        color: _selectedChips.contains(i) ? SL.tealDeep : SL.body),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SLFieldLabel('Write a review', trailing: '(optional)'),
+                            SLTextField(
+                              controller: _note,
+                              hint: 'How was working with this client?…',
+                              maxLines: 3,
+                              fill: SL.bgSubtle,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SLBanner('Dashboard & monthly total update instantly.',
+                      bold: '\$$_total will be added to your earnings.',
+                      icon: Icons.trending_up_rounded),
+                  const SizedBox(height: 16),
+                  SLPrimaryButton('✓ Complete & Submit', onTap: _complete),
+                  const SizedBox(height: 10),
+                  Center(
+                    child: Text('Earnings update on your dashboard immediately',
+                        style: SL.manrope(12, color: SL.hint)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _amountRow(String label, TextEditingController controller, {required bool focused}) {
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: SL.manrope(13, color: SL.body))),
+        SizedBox(
+          width: 96,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 2),
+            decoration: BoxDecoration(
+              color: focused ? Colors.white : SL.bgSubtle,
+              border: Border.all(color: focused ? SL.teal : SL.border, width: focused ? 1.6 : 1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                Text(r'$',
+                    style: SL.manrope(13, weight: FontWeight.w800, color: focused ? SL.teal : SL.hint)),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(5),
+                    ],
+                    cursorColor: SL.teal,
+                    style: SL.sora(15, weight: FontWeight.w800),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(vertical: 8),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -1,5 +1,5 @@
-name: mobile
-description: "A new Flutter project."
+name: servlocal
+description: "ServLocal - local services marketplace. Zero commission, cash direct."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -34,11 +34,10 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  flutter_riverpod: ^3.3.2
-  go_router: ^17.2.3
-  dio: ^5.10.0
-  flutter_secure_storage: ^10.3.1
-  google_maps_flutter: ^2.14.2
+  google_fonts: ^6.2.1
+  provider: ^6.1.2
+  image_picker: ^1.1.2
+  http: ^1.6.0
 
 dev_dependencies:
   flutter_test:
@@ -50,7 +49,6 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
-  mocktail: ^1.0.5
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -62,24 +60,6 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
-
-  fonts:
-    # Body / default UI text — matches the approved design's Inter.
-    # Shipped as a single variable font; Flutter maps fontWeight to the wght axis.
-    - family: Inter
-      fonts:
-        - asset: assets/fonts/Inter-Variable.ttf
-    # Display / headings — matches the design's Poppins.
-    - family: Poppins
-      fonts:
-        - asset: assets/fonts/Poppins-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/Poppins-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/Poppins-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/Poppins-Bold.ttf
-          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

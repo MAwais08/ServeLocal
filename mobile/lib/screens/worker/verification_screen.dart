@@ -1,0 +1,115 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../../state/app_state.dart';
+import '../../theme.dart';
+import '../../utils/image_pick.dart';
+import '../../widgets/common.dart';
+
+/// Worker Profile → Verification Status. Upload ID + proof of insurance,
+/// submit for (simulated) review — status flows Not started → Pending →
+/// Verified. Shares state with Worker Registration's upload cards.
+class VerificationScreen extends StatelessWidget {
+  const VerificationScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final v = context.watch<VerificationController>();
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: Column(
+          children: [
+            const SLHeader(title: 'Verification', subtitle: 'ID & insurance review'),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
+                children: [
+                  _statusCard(v.status),
+                  const SizedBox(height: 18),
+                  const SLSectionLabel('Documents'),
+                  const SizedBox(height: 10),
+                  SLUploadCard(
+                    icon: Icons.upload_rounded,
+                    title: 'Government-issued ID',
+                    sub: "Driver's license, passport, or state ID",
+                    done: v.idDoc != null,
+                    onTap: v.status == VerificationStatus.notStarted
+                        ? () async {
+                            final bytes = await pickImageBytes(context);
+                            if (bytes != null && context.mounted) v.setIdDoc(bytes);
+                          }
+                        : null,
+                  ),
+                  const SizedBox(height: 10),
+                  SLUploadCard(
+                    icon: Icons.shield_outlined,
+                    title: 'Proof of Insurance',
+                    sub: 'Certificate of Liability Insurance',
+                    done: v.insuranceDoc != null,
+                    onTap: v.status == VerificationStatus.notStarted
+                        ? () async {
+                            final bytes = await pickImageBytes(context);
+                            if (bytes != null && context.mounted) v.setInsuranceDoc(bytes);
+                          }
+                        : null,
+                  ),
+                  const SizedBox(height: 18),
+                  if (v.status == VerificationStatus.notStarted)
+                    SLPrimaryButton(
+                      'Submit for Review',
+                      onTap: v.canSubmit
+                          ? () {
+                              v.submit();
+                              slSnack(context, 'Submitted — most reviews finish within a few minutes');
+                            }
+                          : null,
+                    )
+                  else if (v.status == VerificationStatus.pending)
+                    const SLBanner('Your documents are being reviewed…',
+                        bold: 'Pending review', icon: Icons.hourglass_top_rounded)
+                  else
+                    const SLBanner('Clients now see a Verified badge on your profile.',
+                        bold: '✓ Verified', icon: Icons.verified_user_outlined, green: true),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statusCard(VerificationStatus status) {
+    final (label, color, icon) = switch (status) {
+      VerificationStatus.notStarted => ('Not started', SL.hint, Icons.radio_button_unchecked),
+      VerificationStatus.pending => ('Pending review', SL.amber, Icons.hourglass_top_rounded),
+      VerificationStatus.verified => ('Verified', SL.green, Icons.verified_user_rounded),
+    };
+    return SLCard(
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: color.withValues(alpha: .1), shape: BoxShape.circle),
+            child: Icon(icon, size: 20, color: color),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Verification status', style: SL.manrope(12, color: SL.hint)),
+                Text(label, style: SL.sora(15, color: color)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

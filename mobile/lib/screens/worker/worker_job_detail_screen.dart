@@ -1,0 +1,168 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../routes.dart';
+import '../../theme.dart';
+import '../../widgets/common.dart';
+
+/// L — Worker · Job Detail.
+class WorkerJobDetailScreen extends StatelessWidget {
+  const WorkerJobDetailScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: Column(
+          children: [
+            SLHeader(
+              title: 'Job details',
+              trailing: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .16),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration:
+                          const BoxDecoration(color: SL.greenDot, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 5),
+                    Text('Confirmed',
+                        style: SL.manrope(11, weight: FontWeight.w800, color: Colors.white)),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
+                children: [
+                  SLCard(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        const SLAvatar('JT', gradient: SL.avatarOrange, size: 46),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Jenna Torres',
+                                  style: SL.manrope(14.5, weight: FontWeight.w800)),
+                              Text.rich(
+                                TextSpan(children: [
+                                  const TextSpan(text: 'Client · '),
+                                  const WidgetSpan(
+                                    alignment: PlaceholderAlignment.middle,
+                                    child: Icon(Icons.star_rounded,
+                                        size: 11, color: SL.gold),
+                                  ),
+                                  const TextSpan(text: ' 5.0 rating'),
+                                ]),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: SL.manrope(12, color: SL.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => Navigator.pushNamed(context, Routes.chat),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              border: Border.all(color: SL.teal, width: 1.4),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(Icons.chat_bubble_outline_rounded,
+                                size: 17, color: SL.teal),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            border: Border.all(color: SL.border, width: 1.4),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.call_outlined, size: 17, color: SL.label),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SLMapPlaceholder(
+                    height: 120,
+                    child: Positioned(
+                      right: 10,
+                      bottom: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: SL.teal,
+                          borderRadius: BorderRadius.circular(99),
+                          boxShadow: SL.ctaShadow,
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.near_me_outlined, size: 12, color: Colors.white),
+                            const SizedBox(width: 5),
+                            Text('Get Directions',
+                                style: SL.manrope(11, weight: FontWeight.w700, color: Colors.white)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: SL.cardShadow,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: const [
+                        SLKeyValueRow('Service', 'Kitchen sink leak repair'),
+                        SLKeyValueRow('Date & time', 'Tue May 26 · 9:00 AM'),
+                        SLKeyValueRow('Est. duration', '45 min'),
+                        SLKeyValueRow('Your earnings', r'$170 cash',
+                            valueColor: SL.green, divider: false),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SLCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SLSectionLabel("Client's description"),
+                        const SizedBox(height: 7),
+                        Text(
+                          'Leaky pipe under the kitchen sink — dripping constantly. Started yesterday. Needs fix before it warps the cabinet.',
+                          style: SL.manrope(13, color: SL.body, height: 1.55),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  SLPrimaryButton('Complete Job & Log Earnings →',
+                      onTap: () => Navigator.pushNamed(context, Routes.completeJob)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

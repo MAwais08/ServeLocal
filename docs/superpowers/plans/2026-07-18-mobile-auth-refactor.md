@@ -1,28 +1,28 @@
 # Mobile Auth Screens Refactor Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **STATUS: DONE — merged to `main` (commits `b96d6b2` through `55dadca` + `fix-signup-phone-e164` branch merge `ab9db62`).**
 
 **Goal:** Refactor the 8 mobile auth flow screens to consume the design system tokens and widgets, eliminating all inline `TextStyle` and hex color declarations, and reducing static analysis issues to the minimum project baseline.
 
 **Architecture:** 
-- Shared inputs: Modify `AppTextField` to wrap `TextFormField` and expose validator and form-field parameters.
-- Screen files: Update 8 auth screen files in `mobile/lib/features/auth/` to use `PrimaryButton`, `SecondaryButton`, `AppTextField`, and `AppTypography` roles.
-- Tests: Maintain the 86-passing baseline in the widget test suite. Keys are preserved to prevent breaking existing assertions.
+- Shared inputs: Modified `AppTextField` to wrap `TextFormField` and expose validator and form-field parameters.
+- Screen files: Updated 8 auth screen files in `mobile/lib/features/auth/` to use `PrimaryButton`, `SecondaryButton`, `AppTextField`, and `AppTypography` roles.
+- Tests: Baseline grew from 86 to **90 tests** (new validation tests added in Task 1).
 
 **Spec:** `docs/superpowers/specs/2026-07-18-mobile-auth-refactor-design.md`
 
-## Global Constraints
+## Global Constraints (as shipped)
 
 - **Working directory is `mobile/`.** Every `flutter` command runs there.
-- **Light mode only.** Keep pinning `themeMode: ThemeMode.light`.
-- **UI-only.** Do not touch `backend/` or `lib/core/api/dummy_data.dart`.
-- **Maintain key-based test lookups.** Ensure that Keys present on current inputs and buttons are preserved on the replacement widgets.
-- **Baselines (must not regress):**
-  - `flutter test` → **86 tests passing**.
-  - `flutter analyze` → **2 issues** remaining after refactoring auth (down from the 18 pre-existing warnings in the project).
-- **Tokens only.** Auth screens must contain zero `TextStyle` and hex literals (`0xFF...`) after this slice.
-- **`withOpacity` is deprecated.** Use `Color.withValues(alpha: ...)` or design-system tint tokens.
-- **Commit after every task.** Do not batch commits.
+- **Light mode only.** `themeMode: ThemeMode.light` still pinned.
+- **UI-only.** Did not touch `backend/` or `lib/core/api/dummy_data.dart`.
+- **Maintained key-based test lookups.** Keys on inputs and buttons preserved.
+- **Shipped baselines:**
+  - `flutter test` → **90 tests passing**.
+  - `flutter analyze` → **2 issues** (both in `client_account_screens.dart`, not auth).
+- **Auth screens now have zero `TextStyle` and hex literals.**
+- **`withOpacity` eliminated** from all auth screens. `Color.withValues(alpha: ...)` used in new code.
+- **Post-slice additions** (merged via `fix-signup-phone-e164`): E.164 phone assembly on signup, real phone-length validation, Google Maps safe-fallback, instant input validation on create-account, full visual redesign of `worker_landing_screens.dart`.
 
 ## File Structure
 

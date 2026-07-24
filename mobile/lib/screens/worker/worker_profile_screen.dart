@@ -1,0 +1,183 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../../routes.dart';
+import '../../state/app_state.dart';
+import '../../theme.dart';
+import '../../widgets/common.dart';
+import '../../widgets/nav_bars.dart';
+
+/// Y — Worker · Profile Tab.
+class WorkerProfileScreen extends StatelessWidget {
+  const WorkerProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = context.watch<SessionState>().user;
+    final name = user?.name ?? 'Marcus Johnson';
+    final initials = user?.initials ?? 'MJ';
+    final headline = context.watch<WorkerProfileController>().headline;
+    final verification = context.watch<VerificationController>().status;
+    final (verifyBadge, verifyColor) = switch (verification) {
+      VerificationStatus.notStarted => ('Not started', SL.hint),
+      VerificationStatus.pending => ('Pending', SL.amber),
+      VerificationStatus.verified => ('✓ Verified', SL.teal),
+    };
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: Stack(
+          children: [
+            ListView(
+              padding: const EdgeInsets.only(bottom: 110),
+              children: [
+                Container(
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    gradient: SL.headerGradient,
+                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+                  ),
+                  padding:
+                      EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 20, 22, 26),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 72,
+                        height: 72,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .2),
+                          shape: BoxShape.circle,
+                          border:
+                              Border.all(color: Colors.white.withValues(alpha: .4), width: 2),
+                        ),
+                        child: Text(initials, style: SL.sora(22, color: Colors.white)),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(name,
+                          style: SL.sora(19, color: Colors.white, spacing: -.3)),
+                      const SizedBox(height: 2),
+                      Text(headline,
+                          style:
+                              SL.manrope(12.5, color: Colors.white.withValues(alpha: .8))),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: .16),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.star_rounded, size: 12, color: SL.yellow),
+                            const SizedBox(width: 5),
+                            Text('4.9 · 127 reviews',
+                                style: SL.manrope(11.5,
+                                    weight: FontWeight.w800, color: Colors.white)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 20, 22, 0),
+                  child: Column(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: SL.cardShadow,
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          children: [
+                            _row(context, Icons.person_outline_rounded,
+                                'Edit Public Profile', null, Routes.editPublicProfile),
+                            _row(context, Icons.construction_outlined,
+                                'Services & Pricing', null, Routes.servicesPricing),
+                            _row(context, Icons.calendar_today_outlined, 'My Calendar',
+                                null, Routes.calendar),
+                            _row(context, Icons.star_border_rounded, 'My Reviews', '127',
+                                Routes.reviews),
+                            _row(context, Icons.credit_card_rounded, 'Subscription',
+                                'Active', Routes.subscription,
+                                badgeColor: SL.green),
+                            _row(context, Icons.verified_user_outlined,
+                                'Verification Status', verifyBadge, Routes.verification,
+                                badgeColor: verifyColor),
+                            _row(context, Icons.notifications_none_rounded,
+                                'Notifications', null, Routes.notifications),
+                            _row(context, Icons.settings_outlined, 'Settings', null,
+                                Routes.settings),
+                            _row(context, Icons.support_agent_rounded, 'Support', null,
+                                Routes.support,
+                                divider: false),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      GestureDetector(
+                        onTap: () {
+                          context.read<SessionState>().signOut();
+                          Navigator.pushNamedAndRemoveUntil(context, Routes.splash, (route) => false);
+                        },
+                        child: Text('Log out',
+                            style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.red)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const Align(
+              alignment: Alignment.bottomCenter,
+              child: WorkerNavBar(active: WorkerTab.profile),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, IconData icon, String label, String? badge,
+      String? route,
+      {Color badgeColor = SL.hint, bool divider = true}) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: route == null
+          ? () => slSnack(context, '$label — coming soon')
+          : () => Navigator.pushNamed(context, route),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+        decoration: BoxDecoration(
+          border: divider ? const Border(bottom: BorderSide(color: SL.divider)) : null,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: SL.teal.withValues(alpha: .09),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 17, color: SL.teal),
+            ),
+            const SizedBox(width: 13),
+            Expanded(child: Text(label, style: SL.manrope(13.5, weight: FontWeight.w700))),
+            if (badge != null)
+              Text(badge,
+                  style: SL.manrope(12, weight: FontWeight.w700, color: badgeColor)),
+            const SizedBox(width: 6),
+            const Icon(Icons.chevron_right_rounded, size: 17, color: SL.faint),
+          ],
+        ),
+      ),
+    );
+  }
+}

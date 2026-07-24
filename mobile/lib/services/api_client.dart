@@ -1,0 +1,126 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+class ApiException implements Exception {
+  final int statusCode;
+  final String message;
+  final dynamic details;
+
+  ApiException({
+    required this.statusCode,
+    required this.message,
+    this.details,
+  });
+
+  @override
+  String toString() => 'ApiException($statusCode): $message';
+}
+
+class ApiClient {
+  static String get defaultBaseUrl {
+    if (kIsWeb) return 'http://localhost:5000/api';
+    if (Platform.isAndroid) return 'http://10.0.2.2:5000/api';
+    return 'http://localhost:5000/api';
+  }
+
+  String baseUrl;
+  String? token;
+
+  ApiClient({String? baseUrl, this.token})
+      : baseUrl = baseUrl ??
+            const String.fromEnvironment('API_BASE_URL', defaultValue: '')
+                .replaceAll(RegExp(r'/$'), '')
+                .ifEmpty(defaultBaseUrl);
+
+  void setToken(String? newToken) {
+    token = newToken;
+  }
+
+  Map<String, String> get _headers => {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        if (token != null && token!.isNotEmpty)
+          'Authorization': 'Bearer $token',
+      };
+
+  Future<dynamic> get(String path) async {
+    final url = Uri.parse('$baseUrl$path');
+    final response = await http.get(url, headers: _headers);
+    return _handleResponse(response);
+  }
+
+  Future<dynamic> post(String path, Map<String, dynamic> body) async {
+    final url = Uri.parse('$baseUrl$path');
+    final response = await http.post(
+      url,
+      headers: _headers,
+      body: jsonEncode(body),
+    );
+    return _handleResponse(response);
+  }
+
+  Future<dynamic> patch(String path, Map<String, dynamic> body) async {
+    final url = Uri.parse('$baseUrl$path');
+    final response = await http.patch(
+      url,
+      headers: _headers,
+      body: jsonEncode(body),
+    );
+    return _handleResponse(response);
+  }
+
+  Future<dynamic> postMultipart(
+    String path,
+    String fieldName,
+    List<int> bytes,
+    String filename,
+  ) async {
+    final url = Uri.parse('$baseUrl$path');
+    final request = http.MultipartRequest('POST', url);
+    if (token != null && token!.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+    request.files.add(
+      http.MultipartFile.fromBytes(
+        fieldName,
+        bytes,
+        filename: filename,
+      ),
+    );
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+    return _handleResponse(response);
+  }
+
+  dynamic _handleResponse(http.Response response) {
+    dynamic jsonBody;
+    try {
+      if (response.body.isNotEmpty) {
+        jsonBody = jsonDecode(response.body);
+      }
+    } catch (_) {
+      jsonBody = response.body;
+    }
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return jsonBody;
+    }
+
+    String message = 'API Error';
+    if (jsonBody is Map<String, dynamic>) {
+      message = jsonBody['error'] ?? jsonBody['message'] ?? message;
+    }
+
+    throw ApiException(
+      statusCode: response.statusCode,
+      message: message,
+      details: jsonBody,
+    );
+  }
+}
+
+extension _StringExt on String {
+  String ifEmpty(String fallback) => isEmpty ? fallback : this;
+}

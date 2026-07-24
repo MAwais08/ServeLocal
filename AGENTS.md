@@ -42,15 +42,15 @@ Run these before claiming work is done, and report the real output:
 | Where | Command | Expected |
 | --- | --- | --- |
 | `backend/` | `npm test` | 227 passing (hits a real Neon database — needs `backend/.env`) |
-| `mobile/` | `flutter test` | 86 passing (no backend needed) |
-| `mobile/` | `flutter analyze` | **exactly 18** issues |
+| `mobile/` | `flutter test` | 90 passing (no backend needed) |
+| `mobile/` | `flutter analyze` | **exactly 2** issues |
 
-Those 18 Flutter issues are pre-existing `withOpacity` deprecation infos in screen files, deliberately left for the per-screen refactor slices. Treat 18 as the baseline: a higher number means the change introduced something new. Use `Color.withValues(alpha: …)` in new code.
+Those 2 Flutter issues are pre-existing `withOpacity` deprecation infos in `client_account_screens.dart`, deliberately left for the per-screen refactor slices. Treat 2 as the baseline: a higher number means the change introduced something new. Use `Color.withValues(alpha: …)` in new code.
 
 ## Mobile: two things that are easy to get wrong
 
-1. **All 41 screens exist, but only `auth/` talks to the backend.** Every `client/` and `worker/` screen renders from `lib/core/api/dummy_data.dart`. A screen existing does not mean it is wired.
-2. **The design system exists, but the screens have not been refactored onto it.** `lib/core/theme/` and `lib/core/widgets/` landed as slice 1 of 6; slices 2–6 are unwritten. Screen files therefore still contain inline `TextStyle`s and hex literals — expected, not a bug to fix ad hoc.
+1. **All 41 screens exist, but only `auth/` talks to the backend — and `auth/` is fully wired.** Every `client/` and `worker/` screen renders from `lib/core/api/dummy_data.dart`. A screen existing does not mean it is wired. Additionally, `authRepositoryProvider` is currently forced to dummy mode (commit `92fdcb7`) for offline testing — this must be reverted before production.
+2. **The design system exists, and `auth/` has been fully refactored onto it (slice 2 DONE).** `lib/core/theme/` and `lib/core/widgets/` are slice 1; slice 2 (auth refactor) is merged. Slices 3–6 (client core, client booking + jobs, client account + messaging, worker screens) are unwritten. Non-auth screen files therefore still contain inline `TextStyle`s and hex literals — expected, not a bug to fix ad hoc.
 
 ### Design-system rules
 
@@ -58,6 +58,7 @@ Those 18 Flutter issues are pre-existing `withOpacity` deprecation infos in scre
 - **No hex literals in `lib/core/widgets/`.** Every color, size, radius, and shadow comes from the token files in `lib/core/theme/`.
 - **The primary CTA is radius 14 (`AppRadius.card`), not a pill.** `AppRadius.pill` (99) is for badges, chips, and avatars only.
 - **Never put `minimumSize` on a global button theme.** `Size.fromHeight(h)` is `Size(double.infinity, h)` — an infinite *minimum width* that silently stretches every button which doesn't set its own size. This shipped once and stretched two compact buttons on real screens.
+- **`AppTextField` wraps `TextFormField`.** It now supports `validator`, `maxLines`, `enabled`, `focusNode`, `textInputAction`, and `onFieldSubmitted`. Extend it rather than dropping back to a raw `TextField` or `TextFormField` in screen code.
 
 ## How work is planned here
 

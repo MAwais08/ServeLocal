@@ -1,0 +1,413 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+
+import '../../data/mock_data.dart';
+import '../../routes.dart';
+import '../../state/app_state.dart';
+import '../../theme.dart';
+import '../../widgets/common.dart';
+import '../../widgets/nav_bars.dart';
+
+/// 01 — Home.
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: Stack(
+          children: [
+            ListView(
+              padding: const EdgeInsets.only(bottom: 110),
+              children: [
+                _header(context),
+                Transform.translate(
+                  offset: const Offset(0, -24),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    child: _searchBar(context),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 0, 22, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SLSectionHeader('Services',
+                          actionLabel: 'See all',
+                          onAction: () => Navigator.pushNamed(context, Routes.categories)),
+                      const SizedBox(height: 12),
+                      _categoryGrid(context),
+                      const SizedBox(height: 18),
+                      _zeroCommissionCard(context),
+                      const SizedBox(height: 14),
+                      _postJobCard(context),
+                      const SizedBox(height: 22),
+                      SLSectionHeader('Top rated near you',
+                          actionLabel: 'See all',
+                          onAction: () => Navigator.pushNamed(context, Routes.explore)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _topRatedCarousel(context),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 16, 22, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _emergencyCard(),
+                      const SizedBox(height: 22),
+                      const SLSectionHeader('Most booked this week'),
+                      const SizedBox(height: 12),
+                      _mostBookedRow(context, MockData.pros[0], '32 booked'),
+                      const SizedBox(height: 10),
+                      _mostBookedRow(context, MockData.pros[2], '28 booked'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const Align(
+              alignment: Alignment.bottomCenter,
+              child: ClientNavBar(active: ClientTab.home),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: SL.headerGradient,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+      ),
+      padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 16, 22, 52),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.location_on_outlined, size: 13, color: Colors.white),
+                    const SizedBox(width: 6),
+                    Text('San Francisco, 94105',
+                        style: SL.manrope(12.5, color: Colors.white.withValues(alpha: .8))),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text('Hi ${context.watch<SessionState>().greetingName},\nwhat needs fixing?',
+                    style: SL.sora(21, color: Colors.white, spacing: -.4, height: 1.25)),
+              ],
+            ),
+          ),
+          GestureDetector(
+            onTap: () => Navigator.pushNamed(context, Routes.notifications),
+            child: Stack(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: .14),
+                  ),
+                  child: const Icon(Icons.notifications_none_rounded, size: 20, color: Colors.white),
+                ),
+                Positioned(
+                  top: 9,
+                  right: 11,
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: SL.yellow,
+                      border: Border.all(color: SL.teal, width: 1.5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _searchBar(BuildContext context) {
+    return SLCard(
+      radius: 15,
+      shadow: SL.floatShadow,
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+      onTap: () => Navigator.pushNamed(context, Routes.explore),
+      child: Row(
+        children: [
+          const Icon(Icons.search_rounded, size: 18, color: SL.teal),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text('Search plumbers, electricians…', style: SL.manrope(14, color: SL.hint)),
+          ),
+          Container(width: 1, height: 18, color: const Color(0xFFE5EAED)),
+          const SizedBox(width: 12),
+          const Icon(Icons.tune_rounded, size: 17, color: SL.ink),
+        ],
+      ),
+    );
+  }
+
+  Widget _categoryGrid(BuildContext context) {
+    return GridView.count(
+      crossAxisCount: 4,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: .92,
+      children: [
+        for (final cat in MockData.homeCategories)
+          GestureDetector(
+            onTap: () => Navigator.pushNamed(context, Routes.explore),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: SL.cardShadow,
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(cat.icon, size: 22, color: SL.teal),
+                  const SizedBox(height: 8),
+                  Text(cat.label,
+                      style: SL.manrope(11, weight: FontWeight.w700, color: SL.label)),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _zeroCommissionCard(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: SL.navy, borderRadius: BorderRadius.circular(18)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Zero commission', style: SL.sora(16, color: Colors.white)),
+                const SizedBox(height: 3),
+                Text('Pros keep 100%. Flat \$5/mo.',
+                    style: SL.manrope(12.5,
+                        color: Colors.white.withValues(alpha: .75), height: 1.5)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 14),
+          GestureDetector(
+            onTap: () => Navigator.pushNamed(context, Routes.workerLanding),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration:
+                  BoxDecoration(color: SL.teal, borderRadius: BorderRadius.circular(99)),
+              child: Text('Join as a pro',
+                  style: SL.manrope(12.5, weight: FontWeight.w700, color: Colors.white)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _postJobCard(BuildContext context) {
+    return SLCard(
+      border: Border.all(color: SL.teal.withValues(alpha: .35), width: 1.4),
+      shadow: const [
+        BoxShadow(color: Color(0x2E0097A7), blurRadius: 14, offset: Offset(0, 4), spreadRadius: -6),
+      ],
+      onTap: () => Navigator.pushNamed(context, Routes.postJob),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: SL.teal.withValues(alpha: .1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.description_outlined, size: 20, color: SL.teal),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Not sure who to hire? Post a job',
+                    style: SL.manrope(14, weight: FontWeight.w800)),
+                const SizedBox(height: 1),
+                Text('Verified pros send you offers', style: SL.manrope(12, color: SL.muted)),
+              ],
+            ),
+          ),
+          const Icon(Icons.arrow_forward_rounded, size: 16, color: SL.teal),
+        ],
+      ),
+    );
+  }
+
+  Widget _topRatedCarousel(BuildContext context) {
+    final featured = [
+      (MockData.pros[0], '4.9', 'Master Plumber · 1.2 mi', r'$75 visit fee'),
+      (MockData.pros[1], '4.8', 'Electrician · 0.8 mi', r'$85 visit fee'),
+      (MockData.pros[2], '4.9', 'House Cleaner · 2.1 mi', r'$65 visit fee'),
+    ];
+    return SizedBox(
+      height: 192,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        itemCount: featured.length,
+        separatorBuilder: (_, index) => const SizedBox(width: 12),
+        itemBuilder: (context, i) {
+          final (pro, rating, meta, fee) = featured[i];
+          return GestureDetector(
+            onTap: () {
+              context.read<CatalogController>().view(pro);
+              Navigator.pushNamed(context, Routes.proProfile);
+            },
+            child: Container(
+              width: 172,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: SL.cardShadowLg,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Stack(
+                    children: [
+                      const SLPhotoPlaceholder(height: 96),
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .92),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.star_rounded, size: 11, color: SL.gold),
+                              const SizedBox(width: 3),
+                              Text(rating,
+                                  style: SL.manrope(10, weight: FontWeight.w700)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(pro.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: SL.manrope(13.5, weight: FontWeight.w800)),
+                          const SizedBox(height: 2),
+                          Text(meta,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: SL.manrope(11.5, color: SL.muted)),
+                          const SizedBox(height: 6),
+                          Text(fee,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: SL.manrope(12, weight: FontWeight.w800, color: SL.teal)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _emergencyCard() {
+    return SLCard(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration:
+                BoxDecoration(color: SL.redBg, borderRadius: BorderRadius.circular(12)),
+            child: const Icon(Icons.warning_amber_rounded, size: 19, color: SL.red),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Emergency 24/7', style: SL.manrope(13.5, weight: FontWeight.w800)),
+                Text('Pros on call right now', style: SL.manrope(11.5, color: SL.muted)),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, size: 20, color: SL.faint),
+        ],
+      ),
+    );
+  }
+
+  Widget _mostBookedRow(BuildContext context, Pro pro, String badge) {
+    return SLCard(
+      padding: const EdgeInsets.all(13),
+      onTap: () {
+        context.read<CatalogController>().view(pro);
+        Navigator.pushNamed(context, Routes.proProfile);
+      },
+      child: Row(
+        children: [
+          SLAvatar(pro.initials, gradient: pro.gradient, size: 44),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(pro.name, style: SL.manrope(14, weight: FontWeight.w800)),
+                Text(pro.trade, style: SL.manrope(12, color: SL.muted)),
+              ],
+            ),
+          ),
+          SLBadge(badge),
+        ],
+      ),
+    );
+  }
+}

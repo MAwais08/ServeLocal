@@ -1,0 +1,609 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+
+import '../data/mock_data.dart';
+import '../models/models.dart';
+import '../services/mock_services.dart';
+
+/// Current signed-in user + selected role. Backs the auth toggle and the
+/// dynamic greeting/avatar shown around the app.
+class SessionState extends ChangeNotifier {
+  final AuthService _auth = AuthService();
+  UserRole _role = UserRole.client;
+  AppUser? _user;
+  bool busy = false;
+
+  UserRole get role => _role;
+  AppUser? get user => _user;
+  bool get isPro => _role == UserRole.pro;
+  bool get isSignedIn => _user != null;
+
+  void setRole(UserRole r) {
+    if (_role != r) {
+      _role = r;
+      notifyListeners();
+    }
+  }
+
+  Future<void> signIn(String email, String password) async {
+    busy = true;
+    notifyListeners();
+    try {
+      _user = await _auth.signIn(email: email, password: password, role: _role);
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> signInWithSocial(String provider) async {
+    busy = true;
+    notifyListeners();
+    try {
+      _user = await _auth.socialSignIn(provider: provider, role: _role);
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  void adopt(AppUser u) {
+    _user = u;
+    _role = u.role;
+    notifyListeners();
+  }
+
+  void signOut() {
+    _user = null;
+    _role = UserRole.client;
+    notifyListeners();
+  }
+
+  /// Edit the signed-in user's display name / email / phone (Account → Edit).
+  void updateProfile({required String name, required String email, String? phone}) {
+    _user = AppUser(
+      name: name.trim(),
+      email: email.trim(),
+      phone: (phone ?? _user?.phone ?? '').trim(),
+      role: _role,
+    );
+    notifyListeners();
+  }
+
+  Uint8List? _avatarBytes;
+  Uint8List? get avatarBytes => _avatarBytes;
+  void updateAvatar(Uint8List bytes) {
+    _avatarBytes = bytes;
+    notifyListeners();
+  }
+
+  // Fall back to the design's persona when reached via deep-link (no sign-in).
+  String get greetingName => _user?.firstName ?? 'Jenna';
+  String get clientInitials => _user?.initials ?? 'JT';
+}
+
+/// Favourited pros + the pro currently open on the profile screen. Names are
+/// unique in the mock catalogue, so they double as stable ids.
+class CatalogController extends ChangeNotifier {
+  final Set<String> _favourites = {
+    'Marcus Johnson',
+    'Amara Williams',
+    'Sarah Chen',
+    'Elena Rodriguez',
+    'James Kim',
+  };
+  Pro _viewing = MockData.marcus;
+
+  Pro get viewing => _viewing;
+  void view(Pro pro) {
+    _viewing = pro;
+    notifyListeners();
+  }
+
+  bool isFavourite(Pro pro) => _favourites.contains(pro.name);
+  int get favouritesCount => _favourites.length;
+  List<Pro> get favourites =>
+      MockData.pros.where((p) => _favourites.contains(p.name)).toList();
+
+  /// Returns true if the pro is now a favourite, false if it was removed.
+  bool toggleFavourite(Pro pro) {
+    if (_favourites.remove(pro.name)) {
+      notifyListeners();
+      return false;
+    }
+    _favourites.add(pro.name);
+    notifyListeners();
+    return true;
+  }
+}
+
+/// Signup draft carried across Create Account → Verify → Preferences.
+class SignupController extends ChangeNotifier {
+  final AuthService _auth = AuthService();
+  final SignupDraft draft = SignupDraft();
+
+  void toggleCategory(String label) {
+    draft.categories.contains(label) ? draft.categories.remove(label) : draft.categories.add(label);
+    notifyListeners();
+  }
+
+  bool hasCategory(String label) => draft.categories.contains(label);
+
+  Future<AppUser> submit(UserRole role) => _auth.register(draft, role);
+}
+
+/// The in-flight booking draft plus the list of the client's bookings.
+class BookingController extends ChangeNotifier {
+  final BookingService _service = BookingService();
+  int _seq = 4891;
+  BookingDraft _draft = BookingDraft();
+  Booking? _active;
+  final List<Booking> _bookings = _seed();
+
+  BookingDraft get draft => _draft;
+  Booking? get active => _active;
+  List<Booking> get bookings => List.unmodifiable(_bookings);
+  List<Booking> get upcoming => _bookings
+      .where((b) => b.status != BookingStatus.past && b.status != BookingStatus.declined)
+      .toList();
+  List<Booking> get past => _bookings.where((b) => b.status == BookingStatus.past).toList();
+  List<Booking> get pendingRequests =>
+      _bookings.where((b) => b.status == BookingStatus.pending).toList();
+  int get requestCount => pendingRequests.length;
+  // Accepted bookings — the worker's confirmed jobs.
+  List<Booking> get confirmed =>
+      _bookings.where((b) => b.status == BookingStatus.confirmed).toList();
+
+  void startFor(Pro pro) {
+    _draft = BookingDraft(pro: pro)..visitFee = _feeFor(pro);
+    notifyListeners();
+  }
+
+  void update(void Function(BookingDraft d) fn) {
+    fn(_draft);
+    notifyListeners();
+  }
+
+  void select(Booking b) {
+    _active = b;
+    notifyListeners();
+  }
+
+  /// Client submits a booking as a REQUEST — the pro must accept it (or propose
+  /// a new time) before it becomes confirmed.
+  Future<Booking> submitRequest() async {
+    final ref = '#SL-2026-${_seq++}';
+    final booking = await _service.submit(_draft, ref);
+    booking.status = BookingStatus.pending;
+    _bookings.insert(0, booking);
+    _active = booking;
+    notifyListeners();
+    return booking;
+  }
+
+  /// Directly confirm a booking — used when the client accepts a pro's offer
+  /// (the pro already committed a price/time, so no further approval is needed).
+  Future<Booking> confirm() async {
+    final ref = '#SL-2026-${_seq++}';
+    final booking = await _service.submit(_draft, ref);
+    _bookings.insert(0, booking);
+    _active = booking;
+    notifyListeners();
+    return booking;
+  }
+
+  // --- Worker responses to a pending request ---
+  void accept(Booking b) {
+    b.status = BookingStatus.confirmed;
+    notifyListeners();
+  }
+
+  void decline(Booking b) {
+    b.status = BookingStatus.declined;
+    notifyListeners();
+  }
+
+  void propose(Booking b, String date, String time) {
+    b.proposedDate = date;
+    b.proposedTime = time;
+    b.status = BookingStatus.proposed;
+    notifyListeners();
+  }
+
+  // --- Client responses to a worker-proposed new time ---
+  void acceptProposal(Booking b) {
+    if (b.proposedDate.isNotEmpty) b.dateLabel = b.proposedDate;
+    if (b.proposedTime.isNotEmpty) b.timeLabel = b.proposedTime;
+    b.proposedDate = '';
+    b.proposedTime = '';
+    b.status = BookingStatus.confirmed;
+    notifyListeners();
+  }
+
+  void declineProposal(Booking b) {
+    b.status = BookingStatus.declined;
+    notifyListeners();
+  }
+
+  /// Client marks the job done and leaves a review — moves it to Past (reviewed).
+  void completeAndReview(Booking b) {
+    b.status = BookingStatus.past;
+    b.reviewed = true;
+    notifyListeners();
+  }
+
+  /// Creates an already-confirmed booking straight from an accepted in-chat
+  /// quote or appointment (both sides already agreed in the conversation, so
+  /// it skips the request/accept dance).
+  Booking confirmFromChat({
+    required Pro pro,
+    required String service,
+    required String dateLabel,
+    required String timeLabel,
+    required double total,
+  }) {
+    final ref = '#SL-2026-${_seq++}';
+    final booking = Booking(
+      ref: ref,
+      pro: pro,
+      service: service,
+      dateLabel: dateLabel,
+      timeLabel: timeLabel,
+      address: _draft.address.isNotEmpty ? _draft.address : '142 Market St, San Francisco',
+      total: total,
+      status: BookingStatus.confirmed,
+    );
+    _bookings.insert(0, booking);
+    _active = booking;
+    notifyListeners();
+    return booking;
+  }
+
+  static double _feeFor(Pro pro) =>
+      double.tryParse(pro.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 75;
+
+  static List<Booking> _seed() => [
+        Booking(
+          ref: '#SL-2026-4890',
+          pro: MockData.pros[0],
+          service: 'Shower valve repair',
+          dateLabel: 'Tue, May 26',
+          timeLabel: '9:00 AM',
+          address: '142 Market St, San Francisco',
+          total: 170,
+        ),
+        Booking(
+          ref: '#SL-2026-4885',
+          pro: MockData.pros[0],
+          service: 'Bathroom faucet leak',
+          dateLabel: 'Thu, May 28',
+          timeLabel: '2:00 PM',
+          address: '88 Pine Ave, San Francisco',
+          total: 130,
+          status: BookingStatus.pending,
+          description: 'Faucet dripping under the sink — likely needs a new cartridge or washer.',
+        ),
+        Booking(
+          ref: '#SL-2026-4878',
+          pro: MockData.pros[1],
+          service: 'Outlet replacement',
+          dateLabel: 'Wed, May 27',
+          timeLabel: '10:00 AM',
+          address: '142 Market St, San Francisco',
+          total: 120,
+          status: BookingStatus.proposed,
+        )
+          ..proposedDate = 'Fri, May 29'
+          ..proposedTime = '1:00 PM',
+      ];
+}
+
+/// The in-flight job draft plus the most recently posted job.
+class JobController extends ChangeNotifier {
+  final JobService _service = JobService();
+  int _seq = 1;
+  JobDraft _draft = JobDraft();
+  JobPost? _current;
+
+  JobDraft get draft => _draft;
+  JobPost? get current => _current;
+
+  void reset() {
+    _draft = JobDraft();
+    notifyListeners();
+  }
+
+  void update(void Function(JobDraft d) fn) {
+    fn(_draft);
+    notifyListeners();
+  }
+
+  Future<JobPost> post() async {
+    _current = await _service.post(_draft, 'JOB-${_seq++}');
+    notifyListeners();
+    return _current!;
+  }
+}
+
+/// The client's saved addresses (address book). Backs the Saved Addresses
+/// screen and supplies the default booking address.
+class AddressController extends ChangeNotifier {
+  final List<SavedAddress> _addresses = [
+    SavedAddress(
+        kind: AddressKind.home,
+        label: 'Home',
+        line: '142 Market St, San Francisco, 94105',
+        isDefault: true),
+    SavedAddress(kind: AddressKind.work, label: 'Work', line: '55 Kearny St, Suite 400, San Francisco'),
+  ];
+
+  List<SavedAddress> get addresses => List.unmodifiable(_addresses);
+
+  SavedAddress? get defaultAddress {
+    for (final a in _addresses) {
+      if (a.isDefault) return a;
+    }
+    return _addresses.isNotEmpty ? _addresses.first : null;
+  }
+
+  void add(SavedAddress address) {
+    if (_addresses.isEmpty) address.isDefault = true;
+    if (address.isDefault) _clearDefault();
+    _addresses.add(address);
+    notifyListeners();
+  }
+
+  void edit(SavedAddress a,
+      {required AddressKind kind, required String label, required String line}) {
+    a.kind = kind;
+    a.label = label;
+    a.line = line;
+    notifyListeners();
+  }
+
+  void remove(SavedAddress a) {
+    _addresses.remove(a);
+    if (a.isDefault && _addresses.isNotEmpty) _addresses.first.isDefault = true;
+    notifyListeners();
+  }
+
+  void setDefault(SavedAddress a) {
+    _clearDefault();
+    a.isDefault = true;
+    notifyListeners();
+  }
+
+  void _clearDefault() {
+    for (final a in _addresses) {
+      a.isDefault = false;
+    }
+  }
+}
+
+/// The worker's editable public profile (headline + bio) shown to clients.
+class WorkerProfileController extends ChangeNotifier {
+  String headline = 'Master Plumber';
+  String bio =
+      '10+ years fixing pipes across the Bay Area. Emergency repairs, remodels and water-heater installs. '
+      'Licensed & fully insured — every job guaranteed.';
+  Uint8List? avatarBytes;
+
+  void update({required String headline, required String bio}) {
+    this.headline = headline;
+    this.bio = bio;
+    notifyListeners();
+  }
+
+  void updateAvatar(Uint8List bytes) {
+    avatarBytes = bytes;
+    notifyListeners();
+  }
+}
+
+/// Chat conversations keyed by the pro's name. Each thread is ONE shared
+/// conversation (mirroring how [BookingController] holds one shared list of
+/// bookings) — the client screen and the worker screen render the same
+/// [ChatItem]s, just flipping which side reads as "mine". Quotes and
+/// appointments are composed from the chat itself and, once accepted, become
+/// a real confirmed booking via [BookingController.confirmFromChat].
+class ChatController extends ChangeNotifier {
+  final Map<String, List<ChatItem>> _threads = {'Marcus Johnson': _seedMarcus()};
+
+  List<ChatItem> thread(String partner) => List.unmodifiable(_threads[partner] ??= []);
+
+  void sendText(String partner, String text, {required bool fromClient}) {
+    (_threads[partner] ??= []).add(ChatItem.text(fromClient: fromClient, time: 'Just now', text: text));
+    notifyListeners();
+  }
+
+  ChatItem sendQuote(
+    String partner, {
+    required bool fromClient,
+    required String title,
+    required String price,
+    required String estTime,
+  }) {
+    final item = ChatItem(
+      kind: ChatItemKind.quote,
+      fromClient: fromClient,
+      time: 'Just now',
+      title: title,
+      price: price,
+      estTime: estTime,
+    );
+    (_threads[partner] ??= []).add(item);
+    notifyListeners();
+    return item;
+  }
+
+  ChatItem sendAppointment(
+    String partner, {
+    required bool fromClient,
+    required String date,
+    required String timeRange,
+    required String address,
+  }) {
+    final item = ChatItem(
+      kind: ChatItemKind.appointment,
+      fromClient: fromClient,
+      time: 'Just now',
+      date: date,
+      timeRange: timeRange,
+      address: address,
+    );
+    (_threads[partner] ??= []).add(item);
+    notifyListeners();
+    return item;
+  }
+
+  ChatItem sendImage(String partner, {required bool fromClient, required Uint8List bytes}) {
+    final item = ChatItem.image(fromClient: fromClient, time: 'Just now', imageBytes: bytes);
+    (_threads[partner] ??= []).add(item);
+    notifyListeners();
+    return item;
+  }
+
+  void accept(ChatItem item) {
+    item.accepted = true;
+    notifyListeners();
+  }
+
+  void dismiss(String partner, ChatItem item) {
+    _threads[partner]?.remove(item);
+    notifyListeners();
+  }
+
+  static List<ChatItem> _seedMarcus() => [
+        ChatItem.text(
+          fromClient: false,
+          time: '10:02 AM',
+          text: "Hi! I saw your request for a pipe repair. I'm available this week — "
+              "what's the issue exactly?",
+        ),
+        ChatItem.text(
+          fromClient: true,
+          time: '10:05 AM ✓✓',
+          text: "Hey Marcus! We have a leaky pipe under the kitchen sink. It's dripping constantly.",
+        ),
+        ChatItem.text(
+          fromClient: false,
+          time: '10:06 AM',
+          text: "Got it. That's usually a P-trap or supply line issue. Easy fix — "
+              "30–45 mins on-site. Here's my quote:",
+        ),
+        ChatItem(
+          kind: ChatItemKind.quote,
+          fromClient: false,
+          time: '10:06 AM',
+          title: 'Kitchen Sink Leak Repair',
+          price: r'$95',
+          estTime: '45 min',
+        ),
+        ChatItem.text(
+          fromClient: true,
+          time: '10:10 AM ✓✓',
+          text: 'That sounds fair! Can you come tomorrow morning?',
+        ),
+        ChatItem(
+          kind: ChatItemKind.appointment,
+          fromClient: false,
+          time: '10:11 AM',
+          date: 'Tue, May 26, 2026',
+          timeRange: '9:00 AM – 11:00 AM',
+          address: '142 Market St, San Francisco',
+        ),
+      ];
+}
+
+/// App-wide preferences (Settings → Language / Currency / Appearance). These
+/// are real, persisted-in-session choices — the app's copy stays English and
+/// its screens use the fixed SL design tokens rather than Theme.of(context),
+/// so Appearance's visible effect is limited to Flutter's own chrome
+/// (status bar, dialogs, default Material widgets); it is not a full re-skin.
+class PreferencesController extends ChangeNotifier {
+  String language = 'English';
+  String currency = 'USD (\$)';
+  ThemeMode themeMode = ThemeMode.light;
+
+  void setLanguage(String v) {
+    language = v;
+    notifyListeners();
+  }
+
+  void setCurrency(String v) {
+    currency = v;
+    notifyListeners();
+  }
+
+  void setThemeMode(ThemeMode v) {
+    themeMode = v;
+    notifyListeners();
+  }
+}
+
+enum VerificationStatus { notStarted, pending, verified }
+
+/// Worker ID + insurance verification. Uploading both documents and
+/// submitting moves status to pending, then (simulating a backend review)
+/// auto-approves after a short delay.
+class VerificationController extends ChangeNotifier {
+  Uint8List? idDoc;
+  Uint8List? insuranceDoc;
+  VerificationStatus status = VerificationStatus.notStarted;
+
+  bool get canSubmit =>
+      idDoc != null && insuranceDoc != null && status == VerificationStatus.notStarted;
+
+  void setIdDoc(Uint8List bytes) {
+    idDoc = bytes;
+    notifyListeners();
+  }
+
+  void setInsuranceDoc(Uint8List bytes) {
+    insuranceDoc = bytes;
+    notifyListeners();
+  }
+
+  Future<void> submit() async {
+    status = VerificationStatus.pending;
+    notifyListeners();
+    await Future<void>.delayed(const Duration(seconds: 3));
+    status = VerificationStatus.verified;
+    notifyListeners();
+  }
+}
+
+/// The worker's subscription payment method (mock — no real charge occurs).
+class PaymentController extends ChangeNotifier {
+  String brand = 'VISA';
+  String last4 = '4242';
+
+  void update({required String cardNumber, required String name}) {
+    final digits = cardNumber.replaceAll(RegExp(r'\D'), '');
+    last4 = digits.length >= 4 ? digits.substring(digits.length - 4) : digits;
+    brand = digits.startsWith('4')
+        ? 'VISA'
+        : (digits.startsWith('5') ? 'MASTERCARD' : 'CARD');
+    notifyListeners();
+  }
+}
+
+/// Dates the worker has blocked off (My Calendar → Block a Date), keyed by
+/// their display label (e.g. "Fri, May 29").
+class CalendarController extends ChangeNotifier {
+  final Set<String> _blocked = {};
+
+  List<String> get blocked => _blocked.toList()..sort();
+  bool isBlocked(String label) => _blocked.contains(label);
+
+  void toggle(String label) {
+    if (!_blocked.remove(label)) _blocked.add(label);
+    notifyListeners();
+  }
+
+  void remove(String label) {
+    _blocked.remove(label);
+    notifyListeners();
+  }
+}

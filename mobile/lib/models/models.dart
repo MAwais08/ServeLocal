@@ -1,0 +1,310 @@
+import 'dart:typed_data';
+
+import '../data/mock_data.dart';
+
+enum UserRole { client, pro }
+
+class AppUser {
+  const AppUser({
+    this.id = '',
+    required this.name,
+    required this.email,
+    this.phone = '',
+    this.role = UserRole.client,
+    this.location = '',
+    this.avatarUrl,
+  });
+
+  factory AppUser.fromJson(Map<String, dynamic> json) {
+    final roleStr = (json['role'] as String? ?? '').toUpperCase();
+    return AppUser(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      phone: json['phone'] as String? ?? '',
+      role: (roleStr == 'WORKER' || roleStr == 'PRO') ? UserRole.pro : UserRole.client,
+      location: json['location'] as String? ?? '',
+      avatarUrl: json['avatarUrl'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'email': email,
+        'phone': phone,
+        'role': role == UserRole.pro ? 'WORKER' : 'CLIENT',
+        'location': location,
+        if (avatarUrl != null) 'avatarUrl': avatarUrl,
+      };
+
+  final String id;
+  final String name;
+  final String email;
+  final String phone;
+  final UserRole role;
+  final String location;
+  final String? avatarUrl;
+
+  String get firstName => name.trim().isEmpty ? 'there' : name.trim().split(RegExp(r'\s+')).first;
+  String get initials {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return 'U';
+    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
+  }
+}
+
+/// Mutable signup draft carried across Create Account → Verify → Preferences.
+class SignupDraft {
+  String name = '';
+  String email = '';
+  String phone = '';
+  String password = '';
+  final Set<String> categories = {};
+  String location = 'San Francisco, CA · 94105';
+  Uint8List? avatarBytes;
+
+  AppUser toUser(UserRole role) => AppUser(name: name, email: email, phone: phone, role: role);
+}
+
+enum BookingStatus { pending, confirmed, proposed, declined, past }
+
+/// Mutable draft accumulated across the 3-step booking flow.
+class BookingDraft {
+  BookingDraft({this.pro});
+
+  Pro? pro;
+  String dateLabel = '';
+  String timeLabel = '';
+  String address = '142 Market St, San Francisco';
+  String issueType = '';
+  String description = '';
+  double visitFee = 75;
+  double repairEst = 95;
+  final List<Uint8List> photos = [];
+
+  double get total => visitFee + repairEst;
+  String get serviceLabel => issueType.isEmpty ? 'Service visit' : issueType;
+}
+
+class Booking {
+  Booking({
+    required this.ref,
+    required this.pro,
+    required this.service,
+    required this.dateLabel,
+    required this.timeLabel,
+    required this.address,
+    required this.total,
+    this.status = BookingStatus.confirmed,
+    this.description = '',
+    this.clientName = 'Jenna Torres',
+    this.clientInitials = 'JT',
+  });
+
+  factory Booking.fromJson(Map<String, dynamic> json) {
+    final statusStr = (json['status'] as String? ?? 'CONFIRMED').toUpperCase();
+    BookingStatus status;
+    switch (statusStr) {
+      case 'PENDING':
+        status = BookingStatus.pending;
+        break;
+      case 'PROPOSED':
+        status = BookingStatus.proposed;
+        break;
+      case 'DECLINED':
+      case 'CANCELLED':
+        status = BookingStatus.declined;
+        break;
+      case 'COMPLETED':
+      case 'PAST':
+        status = BookingStatus.past;
+        break;
+      case 'CONFIRMED':
+      default:
+        status = BookingStatus.confirmed;
+        break;
+    }
+
+    final proData = json['pro'] is Map<String, dynamic> ? json['pro'] as Map<String, dynamic> : <String, dynamic>{};
+    final clientData = json['client'] is Map<String, dynamic> ? json['client'] as Map<String, dynamic> : <String, dynamic>{};
+    final clientName = clientData['name'] as String? ?? 'Client';
+    final parts = clientName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final clientInitials = parts.isEmpty
+        ? 'C'
+        : (parts.length == 1
+            ? parts.first.substring(0, 1).toUpperCase()
+            : (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase());
+
+    return Booking(
+      ref: json['ref'] as String? ?? json['id'] as String? ?? '#SL-2026-0000',
+      pro: Pro.fromJson(proData),
+      service: json['service'] as String? ?? 'Service',
+      dateLabel: json['dateLabel'] as String? ?? 'TBD',
+      timeLabel: json['timeLabel'] as String? ?? 'TBD',
+      address: json['address'] as String? ?? 'San Francisco',
+      total: (json['total'] as num?)?.toDouble() ?? 0.0,
+      status: status,
+      description: json['description'] as String? ?? '',
+      clientName: clientName,
+      clientInitials: clientInitials,
+    );
+  }
+
+  final String ref;
+  final Pro pro;
+  final String service;
+  final String address;
+  final double total;
+  final String description;
+  final String clientName;
+  final String clientInitials;
+
+  // Mutable so the request → accept/propose → confirm flow can update in place.
+  String dateLabel;
+  String timeLabel;
+  BookingStatus status;
+  String proposedDate = '';
+  String proposedTime = '';
+  bool reviewed = false; // client has left a review for the pro
+
+  bool get hasProposal => proposedDate.isNotEmpty || proposedTime.isNotEmpty;
+}
+
+/// Mutable draft for Post-a-Job → Offers.
+class JobDraft {
+  String category = 'Plumbing';
+  String title = '';
+  String description = '';
+  String location = '142 Market St, San Francisco';
+  String urgency = 'ASAP';
+  String budget = 'Open to quotes';
+  final List<Uint8List> photos = [];
+}
+
+class JobPost {
+  const JobPost({
+    required this.id,
+    required this.category,
+    required this.title,
+    required this.description,
+    required this.location,
+    required this.urgency,
+    this.views = 0,
+    this.offers = 0,
+  });
+
+  factory JobPost.fromJson(Map<String, dynamic> json) {
+    final cat = json['category'];
+    final categoryName = cat is Map ? cat['name'] ?? '' : (cat?.toString() ?? '');
+    return JobPost(
+      id: json['id'] as String? ?? '',
+      category: categoryName,
+      title: json['title'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      location: json['location'] as String? ?? '',
+      urgency: json['urgency'] as String? ?? 'ASAP',
+      views: json['views'] as int? ?? 0,
+      offers: json['offers'] is List ? (json['offers'] as List).length : (json['offers'] as int? ?? 0),
+    );
+  }
+
+  final String id;
+  final String category;
+  final String title;
+  final String description;
+  final String location;
+  final String urgency;
+  final int views;
+  final int offers;
+}
+
+/// A worker's service line item (name + starting price), editable at runtime.
+class PricedService {
+  PricedService(this.name, this.price);
+  String name;
+  String price;
+}
+
+/// The kinds of content that can appear in a chat thread — a plain text
+/// message, a price quote card, an appointment card, or a shared photo.
+enum ChatItemKind { text, quote, appointment, image }
+
+/// A single item in a chat conversation. There is one shared conversation per
+/// pro (same as [Booking] is shared state, not duplicated per-role) — each
+/// screen decides whether an item reads as "mine" by comparing [fromClient]
+/// against the viewer's current role, so the same thread renders correctly
+/// from both the client's and the worker's chat screen.
+///
+/// Quotes and appointments are created from within the chat (by either party)
+/// and can be accepted by the recipient, which turns them into a real
+/// confirmed booking.
+class ChatItem {
+  ChatItem({
+    required this.kind,
+    required this.fromClient,
+    required this.time,
+    this.text = '',
+    this.title = '',
+    this.price = '',
+    this.estTime = '',
+    this.date = '',
+    this.timeRange = '',
+    this.address = '',
+    this.accepted = false,
+    this.imageBytes,
+  });
+
+  ChatItem.text({required this.fromClient, required this.time, required this.text})
+      : kind = ChatItemKind.text,
+        title = '',
+        price = '',
+        estTime = '',
+        date = '',
+        timeRange = '',
+        address = '',
+        accepted = false,
+        imageBytes = null;
+
+  ChatItem.image({required this.fromClient, required this.time, required this.imageBytes})
+      : kind = ChatItemKind.image,
+        text = '',
+        title = '',
+        price = '',
+        estTime = '',
+        date = '',
+        timeRange = '',
+        address = '',
+        accepted = false;
+
+  final ChatItemKind kind;
+  final bool fromClient; // true = sent by the client, false = sent by the pro
+  final String time;
+  final String text; // text message body
+  final String title; // quote: service name
+  final String price; // quote: e.g. $95
+  final String estTime; // quote: e.g. 45 min
+  final String date; // appointment date
+  final String timeRange; // appointment time
+  final String address; // appointment address
+  bool accepted; // recipient has accepted this quote/appointment
+  final Uint8List? imageBytes; // shared photo
+}
+
+enum AddressKind { home, work, other }
+
+/// A client's saved service address (Home, Work, …). Mutable so the address
+/// book can be edited in place.
+class SavedAddress {
+  SavedAddress({
+    required this.kind,
+    required this.label,
+    required this.line,
+    this.isDefault = false,
+  });
+  AddressKind kind;
+  String label;
+  String line;
+  bool isDefault;
+}
