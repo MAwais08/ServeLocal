@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../data/mock_data.dart';
 import '../models/models.dart';
-import '../services/mock_services.dart';
+import '../services/api_client.dart';
+import '../services/auth_service.dart';
+import '../services/mock_services.dart' hide AuthService;
 
 /// Current signed-in user + selected role. Backs the auth toggle and the
 /// dynamic greeting/avatar shown around the app.
@@ -13,6 +15,7 @@ class SessionState extends ChangeNotifier {
   UserRole _role = UserRole.client;
   AppUser? _user;
   bool busy = false;
+  String? errorMessage;
 
   UserRole get role => _role;
   AppUser? get user => _user;
@@ -26,11 +29,32 @@ class SessionState extends ChangeNotifier {
     }
   }
 
-  Future<void> signIn(String email, String password) async {
+  Future<bool> tryRestoreSession() async {
     busy = true;
     notifyListeners();
     try {
+      final user = await _auth.fetchCurrentUser();
+      if (user != null) {
+        _user = user;
+        _role = user.role;
+        return true;
+      }
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+    return false;
+  }
+
+  Future<void> signIn(String email, String password) async {
+    busy = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
       _user = await _auth.signIn(email: email, password: password, role: _role);
+    } on ApiException catch (e) {
+      errorMessage = e.message;
+      rethrow;
     } finally {
       busy = false;
       notifyListeners();
@@ -54,9 +78,11 @@ class SessionState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void signOut() {
+  Future<void> signOut() async {
+    await _auth.signOut();
     _user = null;
     _role = UserRole.client;
+    errorMessage = null;
     notifyListeners();
   }
 
@@ -69,6 +95,22 @@ class SessionState extends ChangeNotifier {
       role: _role,
     );
     notifyListeners();
+  }
+
+  Future<void> updateLocation(String location) async {
+    await _auth.updateLocation(location);
+    if (_user != null) {
+      _user = AppUser(
+        id: _user!.id,
+        name: _user!.name,
+        email: _user!.email,
+        phone: _user!.phone,
+        role: _user!.role,
+        location: location,
+        avatarUrl: _user!.avatarUrl,
+      );
+      notifyListeners();
+    }
   }
 
   Uint8List? _avatarBytes;
