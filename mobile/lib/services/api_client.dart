@@ -94,6 +94,14 @@ class ApiClient {
     return _handleResponse(response);
   }
 
+  static String formatE164(String phone) {
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
+    if (digits.length == 10) return '+1$digits';
+    if (digits.length == 11 && digits.startsWith('1')) return '+$digits';
+    if (phone.startsWith('+')) return phone;
+    return '+1$digits';
+  }
+
   dynamic _handleResponse(http.Response response) {
     dynamic jsonBody;
     try {
@@ -110,7 +118,17 @@ class ApiClient {
 
     String message = 'API Error';
     if (jsonBody is Map<String, dynamic>) {
-      message = jsonBody['error'] ?? jsonBody['message'] ?? message;
+      if (jsonBody['error'] is String) {
+        message = jsonBody['error'];
+      } else if (jsonBody['error'] is Map<String, dynamic>) {
+        final errMap = jsonBody['error'] as Map<String, dynamic>;
+        final firstKey = errMap.keys.firstOrNull;
+        if (firstKey != null && errMap[firstKey] is List && (errMap[firstKey] as List).isNotEmpty) {
+          message = '$firstKey: ${(errMap[firstKey] as List).first}';
+        }
+      } else if (jsonBody['message'] is String) {
+        message = jsonBody['message'];
+      }
     }
 
     throw ApiException(
