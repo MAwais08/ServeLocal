@@ -8,8 +8,8 @@ import '../../utils/validators.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sl_text_field.dart';
 
-/// J — Forgot Password. Sends a (mock) reset link and reveals the confirmation
-/// card only once a valid email has been submitted.
+/// J — Forgot Password. Requests a reset code, then — once sent — collects
+/// the code + new password on the same screen and confirms the reset.
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -19,13 +19,18 @@ class ForgotPasswordScreen extends StatefulWidget {
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _resetFormKey = GlobalKey<FormState>();
   final _email = TextEditingController();
+  final _newPassword = TextEditingController();
+  String _code = '';
   bool _busy = false;
   bool _sent = false;
+  bool _resetDone = false;
 
   @override
   void dispose() {
     _email.dispose();
+    _newPassword.dispose();
     super.dispose();
   }
 
@@ -39,6 +44,32 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       setState(() {
         _busy = false;
         _sent = true;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      slSnack(context, e.message, icon: Icons.error_outline);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      slSnack(context, e.toString(), icon: Icons.error_outline);
+    }
+  }
+
+  Future<void> _confirmReset() async {
+    if (!(_resetFormKey.currentState?.validate() ?? false)) return;
+    if (_code.length != 6) {
+      slSnack(context, 'Enter the 6-digit code', icon: Icons.info_outline);
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
+    try {
+      await AuthService().confirmPasswordReset(_email.text.trim(), _code, _newPassword.text);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _resetDone = true;
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -83,7 +114,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         Text('Forgot your password?', style: SL.sora(20, spacing: -.4)),
                         const SizedBox(height: 5),
                         Text(
-                          "Enter your email and we'll send a\nsecure reset link",
+                          "Enter your email and we'll send a\n6-digit reset code",
                           textAlign: TextAlign.center,
                           style: SL.manrope(13.5, color: SL.muted, height: 1.55),
                         ),
@@ -100,7 +131,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       onSubmitted: (_) => _send(),
                     ),
                     const SizedBox(height: 16),
-                    SLPrimaryButton('Send Reset Link', loading: _busy, onTap: _send),
+                    SLPrimaryButton('Send Reset Code', loading: _busy, onTap: _send),
                     if (_sent) ...[
                       const SizedBox(height: 24),
                       SLCard(
@@ -117,11 +148,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                               child: const Icon(Icons.check_rounded, size: 22, color: SL.green),
                             ),
                             const SizedBox(height: 10),
-                            Text('Check your inbox', style: SL.sora(14.5, color: SL.greenDark)),
+                            Text('Check your phone/email', style: SL.sora(14.5, color: SL.greenDark)),
                             const SizedBox(height: 5),
                             Text.rich(
                               TextSpan(children: [
-                                const TextSpan(text: 'We sent a reset link to\n'),
+                                const TextSpan(text: 'We sent a reset code for\n'),
                                 TextSpan(
                                     text: _email.text.trim(),
                                     style: SL.manrope(13, weight: FontWeight.w800, color: SL.body)),
@@ -145,6 +176,62 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           ],
                         ),
                       ),
+                      if (!_resetDone) ...[
+                        const SizedBox(height: 20),
+                        Form(
+                          key: _resetFormKey,
+                          child: Column(
+                            children: [
+                              const SLFieldLabel('Reset code'),
+                              const SizedBox(height: 8),
+                              SLOtpField(onChanged: (v) => setState(() => _code = v)),
+                              const SizedBox(height: 16),
+                              const SLFieldLabel('New password'),
+                              SLTextField(
+                                controller: _newPassword,
+                                icon: Icons.lock_outline_rounded,
+                                hint: 'Create a new password',
+                                obscure: true,
+                                validator: Validators.password,
+                                onSubmitted: (_) => _confirmReset(),
+                              ),
+                              const SizedBox(height: 16),
+                              SLPrimaryButton('Reset Password', loading: _busy, onTap: _confirmReset),
+                            ],
+                          ),
+                        ),
+                      ] else ...[
+                        const SizedBox(height: 20),
+                        SLCard(
+                          padding: const EdgeInsets.all(18),
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: const BoxDecoration(
+                                  color: Color(0x1F22C55E),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.check_rounded, size: 22, color: SL.green),
+                              ),
+                              const SizedBox(height: 10),
+                              Text('Password updated', style: SL.sora(14.5, color: SL.greenDark)),
+                              const SizedBox(height: 5),
+                              Text(
+                                'You can now sign in with your new password',
+                                textAlign: TextAlign.center,
+                                style: SL.manrope(13, color: SL.body, height: 1.5),
+                              ),
+                              const SizedBox(height: 12),
+                              SLPrimaryButton(
+                                'Back to Sign In',
+                                onTap: () => Navigator.maybePop(context),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                     const SizedBox(height: 20),
                     Center(

@@ -31,6 +31,16 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
   void initState() {
     super.initState();
     _startCountdown();
+    _sendInitialOtp();
+  }
+
+  Future<void> _sendInitialOtp() async {
+    final phone = context.read<SignupController>().draft.phone;
+    try {
+      await AuthService().sendOtp(phone);
+    } catch (_) {
+      // Best-effort — the user can still request a fresh code via "Resend code".
+    }
   }
 
   @override

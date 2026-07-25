@@ -16,7 +16,7 @@ abstract final class Validators {
 
   static String? password(String? v) {
     if (v == null || v.isEmpty) return 'Password is required';
-    return v.length < 6 ? 'Use at least 6 characters' : null;
+    return v.length < 8 ? 'Use at least 8 characters' : null;
   }
 
   static String? phone(String? v) {

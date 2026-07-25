@@ -19,7 +19,7 @@ class AppUser {
     final roleStr = (json['role'] as String? ?? '').toUpperCase();
     return AppUser(
       id: json['id'] as String? ?? '',
-      name: json['name'] as String? ?? '',
+      name: json['fullName'] as String? ?? json['name'] as String? ?? '',
       email: json['email'] as String? ?? '',
       phone: json['phone'] as String? ?? '',
       role: (roleStr == 'WORKER' || roleStr == 'PRO') ? UserRole.pro : UserRole.client,

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:servlocal/main.dart';
+import 'package:servlocal/models/models.dart';
 import 'package:servlocal/services/token_storage.dart';
 import 'package:servlocal/services/api_client.dart';
 import 'package:servlocal/state/app_state.dart';
@@ -36,6 +37,18 @@ void main() {
 
       session.errorMessage = 'Invalid email or password';
       expect(session.errorMessage, equals('Invalid email or password'));
+    });
+
+    testWidgets('AppUser.fromJson maps the backend fullName field to name', (WidgetTester tester) async {
+      final user = AppUser.fromJson({
+        'id': 'u1',
+        'fullName': 'Jenna Torres',
+        'email': 'jenna@example.com',
+        'phone': '+14155550123',
+        'role': 'CLIENT',
+      });
+      expect(user.name, equals('Jenna Torres'));
+      expect(user.firstName, equals('Jenna'));
     });
 
     testWidgets('Splash Screen initiates session restoration', (WidgetTester tester) async {

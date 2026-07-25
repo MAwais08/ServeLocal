@@ -39,6 +39,10 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
       final user = await signup.submit(session.role);
       if (!mounted) return;
       session.adopt(user);
+      if (signup.draft.location.trim().isNotEmpty) {
+        await session.updateLocation(signup.draft.location.trim());
+      }
+      if (!mounted) return;
       Navigator.pushNamedAndRemoveUntil(context, Routes.home, (route) => false);
     } catch (e) {
       if (!mounted) return;
