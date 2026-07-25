@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../routes.dart';
+import '../../services/api_client.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../utils/validators.dart';
@@ -35,7 +36,12 @@ class _SignInScreenState extends State<SignInScreen> {
     if (!_formKey.currentState!.validate()) return;
     final session = context.read<SessionState>();
     FocusScope.of(context).unfocus();
-    await session.signIn(_email.text.trim(), _password.text);
+    try {
+      await session.signIn(_email.text.trim(), _password.text);
+    } on ApiException catch (_) {
+      setState(() {});
+      return;
+    }
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(
       context,
@@ -108,6 +114,22 @@ class _SignInScreenState extends State<SignInScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(22, 22, 22, 26),
                   children: [
+                    if (session.errorMessage != null) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEE2E2),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFCA5A5)),
+                        ),
+                        child: Text(
+                          session.errorMessage!,
+                          style: SL.manrope(13, weight: FontWeight.w600, color: const Color(0xFF991B1B)),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
                     _SocialButton.google(
                         onTap: session.busy ? null : () => _socialSignIn('google')),
                     const SizedBox(height: 10),

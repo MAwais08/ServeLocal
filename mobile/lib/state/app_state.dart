@@ -30,19 +30,15 @@ class SessionState extends ChangeNotifier {
   }
 
   Future<bool> tryRestoreSession() async {
-    busy = true;
-    notifyListeners();
     try {
       final user = await _auth.fetchCurrentUser();
       if (user != null) {
         _user = user;
         _role = user.role;
+        notifyListeners();
         return true;
       }
-    } finally {
-      busy = false;
-      notifyListeners();
-    }
+    } catch (_) {}
     return false;
   }
 

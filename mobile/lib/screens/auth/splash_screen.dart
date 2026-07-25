@@ -1,12 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../../routes.dart';
+import '../../state/app_state.dart';
 import '../../theme.dart';
 
 /// A — Splash / Welcome.
-class SplashScreen extends StatelessWidget {
+class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkSession();
+    });
+  }
+
+  Future<void> _checkSession() async {
+    final session = context.read<SessionState>();
+    final restored = await session.tryRestoreSession();
+    if (!mounted) return;
+    if (restored) {
+      Navigator.pushReplacementNamed(
+        context,
+        session.isPro ? Routes.workerDashboard : Routes.home,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

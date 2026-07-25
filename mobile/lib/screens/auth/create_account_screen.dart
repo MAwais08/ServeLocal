@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../routes.dart';
+import '../../services/api_client.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../utils/validators.dart';
@@ -25,6 +26,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   final _phone = TextEditingController();
   final _password = TextEditingController();
   bool _agree = true;
+  String? _errorMessage;
 
   @override
   void dispose() {
@@ -35,19 +37,30 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     super.dispose();
   }
 
-  void _continue() {
+  Future<void> _continue() async {
     if (!_formKey.currentState!.validate()) return;
     if (!_agree) {
       slSnack(context, 'Please accept the Terms & Privacy Policy', icon: Icons.info_outline);
       return;
     }
-    final draft = context.read<SignupController>().draft;
-    draft.name = _name.text.trim();
-    draft.email = _email.text.trim();
-    draft.phone = _phone.text.trim();
-    draft.password = _password.text;
-    FocusScope.of(context).unfocus();
-    Navigator.pushNamed(context, Routes.verifyPhone);
+    setState(() => _errorMessage = null);
+    try {
+      final draft = context.read<SignupController>().draft;
+      draft.name = _name.text.trim();
+      draft.email = _email.text.trim();
+      draft.phone = _phone.text.trim();
+      draft.password = _password.text;
+      FocusScope.of(context).unfocus();
+      Navigator.pushNamed(context, Routes.verifyPhone);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _errorMessage = e.message);
+      slSnack(context, e.message, icon: Icons.error_outline);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _errorMessage = e.toString());
+      slSnack(context, e.toString(), icon: Icons.error_outline);
+    }
   }
 
   @override
@@ -77,6 +90,22 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(22, 22, 22, 26),
                   children: [
+                    if (_errorMessage != null) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEE2E2),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFCA5A5)),
+                        ),
+                        child: Text(
+                          _errorMessage!,
+                          style: SL.manrope(13, weight: FontWeight.w600, color: const Color(0xFF991B1B)),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
                     const SLFieldLabel('Full Name'),
                     SLTextField(
                       controller: _name,

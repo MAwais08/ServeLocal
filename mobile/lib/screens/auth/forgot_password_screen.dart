@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../services/mock_services.dart';
+import '../../services/api_client.dart';
+import '../../services/auth_service.dart';
 import '../../theme.dart';
 import '../../utils/validators.dart';
 import '../../widgets/common.dart';
@@ -32,12 +33,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     setState(() => _busy = true);
-    await AuthService().sendPasswordReset(_email.text.trim());
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _sent = true;
-    });
+    try {
+      await AuthService().sendPasswordReset(_email.text.trim());
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _sent = true;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      slSnack(context, e.message, icon: Icons.error_outline);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      slSnack(context, e.toString(), icon: Icons.error_outline);
+    }
   }
 
   @override

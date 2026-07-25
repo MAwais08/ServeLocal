@@ -5,7 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../routes.dart';
-import '../../services/mock_services.dart';
+import '../../services/api_client.dart';
+import '../../services/auth_service.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
@@ -54,12 +55,23 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
   Future<void> _verify() async {
     FocusScope.of(context).unfocus();
     setState(() => _busy = true);
-    final ok = await AuthService().verifyOtp(_code);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (ok) {
-      Navigator.pushNamed(context, Routes.preferences);
-    } else {
+    final phone = context.read<SignupController>().draft.phone;
+    try {
+      final ok = await AuthService().verifyOtp(phone, _code);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (ok) {
+        Navigator.pushNamed(context, Routes.preferences);
+      } else {
+        slSnack(context, 'That code doesn\'t look right', icon: Icons.error_outline);
+      }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      slSnack(context, e.message, icon: Icons.error_outline);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
       slSnack(context, 'That code doesn\'t look right', icon: Icons.error_outline);
     }
   }
@@ -123,9 +135,20 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
                             style: SL.manrope(13, color: SL.hint),
                           )
                         : GestureDetector(
-                            onTap: () {
+                            onTap: () async {
                               _startCountdown();
-                              slSnack(context, 'A new code is on its way');
+                              final phone = context.read<SignupController>().draft.phone;
+                              try {
+                                await AuthService().sendOtp(phone);
+                                if (!context.mounted) return;
+                                slSnack(context, 'A new code is on its way');
+                              } on ApiException catch (e) {
+                                if (!context.mounted) return;
+                                slSnack(context, e.message, icon: Icons.error_outline);
+                              } catch (_) {
+                                if (!context.mounted) return;
+                                slSnack(context, 'A new code is on its way');
+                              }
                             },
                             child: Text('Resend code',
                                 style: SL.manrope(13, weight: FontWeight.w800, color: SL.teal)),
