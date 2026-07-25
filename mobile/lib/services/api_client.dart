@@ -47,28 +47,58 @@ class ApiClient {
 
   Future<dynamic> get(String path) async {
     final url = Uri.parse('$baseUrl$path');
-    final response = await http.get(url, headers: _headers);
-    return _handleResponse(response);
+    try {
+      final response = await http.get(url, headers: _headers);
+      return _handleResponse(response);
+    } on SocketException {
+      throw ApiException(statusCode: 0, message: 'Unable to connect to server. Please check network connection.');
+    } on http.ClientException catch (e) {
+      throw ApiException(statusCode: 0, message: e.message.isNotEmpty ? e.message : 'Network error');
+    }
   }
 
   Future<dynamic> post(String path, Map<String, dynamic> body) async {
     final url = Uri.parse('$baseUrl$path');
-    final response = await http.post(
-      url,
-      headers: _headers,
-      body: jsonEncode(body),
-    );
-    return _handleResponse(response);
+    try {
+      final response = await http.post(
+        url,
+        headers: _headers,
+        body: jsonEncode(body),
+      );
+      return _handleResponse(response);
+    } on SocketException {
+      throw ApiException(statusCode: 0, message: 'Unable to connect to server. Please check network connection.');
+    } on http.ClientException catch (e) {
+      throw ApiException(statusCode: 0, message: e.message.isNotEmpty ? e.message : 'Network error');
+    }
   }
 
   Future<dynamic> patch(String path, Map<String, dynamic> body) async {
     final url = Uri.parse('$baseUrl$path');
-    final response = await http.patch(
-      url,
-      headers: _headers,
-      body: jsonEncode(body),
-    );
-    return _handleResponse(response);
+    try {
+      final response = await http.patch(
+        url,
+        headers: _headers,
+        body: jsonEncode(body),
+      );
+      return _handleResponse(response);
+    } on SocketException {
+      throw ApiException(statusCode: 0, message: 'Unable to connect to server. Please check network connection.');
+    } on http.ClientException catch (e) {
+      throw ApiException(statusCode: 0, message: e.message.isNotEmpty ? e.message : 'Network error');
+    }
+  }
+
+  Future<dynamic> delete(String path) async {
+    final url = Uri.parse('$baseUrl$path');
+    try {
+      final response = await http.delete(url, headers: _headers);
+      return _handleResponse(response);
+    } on SocketException {
+      throw ApiException(statusCode: 0, message: 'Unable to connect to server. Please check network connection.');
+    } on http.ClientException catch (e) {
+      throw ApiException(statusCode: 0, message: e.message.isNotEmpty ? e.message : 'Network error');
+    }
   }
 
   Future<dynamic> postMultipart(
@@ -78,20 +108,26 @@ class ApiClient {
     String filename,
   ) async {
     final url = Uri.parse('$baseUrl$path');
-    final request = http.MultipartRequest('POST', url);
-    if (token != null && token!.isNotEmpty) {
-      request.headers['Authorization'] = 'Bearer $token';
+    try {
+      final request = http.MultipartRequest('POST', url);
+      if (token != null && token!.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $token';
+      }
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          fieldName,
+          bytes,
+          filename: filename,
+        ),
+      );
+      final streamedResponse = await request.send();
+      final response = await http.Response.fromStream(streamedResponse);
+      return _handleResponse(response);
+    } on SocketException {
+      throw ApiException(statusCode: 0, message: 'Unable to connect to server. Please check network connection.');
+    } on http.ClientException catch (e) {
+      throw ApiException(statusCode: 0, message: e.message.isNotEmpty ? e.message : 'Network error');
     }
-    request.files.add(
-      http.MultipartFile.fromBytes(
-        fieldName,
-        bytes,
-        filename: filename,
-      ),
-    );
-    final streamedResponse = await request.send();
-    final response = await http.Response.fromStream(streamedResponse);
-    return _handleResponse(response);
   }
 
   static String formatE164(String phone) {

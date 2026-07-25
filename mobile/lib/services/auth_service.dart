@@ -15,27 +15,21 @@ class AuthService {
     required String password,
     required UserRole role,
   }) async {
-    try {
-      final res = await _api.post('/auth/login', {
-        'email': email.trim(),
-        'password': password,
-      });
+    final res = await _api.post('/auth/login', {
+      'email': email.trim(),
+      'password': password,
+    });
 
-      if (res is Map<String, dynamic> && res.containsKey('token')) {
-        final token = res['token'] as String;
-        await _storage.saveToken(token);
-        _api.setToken(token);
+    if (res is Map<String, dynamic> && res.containsKey('token')) {
+      final token = res['token'] as String;
+      await _storage.saveToken(token);
+      _api.setToken(token);
 
-        if (res.containsKey('user') && res['user'] is Map<String, dynamic>) {
-          return AppUser.fromJson(res['user'] as Map<String, dynamic>);
-        }
+      if (res.containsKey('user') && res['user'] is Map<String, dynamic>) {
+        return AppUser.fromJson(res['user'] as Map<String, dynamic>);
       }
-    } catch (_) {}
-
-    final derived = email.contains('@') ? email.split('@').first : email;
-    final parts = derived.replaceAll(RegExp(r'[._-]+'), ' ').split(' ').where((w) => w.isNotEmpty);
-    final name = parts.map((w) => w[0].toUpperCase() + w.substring(1)).join(' ');
-    return AppUser(name: name.isEmpty ? 'ServLocal User' : name, email: email, role: role);
+    }
+    throw ApiException(statusCode: 500, message: 'Invalid response from server');
   }
 
   Future<AppUser> register(SignupDraft draft, UserRole role) async {

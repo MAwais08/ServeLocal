@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../routes.dart';
-import '../../services/api_client.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../utils/validators.dart';
@@ -38,11 +37,11 @@ class _SignInScreenState extends State<SignInScreen> {
     FocusScope.of(context).unfocus();
     try {
       await session.signIn(_email.text.trim(), _password.text);
-    } on ApiException catch (_) {
-      setState(() {});
+    } catch (_) {
+      if (mounted) setState(() {});
       return;
     }
-    if (!mounted) return;
+    if (!mounted || !session.isSignedIn) return;
     Navigator.pushNamedAndRemoveUntil(
       context,
       session.isPro ? Routes.workerDashboard : Routes.home,

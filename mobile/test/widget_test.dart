@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:servlocal/main.dart';
+import 'package:servlocal/models/models.dart';
+import 'package:servlocal/routes.dart';
 import 'package:servlocal/state/app_state.dart';
 
 void main() {
@@ -67,15 +69,72 @@ void main() {
     expect(find.text('Welcome back'), findsOneWidget);
   });
 
-  testWidgets('Valid Sign In lands on Home with a derived greeting', (WidgetTester tester) async {
+  Future<void> signInAsClient(WidgetTester tester) async {
+    await pumpApp(tester);
+    final context = tester.element(find.byType(Scaffold).first);
+    final session = Provider.of<SessionState>(context, listen: false);
+    session.adopt(const AppUser(name: 'Jenna Torres', email: 'jenna.torres@example.com', role: UserRole.client));
+    Navigator.pushNamedAndRemoveUntil(context, Routes.home, (route) => false);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> signInAsPro(WidgetTester tester) async {
+    await pumpApp(tester);
+    final context = tester.element(find.byType(Scaffold).first);
+    final session = Provider.of<SessionState>(context, listen: false);
+    session.adopt(const AppUser(name: 'Marcus Johnson', email: 'marcus@example.com', role: UserRole.pro));
+    Navigator.pushNamedAndRemoveUntil(context, Routes.workerDashboard, (route) => false);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('App boots to the splash screen with one CTA', (WidgetTester tester) async {
+    await pumpApp(tester);
+    expect(find.text('ServLocal'), findsOneWidget);
+    expect(find.text('Get Started'), findsOneWidget);
+  });
+
+  testWidgets('Sign In role toggle swaps client/pro copy', (WidgetTester tester) async {
     await pumpApp(tester);
     await openSignIn(tester);
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'jenna.torres@example.com');
+    expect(find.text('Sign in to book local pros'), findsOneWidget);
+    expect(find.text('Create account'), findsOneWidget);
+
+    await tester.tap(find.text("I'm a pro"));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sign in to manage your jobs & earnings'), findsOneWidget);
+    expect(find.text('Become a pro'), findsOneWidget);
+  });
+
+  testWidgets('Empty Sign In surfaces validation errors', (WidgetTester tester) async {
+    await pumpApp(tester);
+    await openSignIn(tester);
+
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Email is required'), findsOneWidget);
+    expect(find.text('Password is required'), findsOneWidget);
+    // Still on the sign-in screen.
+    expect(find.text('Welcome back'), findsOneWidget);
+  });
+
+  testWidgets('Invalid email is rejected', (WidgetTester tester) async {
+    await pumpApp(tester);
+    await openSignIn(tester);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'not-an-email');
     await tester.enterText(find.byType(TextFormField).at(1), 'secret123');
     await tester.tap(find.text('Sign In'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Enter a valid email address'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
+  });
+
+  testWidgets('Valid Sign In lands on Home with a derived greeting', (WidgetTester tester) async {
+    await signInAsClient(tester);
     expect(find.textContaining('Hi Jenna'), findsOneWidget);
   });
 
@@ -93,13 +152,7 @@ void main() {
   });
 
   testWidgets('Messages search filters threads live', (WidgetTester tester) async {
-    await pumpApp(tester);
-    await openSignIn(tester);
-
-    await tester.enterText(find.byType(TextFormField).at(0), 'jenna.torres@example.com');
-    await tester.enterText(find.byType(TextFormField).at(1), 'secret123');
-    await tester.tap(find.text('Sign In'));
-    await tester.pumpAndSettle();
+    await signInAsClient(tester);
 
     await tester.tap(find.byIcon(Icons.chat_bubble_outline_rounded));
     await tester.pumpAndSettle();
@@ -119,13 +172,7 @@ void main() {
 
   testWidgets('My Bookings hides Back via the tab bar but shows it when pushed',
       (WidgetTester tester) async {
-    await pumpApp(tester);
-    await openSignIn(tester);
-
-    await tester.enterText(find.byType(TextFormField).at(0), 'jenna.torres@example.com');
-    await tester.enterText(find.byType(TextFormField).at(1), 'secret123');
-    await tester.tap(find.text('Sign In'));
-    await tester.pumpAndSettle();
+    await signInAsClient(tester);
 
     // Reached via the bottom-nav tab (a replace, nothing to pop) — no Back button,
     // and the nav bar itself must still be there to escape the screen.
@@ -158,13 +205,7 @@ void main() {
   });
 
   testWidgets('Settings Language picker persists the choice', (WidgetTester tester) async {
-    await pumpApp(tester);
-    await openSignIn(tester);
-
-    await tester.enterText(find.byType(TextFormField).at(0), 'jenna.torres@example.com');
-    await tester.enterText(find.byType(TextFormField).at(1), 'secret123');
-    await tester.tap(find.text('Sign In'));
-    await tester.pumpAndSettle();
+    await signInAsClient(tester);
 
     await tester.tap(find.byIcon(Icons.person_outline_rounded));
     await tester.pumpAndSettle();
@@ -182,15 +223,7 @@ void main() {
   });
 
   testWidgets('Verification submits and auto-approves after review', (WidgetTester tester) async {
-    await pumpApp(tester);
-    await openSignIn(tester);
-    await tester.tap(find.text("I'm a pro"));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextFormField).at(0), 'marcus@example.com');
-    await tester.enterText(find.byType(TextFormField).at(1), 'secret123');
-    await tester.tap(find.text('Sign In'));
-    await tester.pumpAndSettle();
+    await signInAsPro(tester);
 
     await tester.tap(find.byIcon(Icons.person_outline_rounded));
     await tester.pumpAndSettle();
@@ -219,15 +252,7 @@ void main() {
 
   testWidgets('Blocking a date shows it in the blocked list and can be removed',
       (WidgetTester tester) async {
-    await pumpApp(tester);
-    await openSignIn(tester);
-    await tester.tap(find.text("I'm a pro"));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextFormField).at(0), 'marcus@example.com');
-    await tester.enterText(find.byType(TextFormField).at(1), 'secret123');
-    await tester.tap(find.text('Sign In'));
-    await tester.pumpAndSettle();
+    await signInAsPro(tester);
 
     await tester.tap(find.byIcon(Icons.person_outline_rounded));
     await tester.pumpAndSettle();
@@ -251,15 +276,7 @@ void main() {
 
   testWidgets('Updating the payment method reflects on the subscription screen',
       (WidgetTester tester) async {
-    await pumpApp(tester);
-    await openSignIn(tester);
-    await tester.tap(find.text("I'm a pro"));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextFormField).at(0), 'marcus@example.com');
-    await tester.enterText(find.byType(TextFormField).at(1), 'secret123');
-    await tester.tap(find.text('Sign In'));
-    await tester.pumpAndSettle();
+    await signInAsPro(tester);
 
     await tester.tap(find.byIcon(Icons.person_outline_rounded));
     await tester.pumpAndSettle();

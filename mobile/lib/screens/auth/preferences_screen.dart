@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../routes.dart';
+import '../../services/api_client.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../utils/image_pick.dart';
@@ -34,10 +35,19 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
     final signup = context.read<SignupController>();
     final session = context.read<SessionState>();
     setState(() => _busy = true);
-    final user = await signup.submit(session.role);
-    if (!mounted) return;
-    session.adopt(user);
-    Navigator.pushNamedAndRemoveUntil(context, Routes.home, (route) => false);
+    try {
+      final user = await signup.submit(session.role);
+      if (!mounted) return;
+      session.adopt(user);
+      Navigator.pushNamedAndRemoveUntil(context, Routes.home, (route) => false);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      final msg = e is ApiException
+          ? e.message
+          : e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      slSnack(context, msg, icon: Icons.error_outline);
+    }
   }
 
   Future<void> _editLocation() async {

@@ -51,6 +51,9 @@ class SessionState extends ChangeNotifier {
     } on ApiException catch (e) {
       errorMessage = e.message;
       rethrow;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      rethrow;
     } finally {
       busy = false;
       notifyListeners();
