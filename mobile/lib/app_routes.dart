@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'routes.dart';
+import 'screens/auth/confirm_phone_screen.dart';
 import 'screens/auth/create_account_screen.dart';
 import 'screens/auth/forgot_password_screen.dart';
 import 'screens/auth/preferences_screen.dart';
@@ -68,6 +69,7 @@ final Map<String, WidgetBuilder> appRoutes = {
   Routes.forgotPassword: (_) => const ForgotPasswordScreen(),
   Routes.createAccount: (_) => const CreateAccountScreen(),
   Routes.verifyPhone: (_) => const VerifyPhoneScreen(),
+  Routes.confirmPhone: (_) => const ConfirmPhoneScreen(),
   Routes.preferences: (_) => const PreferencesScreen(),
   // Client
   Routes.home: (_) => const HomeScreen(),
