@@ -512,6 +512,14 @@ class WorkerProfileController extends ChangeNotifier {
 /// a real confirmed booking via [BookingController.confirmFromChat].
 class ChatController extends ChangeNotifier {
   final Map<String, List<ChatItem>> _threads = {'Marcus Johnson': _seedMarcus()};
+  String? _activeThread;
+
+  String get activeThread => _activeThread ?? 'Marcus Johnson';
+
+  void open(String partner) {
+    _activeThread = partner;
+    notifyListeners();
+  }
 
   List<ChatItem> thread(String partner) => List.unmodifiable(_threads[partner] ??= []);
 
