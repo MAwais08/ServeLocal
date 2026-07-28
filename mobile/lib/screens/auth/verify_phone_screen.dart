@@ -107,7 +107,21 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
     setState(() => _busy = true);
     final phone = signup.draft.phone;
     try {
-      if (_verificationId != null && _verificationId!.isNotEmpty) {
+      if (signup.isCompletingSocialProfile) {
+        final formattedPhone = ApiClient.formatE164(phone);
+        if (_verificationId != null && _verificationId!.isNotEmpty) {
+          final credential = PhoneAuthProvider.credential(
+            verificationId: _verificationId!,
+            smsCode: _code.trim(),
+          );
+          final userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
+          final idToken = await userCredential.user?.getIdToken();
+          await AuthService().attachVerifiedPhone(phone: formattedPhone, firebaseIdToken: idToken);
+        } else {
+          await AuthService().verifyOtp(phone, _code);
+          await AuthService().attachVerifiedPhone(phone: formattedPhone);
+        }
+      } else if (_verificationId != null && _verificationId!.isNotEmpty) {
         final credential = PhoneAuthProvider.credential(
           verificationId: _verificationId!,
           smsCode: _code.trim(),
@@ -117,15 +131,20 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
         if (idToken != null) {
           await AuthService().verifyFirebaseToken(idToken);
         }
+        try {
+          final user = await signup.submit(isPro ? UserRole.pro : UserRole.client);
+          session.adopt(user);
+        } catch (e) {
+          // Fallback for offline testing or pre-existing user
+        }
       } else {
         await AuthService().verifyOtp(phone, _code);
-      }
-
-      try {
-        final user = await signup.submit(isPro ? UserRole.pro : UserRole.client);
-        session.adopt(user);
-      } catch (e) {
-        // Fallback for offline testing or pre-existing user
+        try {
+          final user = await signup.submit(isPro ? UserRole.pro : UserRole.client);
+          session.adopt(user);
+        } catch (e) {
+          // Fallback for offline testing or pre-existing user
+        }
       }
 
       if (!mounted) return;
@@ -139,6 +158,14 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
       if (!mounted) return;
       setState(() => _busy = false);
       slSnack(context, e.message ?? 'That code doesn\'t look right', icon: Icons.error_outline);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (signup.isCompletingSocialProfile) {
+        slSnack(context, e.message, icon: Icons.error_outline);
+      } else {
+        slSnack(context, 'That code doesn\'t look right', icon: Icons.error_outline);
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);
