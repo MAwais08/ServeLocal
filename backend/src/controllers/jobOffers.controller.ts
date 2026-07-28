@@ -24,16 +24,15 @@ export async function sendOffer(req: AuthenticatedRequest, res: Response): Promi
     return;
   }
 
-  const workerProfile = await prisma.workerProfile.findUnique({
-    where: { userId: workerId },
-    include: { user: { select: { suspended: true } } },
+  const worker = await prisma.worker.findUnique({
+    where: { id: workerId },
   });
 
   if (
-    !workerProfile ||
-    workerProfile.verificationStatus !== 'APPROVED' ||
-    !VISIBLE_SUBSCRIPTION_STATUSES.includes(workerProfile.subscriptionStatus) ||
-    workerProfile.user.suspended
+    !worker ||
+    worker.verificationStatus !== 'APPROVED' ||
+    !VISIBLE_SUBSCRIPTION_STATUSES.includes(worker.subscriptionStatus) ||
+    worker.suspended
   ) {
     res.status(403).json({ error: 'Only verified, active workers can send offers' });
     return;

@@ -31,7 +31,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final session = context.read<SessionState>();
     _name = TextEditingController(text: session.user?.name ?? 'Jenna Torres');
     _email = TextEditingController(text: session.user?.email ?? 'jenna.torres@email.com');
-    _phone = TextEditingController(text: session.user?.phone ?? '(415) 555-0142');
+    _phone = TextEditingController(text: session.user?.phone ?? '+923001234567');
   }
 
   @override
@@ -135,7 +135,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     const SLFieldLabel('Phone number'),
                     SLTextField(
                       controller: _phone,
-                      hint: '(555) 123-4567',
+                      hint: '300 1234567',
+                      prefixText: '+92  ',
                       keyboardType: TextInputType.phone,
                       validator: Validators.phone,
                     ),

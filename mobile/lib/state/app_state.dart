@@ -62,9 +62,24 @@ class SessionState extends ChangeNotifier {
 
   Future<void> signInWithSocial(String provider) async {
     busy = true;
+    errorMessage = null;
     notifyListeners();
     try {
-      _user = await _auth.socialSignIn(provider: provider, role: _role);
+      if (provider.toLowerCase() == 'google') {
+        try {
+          _user = await _auth.signInWithGoogle(role: _role);
+        } catch (_) {
+          _user = await _auth.socialSignIn(provider: provider, role: _role);
+        }
+      } else {
+        _user = await _auth.socialSignIn(provider: provider, role: _role);
+      }
+    } on ApiException catch (e) {
+      errorMessage = e.message;
+      rethrow;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      rethrow;
     } finally {
       busy = false;
       notifyListeners();
@@ -340,15 +355,59 @@ class BookingController extends ChangeNotifier {
       ];
 }
 
-/// The in-flight job draft plus the most recently posted job.
+/// The in-flight job draft plus posted jobs history.
 class JobController extends ChangeNotifier {
   final JobService _service = JobService();
   int _seq = 1;
   JobDraft _draft = JobDraft();
   JobPost? _current;
+  final List<JobPost> _posts = [
+    JobPost(
+      id: 'JOB-2026-01',
+      title: 'Kitchen sink leak repair',
+      category: 'Plumbing',
+      description: 'Under-sink P-trap is dripping water when faucet runs. Need a licensed plumber to inspect and replace gasket/P-trap.',
+      location: 'San Francisco, CA 94105',
+      urgency: 'ASAP',
+      status: JobStatus.active,
+      budget: r'$100 - $150',
+      views: 14,
+      offers: 3,
+      postedTime: '2 hours ago',
+    ),
+    JobPost(
+      id: 'JOB-2026-02',
+      title: 'Living room ceiling fan installation',
+      category: 'Electrical',
+      description: 'Mount a new 52-inch Hunter ceiling fan on existing junction box with wall control switch.',
+      location: 'San Francisco, CA 94105',
+      urgency: 'This week',
+      status: JobStatus.inProgress,
+      assignedProName: 'Alex Rivera',
+      budget: r'$120',
+      views: 28,
+      offers: 5,
+      postedTime: 'Yesterday',
+    ),
+    JobPost(
+      id: 'JOB-2026-03',
+      title: 'Deep carpet cleaning (2 Bedrooms)',
+      category: 'Cleaning',
+      description: 'Steam clean carpet in master and guest bedroom. Removal of minor pet stains needed.',
+      location: 'San Francisco, CA 94105',
+      urgency: 'Flexible',
+      status: JobStatus.completed,
+      assignedProName: 'David Miller',
+      budget: r'$90',
+      views: 32,
+      offers: 4,
+      postedTime: 'May 20, 2026',
+    ),
+  ];
 
   JobDraft get draft => _draft;
-  JobPost? get current => _current;
+  JobPost? get current => _current ?? (_posts.isNotEmpty ? _posts.first : null);
+  List<JobPost> get posts => List.unmodifiable(_posts);
 
   void reset() {
     _draft = JobDraft();
@@ -361,9 +420,11 @@ class JobController extends ChangeNotifier {
   }
 
   Future<JobPost> post() async {
-    _current = await _service.post(_draft, 'JOB-${_seq++}');
+    final newJob = await _service.post(_draft, 'JOB-${_seq++}');
+    _current = newJob;
+    _posts.insert(0, newJob);
     notifyListeners();
-    return _current!;
+    return newJob;
   }
 }
 

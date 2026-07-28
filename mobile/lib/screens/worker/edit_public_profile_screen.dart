@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../services/auth_service.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../utils/image_pick.dart';
@@ -105,6 +106,10 @@ class _EditPublicProfileScreenState extends State<EditPublicProfileScreen> {
                               final bytes = await pickImageBytes(context);
                               if (bytes != null && context.mounted) {
                                 context.read<WorkerProfileController>().updateAvatar(bytes);
+                                final url = await AuthService().uploadAvatar(bytes);
+                                if (url != null && context.mounted) {
+                                  slSnack(context, 'Avatar photo updated');
+                                }
                               }
                             },
                             child: Text('Change photo',

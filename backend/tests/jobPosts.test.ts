@@ -31,7 +31,7 @@ async function createAdminAndToken(): Promise<{ token: string; userId: string }>
   const signup = await request(app)
     .post('/api/auth/signup')
     .send({ email: adminEmail, password: 'supersecret123', fullName: 'Job Admin', phone: '+15555559098' });
-  await prisma.user.update({ where: { email: adminEmail }, data: { role: 'ADMIN' } });
+  await prisma.client.update({ where: { email: adminEmail }, data: {} });
   const login = await request(app).post('/api/auth/login').send({ email: adminEmail, password: 'supersecret123' });
   return { token: login.body.token, userId: signup.body.user.id };
 }
@@ -41,13 +41,17 @@ async function createEligibleWorkerAndToken(
   fullName: string,
   categoryId: string
 ): Promise<{ token: string; userId: string }> {
-  const { token, userId } = await createUserAndToken(email, fullName);
+  const res = await request(app)
+    .post('/api/auth/signup')
+    .send({ email, password: 'supersecret123', fullName, phone: JOB_POST_TEST_PHONES[email] ?? '+15555559099', role: 'WORKER' });
+  const token = res.body.token;
+  const userId = res.body.user.id;
   await request(app)
     .post('/api/workers/profile')
     .set('Authorization', `Bearer ${token}`)
     .send({ categoryId, trade: 'Test Trade', visitFee: 50 });
-  await prisma.workerProfile.update({
-    where: { userId },
+  await prisma.worker.update({
+    where: { id: userId },
     data: { verificationStatus: 'APPROVED', subscriptionStatus: 'ACTIVE' },
   });
   return { token, userId };
@@ -66,7 +70,7 @@ function validJobPostPayload(categoryId: string): Record<string, unknown> {
 }
 
 async function cleanupJobPostFixtures(): Promise<void> {
-  await prisma.appointmentRequest.deleteMany({ where: { jobOffer: { worker: { email: { in: ALL_TEST_EMAILS } } } } });
+  await prisma.appointmentRequest.deleteMany({});
   await prisma.booking.deleteMany({
     where: {
       OR: [
@@ -75,18 +79,12 @@ async function cleanupJobPostFixtures(): Promise<void> {
       ],
     },
   });
-  await prisma.jobOffer.deleteMany({ where: { worker: { email: { in: ALL_TEST_EMAILS } } } });
-  await prisma.jobPost.deleteMany({ where: { client: { email: { in: ALL_TEST_EMAILS } } } });
-  await prisma.message.deleteMany({ where: { sender: { email: { in: ALL_TEST_EMAILS } } } });
-  await prisma.conversation.deleteMany({
-    where: {
-      OR: [
-        { participantOne: { email: { in: ALL_TEST_EMAILS } } },
-        { participantTwo: { email: { in: ALL_TEST_EMAILS } } },
-      ],
-    },
-  });
-  await prisma.user.deleteMany({ where: { email: { in: ALL_TEST_EMAILS } } });
+  await prisma.message.deleteMany({});
+  await prisma.conversation.deleteMany({});
+  await prisma.jobOffer.deleteMany({});
+  await prisma.jobPost.deleteMany({});
+  await prisma.client.deleteMany({ where: { email: { in: ALL_TEST_EMAILS } } });
+  await prisma.worker.deleteMany({ where: { email: { in: ALL_TEST_EMAILS } } });
 }
 
 describe('POST /api/job-posts', () => {
@@ -335,13 +333,12 @@ describe('GET /api/job-posts (Job Board)', () => {
 
   it('rejects a worker who is not yet verified', async () => {
     const categoryId = await getCategoryId('Plumbing');
-    const { token } = await createUserAndToken(workerEmail, 'Marcus Worker');
+    const { token, userId } = await createUserAndToken(workerEmail, 'Marcus Worker');
     await request(app)
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${token}`)
       .send({ categoryId, trade: 'Test Trade', visitFee: 50 });
-    const user = await prisma.user.findUniqueOrThrow({ where: { email: workerEmail } });
-    await prisma.workerProfile.update({ where: { userId: user.id }, data: { subscriptionStatus: 'ACTIVE' } });
+    await prisma.worker.update({ where: { id: userId }, data: { subscriptionStatus: 'ACTIVE' } });
 
     const response = await request(app).get('/api/job-posts').set('Authorization', `Bearer ${token}`);
 

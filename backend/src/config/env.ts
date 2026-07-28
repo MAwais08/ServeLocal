@@ -27,4 +27,9 @@ export const env = {
   stripePriceId: process.env.STRIPE_PRICE_ID ?? '',
   stripeSuccessUrl: process.env.STRIPE_SUCCESS_URL ?? 'http://localhost:3000/subscription/success',
   stripeCancelUrl: process.env.STRIPE_CANCEL_URL ?? 'http://localhost:3000/subscription/cancel',
+  smtpHost: process.env.SMTP_HOST ?? 'smtp.gmail.com',
+  smtpPort: Number(process.env.SMTP_PORT ?? 587),
+  smtpUser: process.env.SMTP_USER ?? '',
+  smtpPass: process.env.SMTP_PASS ?? '',
+  smtpFrom: process.env.SMTP_FROM ?? 'ServLocal Support <noreply@servlocal.com>',
 };

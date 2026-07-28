@@ -75,23 +75,22 @@ export async function listJobBoard(req: AuthenticatedRequest, res: Response): Pr
     return;
   }
 
-  const workerProfile = await prisma.workerProfile.findUnique({
-    where: { userId: workerId },
-    include: { user: { select: { suspended: true } } },
+  const worker = await prisma.worker.findUnique({
+    where: { id: workerId },
   });
 
   if (
-    !workerProfile ||
-    workerProfile.verificationStatus !== 'APPROVED' ||
-    !VISIBLE_SUBSCRIPTION_STATUSES.includes(workerProfile.subscriptionStatus) ||
-    workerProfile.user.suspended
+    !worker ||
+    worker.verificationStatus !== 'APPROVED' ||
+    !VISIBLE_SUBSCRIPTION_STATUSES.includes(worker.subscriptionStatus) ||
+    worker.suspended
   ) {
     res.status(403).json({ error: 'Only verified, active workers can browse the Job Board' });
     return;
   }
 
   const jobPosts = await prisma.jobPost.findMany({
-    where: { status: 'ACTIVE', categoryId: workerProfile.categoryId },
+    where: { status: 'ACTIVE', categoryId: worker.categoryId },
     orderBy: { createdAt: 'desc' },
     include: { offers: { where: { workerId }, select: { id: true } } },
   });
@@ -132,16 +131,15 @@ export async function getJobPost(req: AuthenticatedRequest, res: Response): Prom
     return;
   }
 
-  const workerProfile = await prisma.workerProfile.findUnique({
-    where: { userId },
-    include: { user: { select: { suspended: true } } },
+  const worker = await prisma.worker.findUnique({
+    where: { id: userId },
   });
 
   const isGatedWorker =
-    !!workerProfile &&
-    workerProfile.verificationStatus === 'APPROVED' &&
-    VISIBLE_SUBSCRIPTION_STATUSES.includes(workerProfile.subscriptionStatus) &&
-    !workerProfile.user.suspended;
+    !!worker &&
+    worker.verificationStatus === 'APPROVED' &&
+    VISIBLE_SUBSCRIPTION_STATUSES.includes(worker.subscriptionStatus) &&
+    !worker.suspended;
 
   if (!isGatedWorker) {
     res.status(403).json({ error: 'You do not have access to this job post' });

@@ -1,12 +1,45 @@
-import { Router } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
+import multer from 'multer';
 import { requireAuth } from '../middleware/auth';
 import { asyncHandler } from '../middleware/asyncHandler';
-import { createWorkerProfile, getWorkerProfile, searchWorkers } from '../controllers/workers.controller';
+import {
+  createWorkerProfile,
+  getWorkerProfile,
+  searchWorkers,
+  uploadGovId,
+  uploadInsurance,
+} from '../controllers/workers.controller';
 import { listWorkerReviews } from '../controllers/reviews.controller';
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
+const docUploadMiddleware = (req: Request, res: Response, next: NextFunction) => {
+  upload.fields([
+    { name: 'file', maxCount: 1 },
+    { name: 'document', maxCount: 1 },
+    { name: 'idDoc', maxCount: 1 },
+    { name: 'insuranceDoc', maxCount: 1 },
+    { name: 'avatar', maxCount: 1 },
+  ])(req, res, (err) => {
+    if (err) return next(err);
+    const files = req.files as { [fieldname: string]: Express.Multer.File[] } | undefined;
+    if (files) {
+      for (const field of ['file', 'document', 'idDoc', 'insuranceDoc', 'avatar']) {
+        if (files[field] && files[field].length > 0) {
+          req.file = files[field][0];
+          break;
+        }
+      }
+    }
+    next();
+  });
+};
 
 export const workersRouter = Router();
 
 workersRouter.get('/search', asyncHandler(searchWorkers));
 workersRouter.post('/profile', requireAuth, asyncHandler(createWorkerProfile));
+workersRouter.post('/me/id', requireAuth, docUploadMiddleware, asyncHandler(uploadGovId));
+workersRouter.post('/me/insurance', requireAuth, docUploadMiddleware, asyncHandler(uploadInsurance));
 workersRouter.get('/profile/:userId', asyncHandler(getWorkerProfile));
 workersRouter.get('/:workerId/reviews', asyncHandler(listWorkerReviews));

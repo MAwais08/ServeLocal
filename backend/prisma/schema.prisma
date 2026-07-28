@@ -1,10 +1,10 @@
-generator client {
-  provider = "prisma-client-js"
-}
-
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
 }
 
 enum UserRole {
@@ -20,40 +20,49 @@ enum VerificationStatus {
   REJECTED
 }
 
-enum BookingStatus {
-  PENDING
-  CONFIRMED
-  COMPLETED
-  CANCELLED
-}
-
 enum SubscriptionStatus {
   INACTIVE
   TRIALING
   ACTIVE
   PAST_DUE
+  CANCELED
+}
+
+enum BookingStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  IN_PROGRESS
+  COMPLETED
   CANCELLED
 }
 
 enum InvoiceStatus {
   PAID
-  FAILED
+  OPEN
+  VOID
+  UNCOLLECTIBLE
 }
 
 enum JobUrgency {
   ASAP
+  SAME_DAY
   THIS_WEEK
   FLEXIBLE
 }
 
 enum JobBudgetMode {
+  FIXED
+  HOURLY
   OPEN_TO_QUOTES
   SET_RANGE
 }
 
 enum JobPostStatus {
   ACTIVE
+  IN_PROGRESS
   FILLED
+  COMPLETED
   CANCELLED
 }
 
@@ -61,6 +70,7 @@ enum JobOfferStatus {
   PENDING
   ACCEPTED
   DECLINED
+  WITHDRAWN
 }
 
 enum AppointmentRequestStatus {
@@ -68,39 +78,37 @@ enum AppointmentRequestStatus {
   CONFIRMED
 }
 
-model User {
+model Client {
   id            String   @id @default(uuid())
   email         String   @unique
   passwordHash  String
   fullName      String
-  location      String?
   phone         String?  @unique
   phoneVerified Boolean  @default(false)
-  role          UserRole @default(CLIENT)
   avatarUrl     String?
+  location      String?
   suspended     Boolean  @default(false)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  workerProfile    WorkerProfile?
-  bookingsAsClient Booking[]      @relation("ClientBookings")
-  bookingsAsWorker Booking[]      @relation("WorkerBookings")
+  bookingsAsClient Booking[]   @relation("ClientBookings")
   favourites       Favourite[]
-  reviewsWritten   Review[]       @relation("ReviewsWritten")
-  reviewsReceived  Review[]       @relation("ReviewsReceived")
-  conversationsAsParticipantOne Conversation[] @relation("ConversationsAsParticipantOne")
-  conversationsAsParticipantTwo Conversation[] @relation("ConversationsAsParticipantTwo")
-  messagesSent                   Message[]
-  jobPosts  JobPost[]
-  jobOffers JobOffer[]
+  reviewsWritten   Review[]    @relation("ClientReviewsWritten")
+  jobPosts         JobPost[]
 
-  @@map("users")
+  @@map("clients")
 }
 
-model WorkerProfile {
+model Worker {
   id                   String             @id @default(uuid())
-  userId               String             @unique
-  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email                String             @unique
+  passwordHash         String
+  fullName             String
+  phone                String?            @unique
+  phoneVerified        Boolean            @default(false)
+  avatarUrl            String?
+  location             String?
+  suspended            Boolean            @default(false)
   categoryId           String
   category             Category           @relation(fields: [categoryId], references: [id])
   trade                String
@@ -117,9 +125,12 @@ model WorkerProfile {
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
-  invoices Invoice[]
+  bookingsAsWorker Booking[]  @relation("WorkerBookings")
+  reviewsReceived  Review[]   @relation("WorkerReviewsReceived")
+  jobOffers        JobOffer[]
+  invoices         Invoice[]
 
-  @@map("worker_profiles")
+  @@map("workers")
 }
 
 model OtpCode {
@@ -155,7 +166,7 @@ model Category {
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
 
-  workerProfiles WorkerProfile[]
+  workers  Worker[]
   jobPosts JobPost[]
 
   @@map("categories")
@@ -164,9 +175,9 @@ model Category {
 model Booking {
   id            String        @id @default(uuid())
   clientId      String
-  client        User          @relation("ClientBookings", fields: [clientId], references: [id])
+  client        Client        @relation("ClientBookings", fields: [clientId], references: [id])
   workerId      String
-  worker        User          @relation("WorkerBookings", fields: [workerId], references: [id])
+  worker        Worker        @relation("WorkerBookings", fields: [workerId], references: [id])
   scheduledAt   DateTime
   address       String
   description   String
@@ -187,7 +198,7 @@ model Booking {
 model Favourite {
   id        String   @id @default(uuid())
   clientId  String
-  client    User     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
   workerId  String
   createdAt DateTime @default(now())
 
@@ -200,13 +211,9 @@ model Review {
   bookingId       String
   booking         Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   authorId        String
-  author          User     @relation("ReviewsWritten", fields: [authorId], references: [id], onDelete: Cascade)
+  author          Client   @relation("ClientReviewsWritten", fields: [authorId], references: [id], onDelete: Cascade)
   targetId        String
-  target          User     @relation("ReviewsReceived", fields: [targetId], references: [id], onDelete: Cascade)
-  /// Must always be set explicitly by whatever creates a Review (currently only
-  /// submitReview). The @default(true) exists solely to satisfy this NOT NULL
-  /// column's migration against pre-existing rows -- relying on it for a real
-  /// write would mislabel a client-directed review as worker-directed.
+  target          Worker   @relation("WorkerReviewsReceived", fields: [targetId], references: [id], onDelete: Cascade)
   targetWasWorker Boolean  @default(true)
   rating          Int
   tags            String[]
@@ -220,23 +227,21 @@ model Review {
 
 model Invoice {
   id              String        @id @default(uuid())
-  workerProfileId String
-  workerProfile   WorkerProfile @relation(fields: [workerProfileId], references: [id], onDelete: Cascade)
+  workerId        String
+  worker          Worker        @relation(fields: [workerId], references: [id], onDelete: Cascade)
   stripeInvoiceId String        @unique
   amount          Decimal       @db.Decimal(10, 2)
   status          InvoiceStatus
   createdAt       DateTime      @default(now())
 
-  @@index([workerProfileId])
+  @@index([workerId])
   @@map("invoices")
 }
 
 model Conversation {
   id               String   @id @default(uuid())
   participantOneId String
-  participantOne   User     @relation("ConversationsAsParticipantOne", fields: [participantOneId], references: [id], onDelete: Cascade)
   participantTwoId String
-  participantTwo   User     @relation("ConversationsAsParticipantTwo", fields: [participantTwoId], references: [id], onDelete: Cascade)
   createdAt        DateTime @default(now())
 
   messages Message[]
@@ -246,19 +251,18 @@ model Conversation {
 }
 
 model Message {
-  id             String       @id @default(uuid())
-  conversationId String
-  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  senderId       String
-  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
-  content        String?
-  imageUrl       String?
+  id                   String              @id @default(uuid())
+  conversationId       String
+  conversation         Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId             String
+  content              String?
+  imageUrl             String?
   jobOfferId           String?
   jobOffer             JobOffer?           @relation(fields: [jobOfferId], references: [id])
   appointmentRequestId String?
   appointmentRequest   AppointmentRequest? @relation(fields: [appointmentRequestId], references: [id])
-  readAt         DateTime?
-  createdAt      DateTime     @default(now())
+  readAt               DateTime?
+  createdAt            DateTime            @default(now())
 
   @@index([conversationId])
   @@map("messages")
@@ -267,7 +271,7 @@ model Message {
 model JobPost {
   id          String        @id @default(uuid())
   clientId    String
-  client      User          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  client      Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
   categoryId  String
   category    Category      @relation(fields: [categoryId], references: [id])
   title       String
@@ -295,7 +299,7 @@ model JobOffer {
   jobPostId        String
   jobPost          JobPost        @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
   workerId         String
-  worker           User           @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  worker           Worker         @relation(fields: [workerId], references: [id], onDelete: Cascade)
   price            Decimal        @db.Decimal(10, 2)
   estimatedMinutes Int
   message          String
@@ -311,14 +315,14 @@ model JobOffer {
 }
 
 model AppointmentRequest {
-  id                String                    @id @default(uuid())
+  id                String                   @id @default(uuid())
   jobOfferId        String
-  jobOffer          JobOffer                  @relation(fields: [jobOfferId], references: [id], onDelete: Cascade)
+  jobOffer          JobOffer                 @relation(fields: [jobOfferId], references: [id], onDelete: Cascade)
   proposedStartTime DateTime
   proposedEndTime   DateTime
   proposedAddress   String
-  status            AppointmentRequestStatus  @default(PENDING)
-  createdAt         DateTime                  @default(now())
+  status            AppointmentRequestStatus @default(PENDING)
+  createdAt         DateTime                 @default(now())
 
   messages Message[]
 

@@ -32,8 +32,8 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
 
   const { workerId, scheduledAt, address, description, photoUrl } = parseResult.data;
 
-  const workerProfile = await prisma.workerProfile.findUnique({ where: { userId: workerId } });
-  if (!workerProfile) {
+  const worker = await prisma.worker.findUnique({ where: { id: workerId } });
+  if (!worker) {
     res.status(404).json({ error: 'No worker profile found for this workerId' });
     return;
   }
@@ -66,7 +66,7 @@ export async function listMyBookings(req: AuthenticatedRequest, res: Response): 
 
   const statusGroup = req.query.status === 'past' ? 'past' : 'upcoming';
   const statuses: BookingStatus[] =
-    statusGroup === 'upcoming' ? ['PENDING', 'CONFIRMED'] : ['COMPLETED', 'CANCELLED'];
+    statusGroup === 'upcoming' ? ['PENDING', 'ACCEPTED'] : ['COMPLETED', 'CANCELLED'];
 
   const bookings = await prisma.booking.findMany({
     where: { clientId, status: { in: statuses } },
@@ -86,7 +86,7 @@ export async function listWorkerJobs(req: AuthenticatedRequest, res: Response): 
   const statusParam = req.query.status;
   const statusGroup = statusParam === 'pending' || statusParam === 'completed' ? statusParam : 'upcoming';
   const statuses: BookingStatus[] =
-    statusGroup === 'pending' ? ['PENDING'] : statusGroup === 'upcoming' ? ['CONFIRMED'] : ['COMPLETED', 'CANCELLED'];
+    statusGroup === 'pending' ? ['PENDING'] : statusGroup === 'upcoming' ? ['ACCEPTED'] : ['COMPLETED', 'CANCELLED'];
 
   const bookings = await prisma.booking.findMany({
     where: { workerId, status: { in: statuses } },
@@ -139,7 +139,7 @@ export async function cancelBooking(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
-  if (booking.status !== 'PENDING' && booking.status !== 'CONFIRMED') {
+  if (booking.status !== 'PENDING' && booking.status !== 'ACCEPTED') {
     res.status(409).json({ error: `Cannot cancel a booking with status ${booking.status}` });
     return;
   }
@@ -174,7 +174,7 @@ export async function acceptBooking(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
-  const updated = await prisma.booking.update({ where: { id }, data: { status: 'CONFIRMED' } });
+  const updated = await prisma.booking.update({ where: { id }, data: { status: 'ACCEPTED' } });
 
   res.status(200).json(updated);
 }
@@ -242,7 +242,7 @@ export async function completeBooking(req: AuthenticatedRequest, res: Response):
     return;
   }
 
-  if (booking.status !== 'CONFIRMED') {
+  if (booking.status !== 'ACCEPTED') {
     res.status(409).json({ error: `Cannot complete a booking with status ${booking.status}` });
     return;
   }

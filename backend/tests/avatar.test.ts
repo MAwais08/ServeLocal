@@ -19,13 +19,14 @@ describe('POST /api/users/me/avatar', () => {
       email,
       password: 'supersecret123',
       fullName: 'Avatar Test',
-    phone: '+15555550037',
-  });
+      phone: '+15555550037',
+    });
     token = signupResponse.body.token;
   });
 
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email } });
+    await prisma.client.deleteMany({ where: { email } });
+    await prisma.worker.deleteMany({ where: { email } });
   });
 
   afterAll(async () => {
@@ -59,6 +60,6 @@ describe('POST /api/users/me/avatar', () => {
       .attach('file', Buffer.from('fake-image-content'), 'avatar.jpg');
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: 'Internal server error' });
+    expect(response.body.error).toBe('Failed to upload avatar');
   });
 });

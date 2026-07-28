@@ -58,7 +58,16 @@ Those 2 Flutter issues are pre-existing `withOpacity` deprecation infos in `clie
 - **No hex literals in `lib/core/widgets/`.** Every color, size, radius, and shadow comes from the token files in `lib/core/theme/`.
 - **The primary CTA is radius 14 (`AppRadius.card`), not a pill.** `AppRadius.pill` (99) is for badges, chips, and avatars only.
 - **Never put `minimumSize` on a global button theme.** `Size.fromHeight(h)` is `Size(double.infinity, h)` — an infinite *minimum width* that silently stretches every button which doesn't set its own size. This shipped once and stretched two compact buttons on real screens.
-- **`AppTextField` wraps `TextFormField`.** It now supports `validator`, `maxLines`, `enabled`, `focusNode`, `textInputAction`, and `onFieldSubmitted`. Extend it rather than dropping back to a raw `TextField` or `TextFormField` in screen code.
+- **`AppTextField` / `SLTextField` wraps `TextFormField`.** It supports `validator`, `maxLines`, `enabled`, `focusNode`, `textInputAction`, and `onFieldSubmitted`. Extend it rather than dropping back to a raw `TextField` or `TextFormField` in screen code.
+- **UI Polish Invariants (Apply whenever polishing UI)**:
+  - **Active Focus Glow**: `SLTextField` must include active `FocusNode` listeners for mint background tint (`#F4FAFA`), vivid teal border (`1.8px`), soft teal focus aura shadow (`BoxShadow(color: Color(0x220097A7), blurRadius: 12)`), and active icon tint transitions.
+  - **Grouped Surface Cards**: Form inputs, OTP sections, and feature cards should be grouped inside white elevated surface cards (`BoxShadow(color: Color(0x0C082C34), blurRadius: 16)`) rather than flat scaffold layouts.
+  - **Active OTP Highlights**: OTP boxes (`SLOtpField`) must feature focus state animations with mint tint, vivid teal border, and soft glow shadow.
+
+### Backend & API Rules
+
+- **Flexible Multipart Uploads**: All file upload endpoints (e.g., `/users/me/avatar`) must accept both `file` and `avatar` field names via `upload.fields([{ name: 'file' }, { name: 'avatar' }])` to prevent `MulterError: Unexpected field (LIMIT_UNEXPECTED_FILE)` across different API client implementations.
+- **Cross-Platform Location Handling**: Use `geolocator` with `LocationAccuracy.high` and OpenStreetMap Nominatim for exact GPS reverse geocoding, with a fallback to `https://ipwho.is/` (CORS-friendly) if GPS permissions are denied.
 
 ## How work is planned here
 

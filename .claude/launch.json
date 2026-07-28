@@ -6,6 +6,12 @@
       "runtimeExecutable": "npx",
       "runtimeArgs": ["--yes", "serve", "Design", "-l", "5500"],
       "port": 5500
+    },
+    {
+      "name": "mobile-web",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd /d E:\\Freelance\\ServeLocal\\mobile && flutter run -d web-server --web-port 5678"],
+      "port": 5678
     }
   ]
 }

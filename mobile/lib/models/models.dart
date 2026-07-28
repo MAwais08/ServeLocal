@@ -13,6 +13,8 @@ class AppUser {
     this.role = UserRole.client,
     this.location = '',
     this.avatarUrl,
+    this.clientProfile,
+    this.workerProfile,
   });
 
   factory AppUser.fromJson(Map<String, dynamic> json) {
@@ -25,6 +27,8 @@ class AppUser {
       role: (roleStr == 'WORKER' || roleStr == 'PRO') ? UserRole.pro : UserRole.client,
       location: json['location'] as String? ?? '',
       avatarUrl: json['avatarUrl'] as String?,
+      clientProfile: json['clientProfile'] is Map<String, dynamic> ? json['clientProfile'] as Map<String, dynamic> : null,
+      workerProfile: json['workerProfile'] is Map<String, dynamic> ? json['workerProfile'] as Map<String, dynamic> : null,
     );
   }
 
@@ -36,6 +40,8 @@ class AppUser {
         'role': role == UserRole.pro ? 'WORKER' : 'CLIENT',
         'location': location,
         if (avatarUrl != null) 'avatarUrl': avatarUrl,
+        if (clientProfile != null) 'clientProfile': clientProfile,
+        if (workerProfile != null) 'workerProfile': workerProfile,
       };
 
   final String id;
@@ -45,6 +51,8 @@ class AppUser {
   final UserRole role;
   final String location;
   final String? avatarUrl;
+  final Map<String, dynamic>? clientProfile;
+  final Map<String, dynamic>? workerProfile;
 
   String get firstName => name.trim().isEmpty ? 'there' : name.trim().split(RegExp(r'\s+')).first;
   String get initials {
@@ -183,6 +191,8 @@ class JobDraft {
   final List<Uint8List> photos = [];
 }
 
+enum JobStatus { active, inProgress, completed, cancelled }
+
 class JobPost {
   const JobPost({
     required this.id,
@@ -191,13 +201,24 @@ class JobPost {
     required this.description,
     required this.location,
     required this.urgency,
+    this.status = JobStatus.active,
+    this.budget = r'$100 - $150',
+    this.postedTime = 'Just now',
     this.views = 0,
     this.offers = 0,
+    this.assignedProName,
   });
 
   factory JobPost.fromJson(Map<String, dynamic> json) {
     final cat = json['category'];
     final categoryName = cat is Map ? cat['name'] ?? '' : (cat?.toString() ?? '');
+    final rawStatus = json['status']?.toString().toLowerCase() ?? 'active';
+    final status = rawStatus == 'in_progress' || rawStatus == 'inprogress'
+        ? JobStatus.inProgress
+        : (rawStatus == 'completed'
+            ? JobStatus.completed
+            : (rawStatus == 'cancelled' ? JobStatus.cancelled : JobStatus.active));
+
     return JobPost(
       id: json['id'] as String? ?? '',
       category: categoryName,
@@ -205,8 +226,12 @@ class JobPost {
       description: json['description'] as String? ?? '',
       location: json['location'] as String? ?? '',
       urgency: json['urgency'] as String? ?? 'ASAP',
+      status: status,
+      budget: json['budget'] as String? ?? r'$100 - $150',
+      postedTime: json['postedTime'] as String? ?? 'Just now',
       views: json['views'] as int? ?? 0,
       offers: json['offers'] is List ? (json['offers'] as List).length : (json['offers'] as int? ?? 0),
+      assignedProName: json['assignedProName'] as String?,
     );
   }
 
@@ -216,8 +241,12 @@ class JobPost {
   final String description;
   final String location;
   final String urgency;
+  final JobStatus status;
+  final String budget;
+  final String postedTime;
   final int views;
   final int offers;
+  final String? assignedProName;
 }
 
 /// A worker's service line item (name + starting price), editable at runtime.

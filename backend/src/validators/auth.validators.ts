@@ -5,6 +5,8 @@ export const signupSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters'),
   fullName: z.string().min(2, 'Full name is required'),
   phone: z.string().regex(/^\+[1-9]\d{1,14}$/, 'Phone must be in E.164 format (e.g. +15555550123)'),
+  location: z.string().trim().max(200).optional(),
+  role: z.enum(['CLIENT', 'WORKER']).optional(),
 });
 
 export type SignupInput = z.infer<typeof signupSchema>;

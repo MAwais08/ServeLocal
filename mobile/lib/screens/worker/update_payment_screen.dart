@@ -77,6 +77,7 @@ class _UpdatePaymentScreenState extends State<UpdatePaymentScreen> {
                       inputFormatters: [
                         FilteringTextInputFormatter.digitsOnly,
                         LengthLimitingTextInputFormatter(16),
+                        CardNumberInputFormatter(),
                       ],
                       validator: Validators.cardNumber,
                     ),
@@ -93,6 +94,11 @@ class _UpdatePaymentScreenState extends State<UpdatePaymentScreen> {
                                 controller: _expiry,
                                 hint: 'MM / YY',
                                 keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                  LengthLimitingTextInputFormatter(4),
+                                  ExpiryDateInputFormatter(),
+                                ],
                                 validator: Validators.expiry,
                               ),
                             ],

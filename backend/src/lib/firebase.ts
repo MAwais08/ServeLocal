@@ -1,0 +1,26 @@
+import * as admin from 'firebase-admin';
+
+if (!admin.apps.length) {
+  const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+  const projectId = process.env.FIREBASE_PROJECT_ID || 'servlocal-85256';
+  if (serviceAccount) {
+    try {
+      admin.initializeApp({
+        credential: admin.credential.cert(JSON.parse(serviceAccount)),
+        projectId,
+      });
+    } catch (_) {
+      admin.initializeApp({ projectId });
+    }
+  } else {
+    admin.initializeApp({ projectId });
+  }
+}
+
+export async function verifyFirebaseIdToken(idToken: string): Promise<{ uid: string; phone_number?: string }> {
+  const decoded = await admin.auth().verifyIdToken(idToken);
+  return {
+    uid: decoded.uid,
+    phone_number: decoded.phone_number,
+  };
+}

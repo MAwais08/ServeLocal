@@ -17,8 +17,9 @@ void main() {
 
   group('Auth Integration Tests', () {
     testWidgets('E.164 phone helper formats inputs correctly', (WidgetTester tester) async {
-      expect(ApiClient.formatE164('4155550123'), equals('+14155550123'));
-      expect(ApiClient.formatE164('(415) 555-0123'), equals('+14155550123'));
+      expect(ApiClient.formatE164('3001234567'), equals('+923001234567'));
+      expect(ApiClient.formatE164('03001234567'), equals('+923001234567'));
+      expect(ApiClient.formatE164('+923001234567'), equals('+923001234567'));
       expect(ApiClient.formatE164('+14155550123'), equals('+14155550123'));
     });
 

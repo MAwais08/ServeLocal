@@ -34,7 +34,7 @@ describe('POST /api/subscriptions/checkout', () => {
   });
 
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email } });
+    await prisma.worker.deleteMany({ where: { email } });
   });
 
   afterAll(async () => {
@@ -93,8 +93,7 @@ describe('POST /api/subscriptions/checkout', () => {
 
 describe('POST /api/subscriptions/webhook', () => {
   afterEach(async () => {
-    await prisma.workerProfile.deleteMany({ where: { user: { email } } });
-    await prisma.user.deleteMany({ where: { email } });
+    await prisma.worker.deleteMany({ where: { email } });
   });
 
   it('activates a trial on checkout.session.completed', async () => {
@@ -124,7 +123,7 @@ describe('POST /api/subscriptions/webhook', () => {
 
     expect(response.status).toBe(200);
 
-    const profile = await prisma.workerProfile.findUnique({ where: { userId: workerUserId } });
+    const profile = await prisma.worker.findUnique({ where: { id: workerUserId } });
     expect(profile?.stripeSubscriptionId).toBe('sub_test123');
     expect(profile?.subscriptionStatus).toBe('TRIALING');
   });
@@ -143,8 +142,8 @@ describe('POST /api/subscriptions/webhook', () => {
       .set('Authorization', `Bearer ${signupResponse.body.token}`)
       .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
 
-    await prisma.workerProfile.update({
-      where: { userId: workerUserId },
+    await prisma.worker.update({
+      where: { id: workerUserId },
       data: { stripeSubscriptionId: 'sub_test456', subscriptionStatus: 'TRIALING' },
     });
 
@@ -162,7 +161,7 @@ describe('POST /api/subscriptions/webhook', () => {
 
     expect(response.status).toBe(200);
 
-    const profile = await prisma.workerProfile.findUnique({ where: { userId: workerUserId } });
+    const profile = await prisma.worker.findUnique({ where: { id: workerUserId } });
     expect(profile?.subscriptionStatus).toBe('ACTIVE');
     expect(profile?.currentPeriodEnd).not.toBeNull();
   });
@@ -181,8 +180,8 @@ describe('POST /api/subscriptions/webhook', () => {
       .set('Authorization', `Bearer ${signupResponse.body.token}`)
       .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
 
-    await prisma.workerProfile.update({
-      where: { userId: workerUserId },
+    await prisma.worker.update({
+      where: { id: workerUserId },
       data: { stripeSubscriptionId: 'sub_test789', subscriptionStatus: 'ACTIVE' },
     });
 
@@ -199,8 +198,8 @@ describe('POST /api/subscriptions/webhook', () => {
 
     expect(response.status).toBe(200);
 
-    const profile = await prisma.workerProfile.findUnique({ where: { userId: workerUserId } });
-    expect(profile?.subscriptionStatus).toBe('CANCELLED');
+    const profile = await prisma.worker.findUnique({ where: { id: workerUserId } });
+    expect(profile?.subscriptionStatus).toBe('CANCELED');
   });
 
   it('rejects a webhook request with an invalid signature', async () => {
@@ -229,7 +228,7 @@ describe('POST /api/subscriptions/webhook', () => {
 
 describe('GET /api/subscriptions/me', () => {
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email } });
+    await prisma.worker.deleteMany({ where: { email } });
   });
 
   it("returns the authenticated worker's subscription status", async () => {
@@ -277,9 +276,8 @@ describe('GET /api/subscriptions/me', () => {
 
 describe('POST /api/subscriptions/webhook — invoices', () => {
   afterEach(async () => {
-    await prisma.invoice.deleteMany({ where: { workerProfile: { user: { email } } } });
-    await prisma.workerProfile.deleteMany({ where: { user: { email } } });
-    await prisma.user.deleteMany({ where: { email } });
+    await prisma.invoice.deleteMany({ where: { worker: { email } } });
+    await prisma.worker.deleteMany({ where: { email } });
   });
 
   it('records a paid invoice on invoice.paid', async () => {
@@ -296,8 +294,8 @@ describe('POST /api/subscriptions/webhook — invoices', () => {
       .set('Authorization', `Bearer ${signupResponse.body.token}`)
       .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
 
-    await prisma.workerProfile.update({
-      where: { userId: workerUserId },
+    await prisma.worker.update({
+      where: { id: workerUserId },
       data: { stripeSubscriptionId: 'sub_invoice_test', subscriptionStatus: 'ACTIVE' },
     });
 
@@ -314,10 +312,10 @@ describe('POST /api/subscriptions/webhook — invoices', () => {
 
     expect(response.status).toBe(200);
 
-    const profile = await prisma.workerProfile.findUnique({ where: { userId: workerUserId } });
+    const profile = await prisma.worker.findUnique({ where: { id: workerUserId } });
     const invoice = await prisma.invoice.findUnique({ where: { stripeInvoiceId: 'in_test123' } });
     expect(invoice).not.toBeNull();
-    expect(invoice?.workerProfileId).toBe(profile?.id);
+    expect(invoice?.workerId).toBe(profile?.id);
     expect(Number(invoice?.amount)).toBe(5);
     expect(invoice?.status).toBe('PAID');
   });
@@ -336,8 +334,8 @@ describe('POST /api/subscriptions/webhook — invoices', () => {
       .set('Authorization', `Bearer ${signupResponse.body.token}`)
       .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
 
-    await prisma.workerProfile.update({
-      where: { userId: workerUserId },
+    await prisma.worker.update({
+      where: { id: workerUserId },
       data: { stripeSubscriptionId: 'sub_invoice_fail_test', subscriptionStatus: 'ACTIVE' },
     });
 
@@ -357,7 +355,7 @@ describe('POST /api/subscriptions/webhook — invoices', () => {
     expect(response.status).toBe(200);
 
     const invoice = await prisma.invoice.findUnique({ where: { stripeInvoiceId: 'in_test456' } });
-    expect(invoice?.status).toBe('FAILED');
+    expect(invoice?.status).toBe('OPEN');
     expect(Number(invoice?.amount)).toBe(5);
   });
 
@@ -375,8 +373,8 @@ describe('POST /api/subscriptions/webhook — invoices', () => {
       .set('Authorization', `Bearer ${signupResponse.body.token}`)
       .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
 
-    await prisma.workerProfile.update({
-      where: { userId: workerUserId },
+    await prisma.worker.update({
+      where: { id: workerUserId },
       data: { stripeSubscriptionId: 'sub_invoice_dup_test', subscriptionStatus: 'ACTIVE' },
     });
 
@@ -406,9 +404,8 @@ describe('POST /api/subscriptions/webhook — invoices', () => {
 
 describe('GET /api/subscriptions/invoices', () => {
   afterEach(async () => {
-    await prisma.invoice.deleteMany({ where: { workerProfile: { user: { email } } } });
-    await prisma.workerProfile.deleteMany({ where: { user: { email } } });
-    await prisma.user.deleteMany({ where: { email } });
+    await prisma.invoice.deleteMany({ where: { worker: { email } } });
+    await prisma.worker.deleteMany({ where: { email } });
   });
 
   it("lists the authenticated worker's billing history, newest first", async () => {
@@ -426,8 +423,8 @@ describe('GET /api/subscriptions/invoices', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
 
-    await prisma.workerProfile.update({
-      where: { userId: workerUserId },
+    await prisma.worker.update({
+      where: { id: workerUserId },
       data: { stripeSubscriptionId: 'sub_list_invoices_test', subscriptionStatus: 'ACTIVE' },
     });
 
@@ -505,7 +502,7 @@ describe('GET /api/subscriptions/invoices', () => {
 
 describe('POST /api/subscriptions/cancel', () => {
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email } });
+    await prisma.worker.deleteMany({ where: { email } });
   });
 
   it('cancels an active subscription at period end', async () => {
@@ -523,8 +520,8 @@ describe('POST /api/subscriptions/cancel', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
 
-    await prisma.workerProfile.update({
-      where: { userId: workerUserId },
+    await prisma.worker.update({
+      where: { id: workerUserId },
       data: { stripeSubscriptionId: 'sub_cancel_test', subscriptionStatus: 'ACTIVE' },
     });
 
@@ -562,13 +559,37 @@ describe('POST /api/subscriptions/cancel', () => {
       email,
       password: 'supersecret123',
       fullName: 'Subscription Worker',
-    phone: '+15555550065',
-  });
+      phone: '+15555550065',
+    });
 
     const response = await request(app)
       .post('/api/subscriptions/cancel')
       .set('Authorization', `Bearer ${signupResponse.body.token}`);
 
     expect(response.status).toBe(404);
+  });
+});
+
+describe('POST /api/subscriptions/mock-trial', () => {
+  afterEach(async () => {
+    await prisma.worker.deleteMany({ where: { email } });
+  });
+
+  it('activates 30-day free trial for worker profile', async () => {
+    const signupResponse = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Subscription Worker Trial',
+      phone: '+15555550088',
+    });
+    const token = signupResponse.body.token;
+
+    const response = await request(app)
+      .post('/api/subscriptions/mock-trial')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.subscriptionStatus).toBe('TRIALING');
+    expect(response.body.currentPeriodEnd).toBeDefined();
   });
 });

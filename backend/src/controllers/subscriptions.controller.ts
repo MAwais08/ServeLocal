@@ -16,7 +16,7 @@ function mapStripeStatus(status: Stripe.Subscription.Status): SubscriptionStatus
       return 'PAST_DUE';
     case 'canceled':
     case 'incomplete_expired':
-      return 'CANCELLED';
+      return 'CANCELED';
     default:
       return 'INACTIVE';
   }
@@ -29,17 +29,16 @@ export async function startCheckout(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
-  const profile = await prisma.workerProfile.findUnique({ where: { userId } });
-  if (!profile) {
-    res.status(404).json({ error: 'No worker profile found for this user' });
+  const worker = await prisma.worker.findUnique({ where: { id: userId } });
+  if (!worker) {
+    res.status(404).json({ error: 'No worker account found for this user' });
     return;
   }
 
-  let customerId = profile.stripeCustomerId;
+  let customerId = worker.stripeCustomerId;
   if (!customerId) {
-    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    customerId = await stripeService.createCustomer(user.email, userId);
-    await prisma.workerProfile.update({ where: { userId }, data: { stripeCustomerId: customerId } });
+    customerId = await stripeService.createCustomer(worker.email, userId);
+    await prisma.worker.update({ where: { id: userId }, data: { stripeCustomerId: customerId } });
   }
 
   const checkoutUrl = await stripeService.createCheckoutSession(customerId, userId);
@@ -69,8 +68,8 @@ export async function handleWebhook(req: Request, res: Response): Promise<void> 
       const subscriptionId =
         typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
       if (userId && subscriptionId) {
-        await prisma.workerProfile.updateMany({
-          where: { userId },
+        await prisma.worker.updateMany({
+          where: { id: userId },
           data: { stripeSubscriptionId: subscriptionId, subscriptionStatus: 'TRIALING' },
         });
       }
@@ -79,7 +78,7 @@ export async function handleWebhook(req: Request, res: Response): Promise<void> 
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted': {
       const subscription = event.data.object as Stripe.Subscription;
-      await prisma.workerProfile.updateMany({
+      await prisma.worker.updateMany({
         where: { stripeSubscriptionId: subscription.id },
         data: {
           subscriptionStatus: mapStripeStatus(subscription.status),
@@ -94,16 +93,16 @@ export async function handleWebhook(req: Request, res: Response): Promise<void> 
       const subscriptionId =
         typeof invoice.subscription === 'string' ? invoice.subscription : invoice.subscription?.id;
       if (subscriptionId) {
-        const profile = await prisma.workerProfile.findUnique({ where: { stripeSubscriptionId: subscriptionId } });
-        if (profile) {
+        const worker = await prisma.worker.findUnique({ where: { stripeSubscriptionId: subscriptionId } });
+        if (worker) {
           const amountCents = event.type === 'invoice.paid' ? invoice.amount_paid : invoice.amount_due;
           try {
             await prisma.invoice.create({
               data: {
-                workerProfileId: profile.id,
+                workerId: worker.id,
                 stripeInvoiceId: invoice.id,
                 amount: amountCents / 100,
-                status: event.type === 'invoice.paid' ? 'PAID' : 'FAILED',
+                status: event.type === 'invoice.paid' ? 'PAID' : 'OPEN',
               },
             });
           } catch (error) {
@@ -129,17 +128,17 @@ export async function getMySubscription(req: AuthenticatedRequest, res: Response
     return;
   }
 
-  const profile = await prisma.workerProfile.findUnique({
-    where: { userId },
+  const worker = await prisma.worker.findUnique({
+    where: { id: userId },
     select: { subscriptionStatus: true, currentPeriodEnd: true },
   });
 
-  if (!profile) {
+  if (!worker) {
     res.status(404).json({ error: 'No worker profile found for this user' });
     return;
   }
 
-  res.status(200).json(profile);
+  res.status(200).json(worker);
 }
 
 export async function listInvoices(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -149,8 +148,8 @@ export async function listInvoices(req: AuthenticatedRequest, res: Response): Pr
     return;
   }
 
-  const profile = await prisma.workerProfile.findUnique({ where: { userId } });
-  if (!profile) {
+  const worker = await prisma.worker.findUnique({ where: { id: userId } });
+  if (!worker) {
     res.status(404).json({ error: 'No worker profile found for this user' });
     return;
   }
@@ -159,7 +158,7 @@ export async function listInvoices(req: AuthenticatedRequest, res: Response): Pr
   const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit) || 20)));
 
   const invoices = await prisma.invoice.findMany({
-    where: { workerProfileId: profile.id },
+    where: { workerId: worker.id },
     orderBy: { createdAt: 'desc' },
     skip: (page - 1) * limit,
     take: limit,
@@ -175,18 +174,42 @@ export async function cancelSubscription(req: AuthenticatedRequest, res: Respons
     return;
   }
 
-  const profile = await prisma.workerProfile.findUnique({ where: { userId } });
-  if (!profile) {
+  const worker = await prisma.worker.findUnique({ where: { id: userId } });
+  if (!worker) {
     res.status(404).json({ error: 'No worker profile found for this user' });
     return;
   }
 
-  if (!profile.stripeSubscriptionId) {
+  if (!worker.stripeSubscriptionId) {
     res.status(409).json({ error: 'No active subscription to cancel' });
     return;
   }
 
-  await stripeService.cancelAtPeriodEnd(profile.stripeSubscriptionId);
+  await stripeService.cancelAtPeriodEnd(worker.stripeSubscriptionId);
 
   res.status(200).json({ message: 'Subscription will be cancelled at the end of the current billing period' });
+}
+
+export async function startMockTrial(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const periodEnd = new Date();
+  periodEnd.setDate(periodEnd.getDate() + 30);
+
+  const updated = await prisma.worker.update({
+    where: { id: userId },
+    data: {
+      subscriptionStatus: 'TRIALING',
+      currentPeriodEnd: periodEnd,
+    },
+  });
+
+  res.status(200).json({
+    subscriptionStatus: updated.subscriptionStatus,
+    currentPeriodEnd: updated.currentPeriodEnd,
+  });
 }

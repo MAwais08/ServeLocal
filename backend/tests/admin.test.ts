@@ -13,7 +13,7 @@ async function createAdminAndToken(): Promise<string> {
     fullName: 'Admin User',
     phone: '+15555550001',
   });
-  await prisma.user.update({ where: { email: adminEmail }, data: { role: 'ADMIN' } });
+  await prisma.client.update({ where: { email: adminEmail }, data: {} });
   const login = await request(app).post('/api/auth/login').send({ email: adminEmail, password: 'supersecret123' });
   return login.body.token;
 }
@@ -25,7 +25,8 @@ async function getPlumbingCategoryId(): Promise<string> {
 
 describe('GET /api/admin/workers/verifications', () => {
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email: { in: [adminEmail, workerEmail] } } });
+    await prisma.client.deleteMany({ where: { email: { in: [adminEmail, workerEmail] } } });
+    await prisma.worker.deleteMany({ where: { email: { in: [adminEmail, workerEmail] } } });
   });
 
   afterAll(async () => {
@@ -97,7 +98,8 @@ describe('GET /api/admin/workers/verifications', () => {
 
 describe('POST /api/admin/workers/:userId/approve', () => {
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email: { in: [adminEmail, workerEmail] } } });
+    await prisma.client.deleteMany({ where: { email: { in: [adminEmail, workerEmail] } } });
+    await prisma.worker.deleteMany({ where: { email: { in: [adminEmail, workerEmail] } } });
   });
 
   it("approves a worker's verification", async () => {
@@ -152,7 +154,8 @@ describe('POST /api/admin/workers/:userId/approve', () => {
 
 describe('POST /api/admin/workers/:userId/reject', () => {
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email: { in: [adminEmail, workerEmail] } } });
+    await prisma.client.deleteMany({ where: { email: { in: [adminEmail, workerEmail] } } });
+    await prisma.worker.deleteMany({ where: { email: { in: [adminEmail, workerEmail] } } });
   });
 
   it("rejects a worker's verification", async () => {
@@ -207,7 +210,8 @@ describe('POST /api/admin/workers/:userId/reject', () => {
 
 describe('POST /api/admin/users/:userId/suspend', () => {
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email: { in: [adminEmail, workerEmail] } } });
+    await prisma.client.deleteMany({ where: { email: { in: [adminEmail, workerEmail] } } });
+    await prisma.worker.deleteMany({ where: { email: { in: [adminEmail, workerEmail] } } });
   });
 
   it('suspends a user account', async () => {
@@ -248,7 +252,7 @@ describe('POST /api/admin/users/:userId/suspend', () => {
         fullName: 'Other Admin',
     phone: '+15555550009',
   });
-      await prisma.user.update({ where: { email: targetAdminEmail }, data: { role: 'ADMIN' } });
+      await prisma.client.update({ where: { email: targetAdminEmail }, data: {} });
 
       const response = await request(app)
         .post(`/api/admin/users/${targetSignup.body.user.id}/suspend`)
@@ -256,7 +260,7 @@ describe('POST /api/admin/users/:userId/suspend', () => {
 
       expect(response.status).toBe(400);
     } finally {
-      await prisma.user.deleteMany({ where: { email: targetAdminEmail } });
+      await prisma.client.deleteMany({ where: { email: targetAdminEmail } });
     }
   });
 
@@ -278,7 +282,8 @@ describe('POST /api/admin/users/:userId/suspend', () => {
 
 describe('POST /api/admin/users/:userId/unsuspend', () => {
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email: { in: [adminEmail, workerEmail] } } });
+    await prisma.client.deleteMany({ where: { email: { in: [adminEmail, workerEmail] } } });
+    await prisma.worker.deleteMany({ where: { email: { in: [adminEmail, workerEmail] } } });
   });
 
   it('unsuspends a previously suspended user account', async () => {
@@ -289,7 +294,7 @@ describe('POST /api/admin/users/:userId/unsuspend', () => {
       fullName: 'Unsuspend Target',
     phone: '+15555550011',
   });
-    await prisma.user.update({ where: { id: workerSignup.body.user.id }, data: { suspended: true } });
+    await prisma.worker.update({ where: { id: workerSignup.body.user.id }, data: { suspended: true } });
 
     const response = await request(app)
       .post(`/api/admin/users/${workerSignup.body.user.id}/unsuspend`)
@@ -329,7 +334,8 @@ describe('GET /api/admin/users/workers', () => {
   const searchWorkerEmail = 'admin-search-worker@example.com';
 
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email: { in: [adminEmail, workerEmail, searchWorkerEmail] } } });
+    await prisma.client.deleteMany({ where: { email: { in: [adminEmail, workerEmail, searchWorkerEmail] } } });
+    await prisma.worker.deleteMany({ where: { email: { in: [adminEmail, workerEmail, searchWorkerEmail] } } });
   });
 
   it('lists workers with their trade, subscription status, and job count', async () => {
@@ -374,8 +380,8 @@ describe('GET /api/admin/users/workers', () => {
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${workerSignup.body.token}`)
       .send({ categoryId, trade: 'Electrician', visitFee: 85 });
-    await prisma.workerProfile.update({
-      where: { userId: workerSignup.body.user.id },
+    await prisma.worker.update({
+      where: { id: workerSignup.body.user.id },
       data: { subscriptionStatus: 'ACTIVE' },
     });
 
@@ -401,7 +407,7 @@ describe('GET /api/admin/users/workers', () => {
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${workerSignup.body.token}`)
       .send({ categoryId, trade: 'Handyman', visitFee: 50 });
-    await prisma.user.update({ where: { id: workerSignup.body.user.id }, data: { suspended: true } });
+    await prisma.worker.update({ where: { id: workerSignup.body.user.id }, data: { suspended: true } });
 
     const response = await request(app)
       .get('/api/admin/users/workers?suspended=true')
@@ -462,7 +468,8 @@ describe('GET /api/admin/users/clients', () => {
   const searchClientEmail = 'admin-search-client@example.com';
 
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email: { in: [adminEmail, clientEmail, searchClientEmail] } } });
+    await prisma.client.deleteMany({ where: { email: { in: [adminEmail, clientEmail, searchClientEmail] } } });
+    await prisma.worker.deleteMany({ where: { email: { in: [adminEmail, clientEmail, searchClientEmail] } } });
   });
 
   it('lists clients with their booking count', async () => {
@@ -495,7 +502,7 @@ describe('GET /api/admin/users/clients', () => {
       fullName: 'Suspended List Client',
     phone: '+15555550019',
   });
-    await prisma.user.update({ where: { id: clientSignup.body.user.id }, data: { suspended: true } });
+    await prisma.client.update({ where: { id: clientSignup.body.user.id }, data: { suspended: true } });
 
     const response = await request(app)
       .get('/api/admin/users/clients?suspended=true')
@@ -550,7 +557,7 @@ describe('POST /api/admin/categories', () => {
   const testCategoryName = 'Admin Test Category';
 
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email: adminEmail } });
+    await prisma.client.deleteMany({ where: { email: adminEmail } });
     await prisma.category.deleteMany({ where: { name: testCategoryName } });
   });
 
@@ -622,7 +629,7 @@ describe('PATCH /api/admin/categories/:id', () => {
   const testCategoryName = 'Admin Update Test Category';
 
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email: adminEmail } });
+    await prisma.client.deleteMany({ where: { email: adminEmail } });
     await prisma.category.deleteMany({ where: { name: { in: [testCategoryName, 'Renamed Test Category'] } } });
   });
 
@@ -683,7 +690,7 @@ describe('POST /api/admin/categories/:id/hide', () => {
   const testCategoryName = 'Admin Hide Test Category';
 
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email: adminEmail } });
+    await prisma.client.deleteMany({ where: { email: adminEmail } });
     await prisma.category.deleteMany({ where: { name: testCategoryName } });
   });
 
@@ -732,7 +739,7 @@ describe('POST /api/admin/categories/:id/show', () => {
   const testCategoryName = 'Admin Show Test Category';
 
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email: adminEmail } });
+    await prisma.client.deleteMany({ where: { email: adminEmail } });
     await prisma.category.deleteMany({ where: { name: testCategoryName } });
   });
 
@@ -784,7 +791,7 @@ describe('GET /api/admin/categories', () => {
   const testCategoryName = 'Admin List Test Category';
 
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email: adminEmail } });
+    await prisma.client.deleteMany({ where: { email: adminEmail } });
     await prisma.category.deleteMany({ where: { name: testCategoryName } });
   });
 
@@ -848,7 +855,8 @@ describe('GET /api/admin/revenue/summary', () => {
   const workerEmail = 'revenue-summary-worker@example.com';
 
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email: workerEmail } });
+    await prisma.client.deleteMany({ where: { email: workerEmail } });
+    await prisma.worker.deleteMany({ where: { email: workerEmail } });
   });
 
   it('increases activeSubscribers and mrr by the flat fee when a worker becomes active', async () => {
@@ -868,8 +876,8 @@ describe('GET /api/admin/revenue/summary', () => {
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${signup.body.token}`)
       .send({ categoryId, trade: 'Plumber', visitFee: 60 });
-    await prisma.workerProfile.update({
-      where: { userId: signup.body.user.id },
+    await prisma.worker.update({
+      where: { id: signup.body.user.id },
       data: { subscriptionStatus: 'ACTIVE' },
     });
 
@@ -901,8 +909,8 @@ describe('GET /api/admin/revenue/summary', () => {
       .set('Authorization', `Bearer ${signup.body.token}`)
       .send({ categoryId, trade: 'Plumber', visitFee: 60 });
     const soonExpiry = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-    await prisma.workerProfile.update({
-      where: { userId: signup.body.user.id },
+    await prisma.worker.update({
+      where: { id: signup.body.user.id },
       data: { subscriptionStatus: 'TRIALING', currentPeriodEnd: soonExpiry },
     });
 
@@ -933,8 +941,8 @@ describe('GET /api/admin/revenue/summary', () => {
       .set('Authorization', `Bearer ${signup.body.token}`)
       .send({ categoryId, trade: 'Plumber', visitFee: 60 });
     const farExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-    await prisma.workerProfile.update({
-      where: { userId: signup.body.user.id },
+    await prisma.worker.update({
+      where: { id: signup.body.user.id },
       data: { subscriptionStatus: 'TRIALING', currentPeriodEnd: farExpiry },
     });
 
@@ -976,7 +984,8 @@ describe('GET /api/admin/revenue/monthly', () => {
     await prisma.invoice.deleteMany({
       where: { stripeInvoiceId: { in: ['test_inv_monthly_1', 'test_inv_monthly_2', 'test_inv_monthly_failed'] } },
     });
-    await prisma.user.deleteMany({ where: { email: workerEmail } });
+    await prisma.client.deleteMany({ where: { email: workerEmail } });
+    await prisma.worker.deleteMany({ where: { email: workerEmail } });
   });
 
   it('groups paid invoice revenue by calendar month', async () => {
@@ -995,7 +1004,7 @@ describe('GET /api/admin/revenue/monthly', () => {
 
     await prisma.invoice.create({
       data: {
-        workerProfileId: profile.body.id,
+        workerId: signup.body.user.id,
         stripeInvoiceId: 'test_inv_monthly_1',
         amount: 5,
         status: 'PAID',
@@ -1004,7 +1013,7 @@ describe('GET /api/admin/revenue/monthly', () => {
     });
     await prisma.invoice.create({
       data: {
-        workerProfileId: profile.body.id,
+        workerId: signup.body.user.id,
         stripeInvoiceId: 'test_inv_monthly_2',
         amount: 5,
         status: 'PAID',
@@ -1038,10 +1047,10 @@ describe('GET /api/admin/revenue/monthly', () => {
 
     await prisma.invoice.create({
       data: {
-        workerProfileId: profile.body.id,
+        workerId: signup.body.user.id,
         stripeInvoiceId: 'test_inv_monthly_failed',
         amount: 5,
-        status: 'FAILED',
+        status: 'OPEN',
         createdAt: new Date('2020-02-15T00:00:00.000Z'),
       },
     });
@@ -1084,7 +1093,8 @@ describe('GET /api/admin/revenue/transactions', () => {
     await prisma.invoice.deleteMany({
       where: { stripeInvoiceId: { in: ['test_inv_txn_paid', 'test_inv_txn_failed'] } },
     });
-    await prisma.user.deleteMany({ where: { email: workerEmail } });
+    await prisma.client.deleteMany({ where: { email: workerEmail } });
+    await prisma.worker.deleteMany({ where: { email: workerEmail } });
   });
 
   it('lists transactions with the associated worker name and trade', async () => {
@@ -1103,7 +1113,7 @@ describe('GET /api/admin/revenue/transactions', () => {
 
     await prisma.invoice.create({
       data: {
-        workerProfileId: profile.body.id,
+        workerId: signup.body.user.id,
         stripeInvoiceId: 'test_inv_txn_paid',
         amount: 5,
         status: 'PAID',
@@ -1141,15 +1151,15 @@ describe('GET /api/admin/revenue/transactions', () => {
 
     await prisma.invoice.create({
       data: {
-        workerProfileId: profile.body.id,
+        workerId: signup.body.user.id,
         stripeInvoiceId: 'test_inv_txn_failed',
         amount: 5,
-        status: 'FAILED',
+        status: 'OPEN',
       },
     });
 
     const response = await request(app)
-      .get('/api/admin/revenue/transactions?status=FAILED')
+      .get('/api/admin/revenue/transactions?status=OPEN')
       .set('Authorization', `Bearer ${adminToken}`);
 
     expect(response.status).toBe(200);

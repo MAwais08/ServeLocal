@@ -68,19 +68,30 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
+        backgroundColor: SL.bg,
         body: Column(
           children: [
             SLHeader(
               title: 'Create your account',
+              subtitle: 'Join ServLocal to book or offer services',
+              radius: 28,
               bottom: Row(
                 children: [
                   const Expanded(child: _ProgressSegment(filled: true)),
                   const SizedBox(width: 8),
                   const Expanded(child: _ProgressSegment(filled: false)),
-                  const SizedBox(width: 8),
-                  Text('Step 1 of 2',
-                      style: SL.manrope(11.5,
-                          weight: FontWeight.w700, color: Colors.white.withValues(alpha: .85))),
+                  const SizedBox(width: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .18),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      'Step 1 of 2',
+                      style: SL.manrope(11, weight: FontWeight.w800, color: Colors.white),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -88,90 +99,129 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
               child: Form(
                 key: _formKey,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 22, 22, 26),
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 26),
                   children: [
                     if (_errorMessage != null) ...[
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFEE2E2),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: const Color(0xFFFCA5A5)),
                         ),
-                        child: Text(
-                          _errorMessage!,
-                          style: SL.manrope(13, weight: FontWeight.w600, color: const Color(0xFF991B1B)),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.error_outline_rounded, size: 18, color: Color(0xFF991B1B)),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _errorMessage!,
+                                style: SL.manrope(13, weight: FontWeight.w600, color: const Color(0xFF991B1B)),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 16),
                     ],
-                    const SLFieldLabel('Full Name'),
-                    SLTextField(
-                      controller: _name,
-                      hint: 'e.g. Jenna Torres',
-                      textCapitalization: TextCapitalization.words,
-                      textInputAction: TextInputAction.next,
-                      validator: Validators.name,
-                    ),
-                    const SizedBox(height: 13),
-                    const SLFieldLabel('Email'),
-                    SLTextField(
-                      controller: _email,
-                      hint: 'you@example.com',
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      validator: Validators.email,
-                    ),
-                    const SizedBox(height: 13),
-                    const SLFieldLabel('Phone Number'),
-                    SLTextField(
-                      controller: _phone,
-                      hint: '(415) 555-0123',
-                      prefixText: '+1   ',
-                      keyboardType: TextInputType.phone,
-                      textInputAction: TextInputAction.next,
-                      validator: Validators.phone,
-                    ),
-                    const SizedBox(height: 13),
-                    const SLFieldLabel('Password'),
-                    SLTextField(
-                      controller: _password,
-                      icon: Icons.lock_outline_rounded,
-                      hint: 'Create a password',
-                      obscure: true,
-                      validator: Validators.password,
-                    ),
-                    const SizedBox(height: 18),
-                    GestureDetector(
-                      onTap: () => setState(() => _agree = !_agree),
-                      behavior: HitTestBehavior.opaque,
-                      child: Row(
+                    Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x0C082C34),
+                            blurRadius: 16,
+                            offset: Offset(0, 4),
+                            spreadRadius: -2,
+                          ),
+                        ],
+                      ),
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          SLCheckbox(checked: _agree),
-                          const SizedBox(width: 11),
-                          Expanded(
-                            child: Text.rich(
-                              TextSpan(children: [
-                                const TextSpan(text: 'I agree to the '),
-                                TextSpan(
-                                    text: 'Terms',
-                                    style: SL.manrope(13, weight: FontWeight.w700, color: SL.teal)),
-                                const TextSpan(text: ' & '),
-                                TextSpan(
-                                    text: 'Privacy Policy',
-                                    style: SL.manrope(13, weight: FontWeight.w700, color: SL.teal)),
-                              ]),
-                              style: SL.manrope(13, color: SL.body, height: 1.5),
-                            ),
+                          const SLFieldLabel('Full Name'),
+                          SLTextField(
+                            controller: _name,
+                            icon: Icons.person_outline_rounded,
+                            hint: 'e.g. Jenna Torres',
+                            textCapitalization: TextCapitalization.words,
+                            textInputAction: TextInputAction.next,
+                            validator: Validators.name,
+                          ),
+                          const SizedBox(height: 15),
+                          const SLFieldLabel('Email Address'),
+                          SLTextField(
+                            controller: _email,
+                            icon: Icons.email_outlined,
+                            hint: 'you@example.com',
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                            validator: Validators.email,
+                          ),
+                          const SizedBox(height: 15),
+                          const SLFieldLabel('Phone Number'),
+                          SLTextField(
+                            controller: _phone,
+                            icon: Icons.phone_iphone_rounded,
+                            hint: '300 1234567',
+                            prefixText: '+92  ',
+                            keyboardType: TextInputType.phone,
+                            textInputAction: TextInputAction.next,
+                            validator: Validators.phone,
+                          ),
+                          const SizedBox(height: 15),
+                          const SLFieldLabel('Password'),
+                          SLTextField(
+                            controller: _password,
+                            icon: Icons.lock_outline_rounded,
+                            hint: 'Create a strong password',
+                            obscure: true,
+                            validator: Validators.password,
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: SL.border),
+                      ),
+                      child: GestureDetector(
+                        onTap: () => setState(() => _agree = !_agree),
+                        behavior: HitTestBehavior.opaque,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            SLCheckbox(checked: _agree),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text.rich(
+                                TextSpan(children: [
+                                  const TextSpan(text: 'I agree to the '),
+                                  TextSpan(
+                                      text: 'Terms of Service',
+                                      style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.teal)),
+                                  const TextSpan(text: ' & '),
+                                  TextSpan(
+                                      text: 'Privacy Policy',
+                                      style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.teal)),
+                                ]),
+                                style: SL.manrope(12.5, color: SL.body, height: 1.4),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
                     SLPrimaryButton('Continue', onTap: _continue),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
                     Center(
                       child: Text.rich(
                         TextSpan(children: [
@@ -179,6 +229,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                               text: 'Already have an account? ',
                               style: SL.manrope(13.5, color: SL.muted)),
                           WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
                             child: GestureDetector(
                               onTap: () => Navigator.maybePop(context),
                               child: Text('Sign in',
@@ -205,11 +256,17 @@ class _ProgressSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 4,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      height: 5,
       decoration: BoxDecoration(
-        color: filled ? Colors.white : Colors.white.withValues(alpha: .25),
+        color: filled ? Colors.white : Colors.white.withValues(alpha: .28),
         borderRadius: BorderRadius.circular(99),
+        boxShadow: filled
+            ? const [
+                BoxShadow(color: Color(0x30FFFFFF), blurRadius: 4, offset: Offset(0, 1)),
+              ]
+            : null,
       ),
     );
   }

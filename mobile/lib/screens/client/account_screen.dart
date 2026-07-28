@@ -15,7 +15,11 @@ class AccountScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final draft = context.read<SignupController>().draft;
     final session = context.watch<SessionState>();
+    final avatarBytes = draft.avatarBytes ?? session.avatarBytes;
+    final avatarUrl = session.user?.avatarUrl;
+
     final name = session.user?.name ?? 'Jenna Torres';
     final email = session.user?.email ?? 'jenna.torres@email.com';
     final bookingsCount = context.watch<BookingController>().bookings.length;
@@ -43,12 +47,28 @@ class AccountScreen extends StatelessWidget {
                         width: 60,
                         height: 60,
                         alignment: Alignment.center,
+                        clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: .2),
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white.withValues(alpha: .4), width: 2),
                         ),
-                        child: Text(session.clientInitials, style: SL.sora(19, color: Colors.white)),
+                        child: avatarBytes != null
+                            ? Image.memory(
+                                avatarBytes,
+                                width: 60,
+                                height: 60,
+                                fit: BoxFit.cover,
+                              )
+                            : (avatarUrl != null && avatarUrl.isNotEmpty)
+                                ? Image.network(
+                                    avatarUrl,
+                                    width: 60,
+                                    height: 60,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => Text(session.clientInitials, style: SL.sora(19, color: Colors.white)),
+                                  )
+                                : Text(session.clientInitials, style: SL.sora(19, color: Colors.white)),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -157,8 +177,8 @@ class AccountScreen extends StatelessWidget {
                                 Routes.myBookings),
                             _row(context, Icons.favorite_border_rounded, 'Favourite Workers',
                                 '$favCount', Routes.favourites),
-                            _row(context, Icons.description_outlined, 'My Job Posts', '1',
-                                Routes.jobOffers),
+                            _row(context, Icons.description_outlined, 'My Job Posts',
+                                '${context.watch<JobController>().posts.length}', Routes.clientJobs),
                             _row(context, Icons.location_on_outlined, 'Saved Addresses',
                                 '$addressCount', Routes.savedAddresses),
                             _row(context, Icons.notifications_none_rounded, 'Notifications',

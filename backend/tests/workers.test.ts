@@ -26,7 +26,8 @@ describe('Worker profile endpoints', () => {
   });
 
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email } });
+    await prisma.client.deleteMany({ where: { email } });
+    await prisma.worker.deleteMany({ where: { email } });
   });
 
   afterAll(async () => {
@@ -65,7 +66,7 @@ describe('Worker profile endpoints', () => {
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${token}`)
       .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
-    await prisma.workerProfile.update({ where: { userId }, data: { subscriptionStatus: 'ACTIVE' } });
+    await prisma.worker.update({ where: { id: userId }, data: { subscriptionStatus: 'ACTIVE' } });
 
     const response = await request(app).get(`/api/workers/profile/${userId}`);
 
@@ -92,7 +93,7 @@ describe('Worker profile endpoints', () => {
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${token}`)
       .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
-    await prisma.workerProfile.update({ where: { userId }, data: { subscriptionStatus: 'TRIALING' } });
+    await prisma.worker.update({ where: { id: userId }, data: { subscriptionStatus: 'TRIALING' } });
 
     const response = await request(app).get(`/api/workers/profile/${userId}`);
 
@@ -106,7 +107,7 @@ describe('Worker profile endpoints', () => {
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${token}`)
       .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
-    await prisma.workerProfile.update({ where: { userId }, data: { subscriptionStatus: 'ACTIVE' } });
+    await prisma.worker.update({ where: { id: userId }, data: { subscriptionStatus: 'ACTIVE' } });
 
     const response = await request(app).get(`/api/workers/profile/${userId}`);
 
@@ -148,8 +149,7 @@ describe('Worker profile endpoints', () => {
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${token}`)
       .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
-    await prisma.workerProfile.update({ where: { userId }, data: { subscriptionStatus: 'ACTIVE' } });
-    await prisma.user.update({ where: { id: userId }, data: { suspended: true } });
+    await prisma.worker.update({ where: { id: userId }, data: { subscriptionStatus: 'ACTIVE', suspended: true } });
 
     const response = await request(app).get(`/api/workers/profile/${userId}`);
 
@@ -177,6 +177,42 @@ describe('Worker profile endpoints', () => {
       await prisma.category.deleteMany({ where: { name: hiddenCategoryName } });
     }
   });
+
+  describe('Document upload endpoints', () => {
+    it('uploads government ID document to Cloudinary and updates worker profile', async () => {
+      const categoryId = await getPlumbingCategoryId();
+      await request(app)
+        .post('/api/workers/profile')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+      const response = await request(app)
+        .post('/api/workers/me/id')
+        .set('Authorization', `Bearer ${token}`)
+        .attach('idDoc', Buffer.from('mock-id-file'), 'id.jpg');
+
+      expect(response.status).toBe(200);
+      expect(response.body.govIdUrl).toBeDefined();
+      expect(response.body.verificationStatus).toBe('PENDING');
+    });
+
+    it('uploads insurance document to Cloudinary and updates worker profile', async () => {
+      const categoryId = await getPlumbingCategoryId();
+      await request(app)
+        .post('/api/workers/profile')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+      const response = await request(app)
+        .post('/api/workers/me/insurance')
+        .set('Authorization', `Bearer ${token}`)
+        .attach('insuranceDoc', Buffer.from('mock-insurance-file'), 'insurance.jpg');
+
+      expect(response.status).toBe(200);
+      expect(response.body.insuranceDocUrl).toBeDefined();
+      expect(response.body.verificationStatus).toBe('PENDING');
+    });
+  });
 });
 
 describe('GET /api/workers/search', () => {
@@ -184,11 +220,8 @@ describe('GET /api/workers/search', () => {
   const leakCheckEmail = 'leak-check-worker@example.com';
 
   afterEach(async () => {
-    await prisma.user.deleteMany({
-      where: {
-        OR: [{ email: searchEmail }, { email: leakCheckEmail }],
-      },
-    });
+    await prisma.client.deleteMany({ where: { email: { in: [searchEmail, leakCheckEmail] } } });
+    await prisma.worker.deleteMany({ where: { email: { in: [searchEmail, leakCheckEmail] } } });
   });
 
   it('filters workers by categoryId', async () => {
@@ -204,8 +237,8 @@ describe('GET /api/workers/search', () => {
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${signup.body.token}`)
       .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
-    await prisma.workerProfile.update({
-      where: { userId: signup.body.user.id },
+    await prisma.worker.update({
+      where: { id: signup.body.user.id },
       data: { subscriptionStatus: 'ACTIVE' },
     });
 
@@ -238,8 +271,8 @@ describe('GET /api/workers/search', () => {
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${signup.body.token}`)
       .send({ categoryId, trade: 'Electrician', visitFee: 85 });
-    await prisma.workerProfile.update({
-      where: { userId: signup.body.user.id },
+    await prisma.worker.update({
+      where: { id: signup.body.user.id },
       data: { subscriptionStatus: 'ACTIVE' },
     });
 
@@ -291,8 +324,8 @@ describe('GET /api/workers/search', () => {
         .post('/api/workers/profile')
         .set('Authorization', `Bearer ${pastDueSignup.body.token}`)
         .send({ categoryId, trade: 'Plumber', visitFee: 60 });
-      await prisma.workerProfile.update({
-        where: { userId: pastDueSignup.body.user.id },
+      await prisma.worker.update({
+        where: { id: pastDueSignup.body.user.id },
         data: { subscriptionStatus: 'PAST_DUE' },
       });
 
@@ -306,9 +339,9 @@ describe('GET /api/workers/search', () => {
         .post('/api/workers/profile')
         .set('Authorization', `Bearer ${cancelledSignup.body.token}`)
         .send({ categoryId, trade: 'Plumber', visitFee: 60 });
-      await prisma.workerProfile.update({
-        where: { userId: cancelledSignup.body.user.id },
-        data: { subscriptionStatus: 'CANCELLED' },
+      await prisma.worker.update({
+        where: { id: cancelledSignup.body.user.id },
+        data: { subscriptionStatus: 'CANCELED' },
       });
 
       const response = await request(app).get(`/api/workers/search?categoryId=${categoryId}`);
@@ -319,9 +352,8 @@ describe('GET /api/workers/search', () => {
       expect(names).not.toContain('Past Due Worker');
       expect(names).not.toContain('Cancelled Worker');
     } finally {
-      await prisma.user.deleteMany({
-        where: { email: { in: [inactiveEmail, pastDueEmail, cancelledEmail] } },
-      });
+      await prisma.client.deleteMany({ where: { email: { in: [inactiveEmail, pastDueEmail, cancelledEmail] } } });
+      await prisma.worker.deleteMany({ where: { email: { in: [inactiveEmail, pastDueEmail, cancelledEmail] } } });
     }
   }, 15000);
 
@@ -342,8 +374,8 @@ describe('GET /api/workers/search', () => {
         .post('/api/workers/profile')
         .set('Authorization', `Bearer ${trialingSignup.body.token}`)
         .send({ categoryId, trade: 'Plumber', visitFee: 60 });
-      await prisma.workerProfile.update({
-        where: { userId: trialingSignup.body.user.id },
+      await prisma.worker.update({
+        where: { id: trialingSignup.body.user.id },
         data: { subscriptionStatus: 'TRIALING' },
       });
 
@@ -357,8 +389,8 @@ describe('GET /api/workers/search', () => {
         .post('/api/workers/profile')
         .set('Authorization', `Bearer ${activeSignup.body.token}`)
         .send({ categoryId, trade: 'Plumber', visitFee: 60 });
-      await prisma.workerProfile.update({
-        where: { userId: activeSignup.body.user.id },
+      await prisma.worker.update({
+        where: { id: activeSignup.body.user.id },
         data: { subscriptionStatus: 'ACTIVE' },
       });
 
@@ -369,7 +401,8 @@ describe('GET /api/workers/search', () => {
       expect(names).toContain('Trialing Worker');
       expect(names).toContain('Active Worker');
     } finally {
-      await prisma.user.deleteMany({ where: { email: { in: [trialingEmail, activeEmail] } } });
+      await prisma.client.deleteMany({ where: { email: { in: [trialingEmail, activeEmail] } } });
+      await prisma.worker.deleteMany({ where: { email: { in: [trialingEmail, activeEmail] } } });
     }
   }, 15000);
 
@@ -388,11 +421,10 @@ describe('GET /api/workers/search', () => {
         .post('/api/workers/profile')
         .set('Authorization', `Bearer ${signup.body.token}`)
         .send({ categoryId, trade: 'Plumber', visitFee: 60 });
-      await prisma.workerProfile.update({
-        where: { userId: signup.body.user.id },
-        data: { subscriptionStatus: 'ACTIVE' },
+      await prisma.worker.update({
+        where: { id: signup.body.user.id },
+        data: { subscriptionStatus: 'ACTIVE', suspended: true },
       });
-      await prisma.user.update({ where: { id: signup.body.user.id }, data: { suspended: true } });
 
       const response = await request(app).get(`/api/workers/search?categoryId=${categoryId}`);
 
@@ -400,7 +432,8 @@ describe('GET /api/workers/search', () => {
       const names = response.body.workers.map((w: { user: { fullName: string } }) => w.user.fullName);
       expect(names).not.toContain('Suspended Active Worker');
     } finally {
-      await prisma.user.deleteMany({ where: { email: suspendedEmail } });
+      await prisma.client.deleteMany({ where: { email: suspendedEmail } });
+      await prisma.worker.deleteMany({ where: { email: suspendedEmail } });
     }
   }, 15000);
 });
@@ -417,7 +450,8 @@ describe('Worker profile aggregate rating', () => {
   afterEach(async () => {
     await prisma.review.deleteMany({ where: { booking: { client: { email: ratingClientEmail } } } });
     await prisma.booking.deleteMany({ where: { client: { email: ratingClientEmail } } });
-    await prisma.user.deleteMany({ where: { email: { in: [ratingClientEmail, ratingWorkerEmail] } } });
+    await prisma.client.deleteMany({ where: { email: { in: [ratingClientEmail, ratingWorkerEmail] } } });
+    await prisma.worker.deleteMany({ where: { email: { in: [ratingClientEmail, ratingWorkerEmail] } } });
   });
 
   it('includes avgRating and reviewCount on a reviewed worker profile', async () => {
@@ -440,8 +474,8 @@ describe('Worker profile aggregate rating', () => {
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${workerSignup.body.token}`)
       .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
-    await prisma.workerProfile.update({
-      where: { userId: workerId },
+    await prisma.worker.update({
+      where: { id: workerId },
       data: { subscriptionStatus: 'ACTIVE' },
     });
 
@@ -495,8 +529,8 @@ describe('Worker profile aggregate rating', () => {
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${workerSignup.body.token}`)
       .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
-    await prisma.workerProfile.update({
-      where: { userId: workerSignup.body.user.id },
+    await prisma.worker.update({
+      where: { id: workerSignup.body.user.id },
       data: { subscriptionStatus: 'ACTIVE' },
     });
 
@@ -525,8 +559,8 @@ describe('Worker profile aggregate rating', () => {
         .post('/api/workers/profile')
         .set('Authorization', `Bearer ${dualWorkerSignup.body.token}`)
         .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
-      await prisma.workerProfile.update({
-        where: { userId: dualWorkerId },
+      await prisma.worker.update({
+        where: { id: dualWorkerId },
         data: { subscriptionStatus: 'ACTIVE' },
       });
 
@@ -583,7 +617,8 @@ describe('Worker profile aggregate rating', () => {
     } finally {
       await prisma.review.deleteMany({ where: { booking: { client: { email: dualRoleWorkerEmail } } } });
       await prisma.booking.deleteMany({ where: { client: { email: dualRoleWorkerEmail } } });
-      await prisma.user.deleteMany({ where: { email: { in: [dualRoleWorkerEmail, dualRoleOtherWorkerEmail] } } });
+      await prisma.client.deleteMany({ where: { email: { in: [dualRoleWorkerEmail, dualRoleOtherWorkerEmail] } } });
+      await prisma.worker.deleteMany({ where: { email: { in: [dualRoleWorkerEmail, dualRoleOtherWorkerEmail] } } });
     }
   });
 });

@@ -1,27 +1,12 @@
 import { Response } from 'express';
 import { z } from 'zod';
-import { Prisma } from '@prisma/client';
+import { Prisma, SubscriptionStatus, VerificationStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
 
-// Admin-only select. Deliberately includes govIdUrl/insuranceDocUrl -- the
-// PUBLIC_WORKER_SELECT allowlist in workers.controller.ts exists to protect
-// unauthenticated endpoints and must never be reused or weakened for this.
-const ADMIN_WORKER_VERIFICATION_SELECT = {
-  id: true,
-  userId: true,
-  trade: true,
-  verificationStatus: true,
-  govIdUrl: true,
-  insuranceDocUrl: true,
-  createdAt: true,
-  user: { select: { fullName: true, email: true } },
-  category: { select: { name: true } },
-} as const;
-
 export async function listWorkerVerifications(req: AuthenticatedRequest, res: Response): Promise<void> {
   const statusParam = req.query.status;
-  const status =
+  const status: VerificationStatus | undefined =
     statusParam === 'UNSUBMITTED' ||
     statusParam === 'PENDING' ||
     statusParam === 'APPROVED' ||
@@ -33,14 +18,24 @@ export async function listWorkerVerifications(req: AuthenticatedRequest, res: Re
   const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit) || 20)));
 
   const [workers, counts] = await Promise.all([
-    prisma.workerProfile.findMany({
+    prisma.worker.findMany({
       where: status ? { verificationStatus: status } : {},
       orderBy: { createdAt: 'asc' },
       skip: (page - 1) * limit,
       take: limit,
-      select: ADMIN_WORKER_VERIFICATION_SELECT,
+      select: {
+        id: true,
+        trade: true,
+        verificationStatus: true,
+        govIdUrl: true,
+        insuranceDocUrl: true,
+        createdAt: true,
+        fullName: true,
+        email: true,
+        category: { select: { name: true } },
+      },
     }),
-    prisma.workerProfile.groupBy({
+    prisma.worker.groupBy({
       by: ['verificationStatus'],
       _count: { verificationStatus: true },
     }),
@@ -48,20 +43,32 @@ export async function listWorkerVerifications(req: AuthenticatedRequest, res: Re
 
   const countsByStatus = Object.fromEntries(counts.map((c) => [c.verificationStatus, c._count.verificationStatus]));
 
-  res.status(200).json({ workers, page, limit, counts: countsByStatus });
+  const formattedWorkers = workers.map((w) => ({
+    id: w.id,
+    userId: w.id,
+    trade: w.trade,
+    verificationStatus: w.verificationStatus,
+    govIdUrl: w.govIdUrl,
+    insuranceDocUrl: w.insuranceDocUrl,
+    createdAt: w.createdAt,
+    user: { fullName: w.fullName, email: w.email },
+    category: w.category,
+  }));
+
+  res.status(200).json({ workers: formattedWorkers, page, limit, counts: countsByStatus });
 }
 
 export async function approveWorkerVerification(req: AuthenticatedRequest, res: Response): Promise<void> {
   const { userId } = req.params;
 
-  const profile = await prisma.workerProfile.findUnique({ where: { userId } });
+  const profile = await prisma.worker.findUnique({ where: { id: userId } });
   if (!profile) {
     res.status(404).json({ error: 'Worker profile not found' });
     return;
   }
 
-  const updated = await prisma.workerProfile.update({
-    where: { userId },
+  const updated = await prisma.worker.update({
+    where: { id: userId },
     data: { verificationStatus: 'APPROVED' },
   });
 
@@ -71,14 +78,14 @@ export async function approveWorkerVerification(req: AuthenticatedRequest, res: 
 export async function rejectWorkerVerification(req: AuthenticatedRequest, res: Response): Promise<void> {
   const { userId } = req.params;
 
-  const profile = await prisma.workerProfile.findUnique({ where: { userId } });
+  const profile = await prisma.worker.findUnique({ where: { id: userId } });
   if (!profile) {
     res.status(404).json({ error: 'Worker profile not found' });
     return;
   }
 
-  const updated = await prisma.workerProfile.update({
-    where: { userId },
+  const updated = await prisma.worker.update({
+    where: { id: userId },
     data: { verificationStatus: 'REJECTED' },
   });
 
@@ -88,51 +95,63 @@ export async function rejectWorkerVerification(req: AuthenticatedRequest, res: R
 export async function suspendUser(req: AuthenticatedRequest, res: Response): Promise<void> {
   const { userId } = req.params;
 
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) {
-    res.status(404).json({ error: 'User not found' });
-    return;
-  }
-  if (user.role === 'ADMIN') {
-    res.status(400).json({ error: 'Cannot suspend an admin account' });
+  const client = await prisma.client.findUnique({ where: { id: userId } });
+  if (client) {
+    const updated = await prisma.client.update({
+      where: { id: userId },
+      data: { suspended: true },
+    });
+    res.status(200).json({ id: updated.id, email: updated.email, fullName: updated.fullName, role: 'CLIENT', suspended: updated.suspended });
     return;
   }
 
-  const updated = await prisma.user.update({
-    where: { id: userId },
-    data: { suspended: true },
-    select: { id: true, email: true, fullName: true, role: true, suspended: true },
-  });
+  const worker = await prisma.worker.findUnique({ where: { id: userId } });
+  if (worker) {
+    const updated = await prisma.worker.update({
+      where: { id: userId },
+      data: { suspended: true },
+    });
+    res.status(200).json({ id: updated.id, email: updated.email, fullName: updated.fullName, role: 'WORKER', suspended: updated.suspended });
+    return;
+  }
 
-  res.status(200).json(updated);
+  res.status(404).json({ error: 'User not found' });
 }
 
 export async function unsuspendUser(req: AuthenticatedRequest, res: Response): Promise<void> {
   const { userId } = req.params;
 
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) {
-    res.status(404).json({ error: 'User not found' });
+  const client = await prisma.client.findUnique({ where: { id: userId } });
+  if (client) {
+    const updated = await prisma.client.update({
+      where: { id: userId },
+      data: { suspended: false },
+    });
+    res.status(200).json({ id: updated.id, email: updated.email, fullName: updated.fullName, role: 'CLIENT', suspended: updated.suspended });
     return;
   }
 
-  const updated = await prisma.user.update({
-    where: { id: userId },
-    data: { suspended: false },
-    select: { id: true, email: true, fullName: true, role: true, suspended: true },
-  });
+  const worker = await prisma.worker.findUnique({ where: { id: userId } });
+  if (worker) {
+    const updated = await prisma.worker.update({
+      where: { id: userId },
+      data: { suspended: false },
+    });
+    res.status(200).json({ id: updated.id, email: updated.email, fullName: updated.fullName, role: 'WORKER', suspended: updated.suspended });
+    return;
+  }
 
-  res.status(200).json(updated);
+  res.status(404).json({ error: 'User not found' });
 }
 
 export async function listWorkers(req: AuthenticatedRequest, res: Response): Promise<void> {
   const statusParam = req.query.status;
-  const status =
+  const status: SubscriptionStatus | undefined =
     statusParam === 'INACTIVE' ||
     statusParam === 'TRIALING' ||
     statusParam === 'ACTIVE' ||
     statusParam === 'PAST_DUE' ||
-    statusParam === 'CANCELLED'
+    statusParam === 'CANCELED'
       ? statusParam
       : undefined;
 
@@ -144,10 +163,9 @@ export async function listWorkers(req: AuthenticatedRequest, res: Response): Pro
   const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
   const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit) || 20)));
 
-  const where: Prisma.UserWhereInput = {
-    role: 'WORKER' as const,
+  const where: Prisma.WorkerWhereInput = {
     ...(suspended !== undefined ? { suspended } : {}),
-    ...(status ? { workerProfile: { is: { subscriptionStatus: status } } } : {}),
+    ...(status ? { subscriptionStatus: status } : {}),
     ...(search
       ? {
           OR: [
@@ -158,24 +176,23 @@ export async function listWorkers(req: AuthenticatedRequest, res: Response): Pro
       : {}),
   };
 
-  const workers = await prisma.user.findMany({
+  const workers = await prisma.worker.findMany({
     where,
     orderBy: { createdAt: 'desc' },
     skip: (page - 1) * limit,
     take: limit,
-    select: {
-      id: true,
-      email: true,
-      fullName: true,
-      createdAt: true,
-      suspended: true,
-      workerProfile: { select: { trade: true, subscriptionStatus: true, currentPeriodEnd: true } },
+    include: {
       _count: { select: { bookingsAsWorker: true } },
     },
   });
 
   const workersWithJobCount = workers.map(({ _count, ...worker }) => ({
-    ...worker,
+    id: worker.id,
+    email: worker.email,
+    fullName: worker.fullName,
+    createdAt: worker.createdAt,
+    suspended: worker.suspended,
+    workerProfile: { trade: worker.trade, subscriptionStatus: worker.subscriptionStatus, currentPeriodEnd: worker.currentPeriodEnd },
     jobCount: _count.bookingsAsWorker,
   }));
 
@@ -192,7 +209,6 @@ export async function listClients(req: AuthenticatedRequest, res: Response): Pro
   const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit) || 20)));
 
   const where = {
-    role: 'CLIENT' as const,
     ...(suspended !== undefined ? { suspended } : {}),
     ...(search
       ? {
@@ -204,7 +220,7 @@ export async function listClients(req: AuthenticatedRequest, res: Response): Pro
       : {}),
   };
 
-  const clients = await prisma.user.findMany({
+  const clients = await prisma.client.findMany({
     where,
     orderBy: { createdAt: 'desc' },
     skip: (page - 1) * limit,
@@ -322,20 +338,20 @@ export async function showCategory(req: AuthenticatedRequest, res: Response): Pr
 export async function listCategoriesWithStats(req: AuthenticatedRequest, res: Response): Promise<void> {
   const categories = await prisma.category.findMany({
     orderBy: [{ group: 'asc' }, { sortOrder: 'asc' }],
-    include: { _count: { select: { workerProfiles: true } } },
+    include: { _count: { select: { workers: true } } },
   });
 
   const jobCounts = await Promise.all(
     categories.map((category) =>
       prisma.booking.count({
-        where: { worker: { workerProfile: { is: { categoryId: category.id } } } },
+        where: { worker: { categoryId: category.id } },
       }),
     ),
   );
 
   const categoriesWithStats = categories.map((category, index) => {
     const { _count, ...rest } = category;
-    return { ...rest, workerCount: _count.workerProfiles, jobCount: jobCounts[index] };
+    return { ...rest, workerCount: _count.workers, jobCount: jobCounts[index] };
   });
 
   res.status(200).json({ categories: categoriesWithStats });
@@ -346,12 +362,12 @@ const ARPU = 5;
 export async function getRevenueSummary(req: AuthenticatedRequest, res: Response): Promise<void> {
   const [activeSubscribers, trialingSubscribers, pastDueSubscribers, cancelledSubscribers, totalWorkers, trialsExpiringThisWeek] =
     await Promise.all([
-      prisma.workerProfile.count({ where: { subscriptionStatus: 'ACTIVE' } }),
-      prisma.workerProfile.count({ where: { subscriptionStatus: 'TRIALING' } }),
-      prisma.workerProfile.count({ where: { subscriptionStatus: 'PAST_DUE' } }),
-      prisma.workerProfile.count({ where: { subscriptionStatus: 'CANCELLED' } }),
-      prisma.workerProfile.count(),
-      prisma.workerProfile.count({
+      prisma.worker.count({ where: { subscriptionStatus: 'ACTIVE' } }),
+      prisma.worker.count({ where: { subscriptionStatus: 'TRIALING' } }),
+      prisma.worker.count({ where: { subscriptionStatus: 'PAST_DUE' } }),
+      prisma.worker.count({ where: { subscriptionStatus: 'CANCELED' } }),
+      prisma.worker.count(),
+      prisma.worker.count({
         where: {
           subscriptionStatus: 'TRIALING',
           currentPeriodEnd: { lte: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
@@ -393,7 +409,7 @@ export async function getMonthlyRevenue(req: AuthenticatedRequest, res: Response
 
 export async function listTransactions(req: AuthenticatedRequest, res: Response): Promise<void> {
   const statusParam = req.query.status;
-  const status = statusParam === 'PAID' || statusParam === 'FAILED' ? statusParam : undefined;
+  const status = statusParam === 'PAID' || statusParam === 'OPEN' || statusParam === 'VOID' || statusParam === 'UNCOLLECTIBLE' ? statusParam : undefined;
 
   const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
   const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit) || 20)));
@@ -408,9 +424,17 @@ export async function listTransactions(req: AuthenticatedRequest, res: Response)
       amount: true,
       status: true,
       createdAt: true,
-      workerProfile: { select: { trade: true, user: { select: { fullName: true } } } },
+      worker: { select: { trade: true, fullName: true } },
     },
   });
 
-  res.status(200).json({ transactions, page, limit });
+  const formatted = transactions.map((t) => ({
+    id: t.id,
+    amount: t.amount,
+    status: t.status,
+    createdAt: t.createdAt,
+    workerProfile: { trade: t.worker.trade, user: { fullName: t.worker.fullName } },
+  }));
+
+  res.status(200).json({ transactions: formatted, page, limit });
 }

@@ -19,7 +19,8 @@ describe('POST /api/auth/password-reset/request', () => {
   afterEach(async () => {
     await prisma.passwordResetCode.deleteMany({ where: { email } });
     await prisma.otpCode.deleteMany({ where: { phone: '+15555559010' } });
-    await prisma.user.deleteMany({ where: { email } });
+    await prisma.client.deleteMany({ where: { email } });
+    await prisma.worker.deleteMany({ where: { email } });
   });
 
   afterAll(async () => {
@@ -69,7 +70,8 @@ describe('POST /api/auth/password-reset/confirm', () => {
   afterEach(async () => {
     await prisma.passwordResetCode.deleteMany({ where: { email } });
     await prisma.otpCode.deleteMany({ where: { phone: '+15555559011' } });
-    await prisma.user.deleteMany({ where: { email } });
+    await prisma.client.deleteMany({ where: { email } });
+    await prisma.worker.deleteMany({ where: { email } });
   });
 
   it('resets the password with a valid code and allows login with the new password', async () => {

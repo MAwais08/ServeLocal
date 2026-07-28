@@ -19,8 +19,10 @@ class MyBookingsScreen extends StatefulWidget {
   State<MyBookingsScreen> createState() => _MyBookingsScreenState();
 }
 
+enum BookingTab { upcoming, postedJobs, past }
+
 class _MyBookingsScreenState extends State<MyBookingsScreen> {
-  bool _upcoming = true;
+  BookingTab _tab = BookingTab.upcoming;
   bool _loading = true;
 
   @override
@@ -35,8 +37,11 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<BookingController>();
+    final jobController = context.watch<JobController>();
     final upcoming = controller.upcoming;
     final past = controller.past;
+    final posts = jobController.posts;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -47,20 +52,33 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                 SLHeader(
                   title: 'My bookings',
                   showBack: Navigator.canPop(context),
-                  bottom: Row(
-                    children: [
-                      SLHeaderPill('Upcoming (${upcoming.length})',
-                          selected: _upcoming, onTap: () => setState(() => _upcoming = true)),
-                      const SizedBox(width: 8),
-                      SLHeaderPill('Past (${past.length + MockData.pastBookings.length})',
-                          selected: !_upcoming, onTap: () => setState(() => _upcoming = false)),
-                    ],
+                  bottom: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        SLHeaderPill('Upcoming (${upcoming.length})',
+                            selected: _tab == BookingTab.upcoming,
+                            onTap: () => setState(() => _tab = BookingTab.upcoming)),
+                        const SizedBox(width: 8),
+                        SLHeaderPill('Posted Jobs (${posts.length})',
+                            selected: _tab == BookingTab.postedJobs,
+                            onTap: () => setState(() => _tab = BookingTab.postedJobs)),
+                        const SizedBox(width: 8),
+                        SLHeaderPill('Past (${past.length + MockData.pastBookings.length})',
+                            selected: _tab == BookingTab.past,
+                            onTap: () => setState(() => _tab = BookingTab.past)),
+                      ],
+                    ),
                   ),
                 ),
                 Expanded(
                   child: _loading
                       ? _skeletons()
-                      : (_upcoming ? _upcomingList(context, upcoming) : _pastList(context, past)),
+                      : (_tab == BookingTab.upcoming
+                          ? _upcomingList(context, upcoming)
+                          : (_tab == BookingTab.postedJobs
+                              ? _postedJobsList(context, posts)
+                              : _pastList(context, past))),
                 ),
               ],
             ),
@@ -345,6 +363,155 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
             }),
         ],
       ),
+    );
+  }
+
+  Widget _postedJobsList(BuildContext context, List<JobPost> posts) {
+    if (posts.isEmpty) {
+      return SLEmptyState(
+        icon: Icons.post_add_rounded,
+        title: 'No active job posts',
+        subtitle: 'Need help with a job? Post a job to receive direct cash offers from verified pros.',
+        action: SizedBox(
+          width: 190,
+          child: SLPrimaryButton('+ Post a job',
+              onTap: () => Navigator.pushNamed(context, Routes.postJob)),
+        ),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 110),
+      children: [
+        GestureDetector(
+          onTap: () => Navigator.pushNamed(context, Routes.postJob),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: SL.teal.withValues(alpha: .08),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: SL.teal.withValues(alpha: .3), width: 1.2),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: SL.teal,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.add_rounded, size: 22, color: Colors.white),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Post a new job', style: SL.manrope(14, weight: FontWeight.w800)),
+                      Text('Describe what you need fixed to get instant offers',
+                          style: SL.manrope(12, color: SL.muted)),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, size: 20, color: SL.teal),
+              ],
+            ),
+          ),
+        ),
+        Row(
+          children: [
+            Expanded(child: const SLSectionLabel('Active job postings')),
+            GestureDetector(
+              onTap: () => Navigator.pushNamed(context, Routes.clientJobs),
+              child: Text('View Dashboard →',
+                  style: SL.manrope(12, weight: FontWeight.w800, color: SL.teal)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        for (final job in posts) ...[
+          SLCard(
+            radius: 18,
+            onTap: () => Navigator.pushNamed(context, Routes.clientJobs),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(job.title, style: SL.sora(15, weight: FontWeight.w800)),
+                          const SizedBox(height: 3),
+                          Text('${job.category} · ${job.location}',
+                              style: SL.manrope(12, color: SL.muted)),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: SL.green.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration:
+                                const BoxDecoration(color: SL.green, shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 5),
+                          Text('Active',
+                              style: SL.manrope(11, weight: FontWeight.w800, color: SL.greenText)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (job.description.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    job.description,
+                    style: SL.manrope(12.5, color: SL.label, height: 1.45),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: SL.bg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.payments_outlined, size: 16, color: SL.teal),
+                      const SizedBox(width: 6),
+                      Text(job.budget, style: SL.manrope(12.5, weight: FontWeight.w800)),
+                      const Spacer(),
+                      Text('${job.views} views · ', style: SL.manrope(11.5, color: SL.muted)),
+                      Text('${job.offers} offers',
+                          style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.tealText)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SLPrimaryButton(
+                  'View ${job.offers} Pro Offers →',
+                  onTap: () => Navigator.pushNamed(context, Routes.jobOffers),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
     );
   }
 

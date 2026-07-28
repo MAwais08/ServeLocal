@@ -162,8 +162,13 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   }
 
   Widget _header(BuildContext context) {
-    final user = context.watch<SessionState>().user;
-    final name = user?.name ?? 'Marcus Johnson';
+    final draft = context.read<SignupController>().draft;
+    final sessionState = context.watch<SessionState>();
+    final user = sessionState.user;
+    final avatarBytes = draft.avatarBytes ?? sessionState.avatarBytes;
+    final avatarUrl = user?.avatarUrl;
+
+    final name = user?.name ?? (draft.name.trim().isEmpty ? 'Marcus Johnson' : draft.name.trim());
     final initials = user?.initials ?? 'MJ';
     return Container(
       width: double.infinity,
@@ -178,12 +183,28 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
             width: 52,
             height: 52,
             alignment: Alignment.center,
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: .2),
               shape: BoxShape.circle,
               border: Border.all(color: Colors.white.withValues(alpha: .4), width: 2),
             ),
-            child: Text(initials, style: SL.sora(16, color: Colors.white)),
+            child: avatarBytes != null
+                ? Image.memory(
+                    avatarBytes,
+                    width: 52,
+                    height: 52,
+                    fit: BoxFit.cover,
+                  )
+                : (avatarUrl != null && avatarUrl.isNotEmpty)
+                    ? Image.network(
+                        avatarUrl,
+                        width: 52,
+                        height: 52,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Text(initials, style: SL.sora(16, color: Colors.white)),
+                      )
+                    : Text(initials, style: SL.sora(16, color: Colors.white)),
           ),
           const SizedBox(width: 13),
           Expanded(

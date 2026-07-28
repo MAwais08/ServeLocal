@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../routes.dart';
+import '../../services/location_service.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../utils/image_pick.dart';
@@ -163,7 +164,28 @@ class _PostJobScreenState extends State<PostJobScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    const SLFieldLabel('Location'),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const SLFieldLabel('Location'),
+                        GestureDetector(
+                          onTap: () async {
+                            final loc = await LocationService.getCurrentLocation();
+                            if (loc != null && mounted) {
+                              setState(() => _location.text = loc);
+                            }
+                          },
+                          child: Row(
+                            children: [
+                              const Icon(Icons.my_location_rounded, size: 13, color: SL.teal),
+                              const SizedBox(width: 4),
+                              Text('Use current location',
+                                  style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.teal)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                     SLTextField(
                       controller: _location,
                       icon: Icons.location_on_outlined,

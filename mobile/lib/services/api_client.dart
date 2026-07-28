@@ -132,10 +132,12 @@ class ApiClient {
 
   static String formatE164(String phone) {
     final digits = phone.replaceAll(RegExp(r'\D'), '');
-    if (digits.length == 10) return '+1$digits';
-    if (digits.length == 11 && digits.startsWith('1')) return '+$digits';
     if (phone.startsWith('+')) return phone;
-    return '+1$digits';
+    if (digits.length == 10) return '+92$digits';
+    if (digits.length == 11 && digits.startsWith('0')) return '+92${digits.substring(1)}';
+    if (digits.length == 11 && digits.startsWith('1')) return '+$digits';
+    if (digits.length == 12 && digits.startsWith('92')) return '+$digits';
+    return '+92$digits';
   }
 
   dynamic _handleResponse(http.Response response) {

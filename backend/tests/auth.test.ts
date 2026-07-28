@@ -6,7 +6,10 @@ const app = createApp();
 
 describe('POST /api/auth/signup', () => {
   afterEach(async () => {
-    await prisma.user.deleteMany({
+    await prisma.client.deleteMany({
+      where: { email: { in: ['signup-test@example.com', 'race-test@example.com', 'signup-dup-phone@example.com'] } },
+    });
+    await prisma.worker.deleteMany({
       where: { email: { in: ['signup-test@example.com', 'race-test@example.com', 'signup-dup-phone@example.com'] } },
     });
   });
@@ -115,7 +118,8 @@ describe('POST /api/auth/login', () => {
   });
 
   afterEach(async () => {
-    await prisma.user.deleteMany({ where: { email: 'login-test@example.com' } });
+    await prisma.client.deleteMany({ where: { email: 'login-test@example.com' } });
+    await prisma.worker.deleteMany({ where: { email: 'login-test@example.com' } });
     await prisma.otpCode.deleteMany({ where: { phone: '+15555559002' } });
   });
 
@@ -139,7 +143,7 @@ describe('POST /api/auth/login', () => {
   });
 
   it('rejects login for a suspended account', async () => {
-    await prisma.user.update({ where: { email: 'login-test@example.com' }, data: { suspended: true } });
+    await prisma.client.update({ where: { email: 'login-test@example.com' }, data: { suspended: true } });
 
     const response = await request(app).post('/api/auth/login').send({
       email: 'login-test@example.com',

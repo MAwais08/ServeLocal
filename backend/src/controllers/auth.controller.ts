@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
+import { OAuth2Client } from 'google-auth-library';
 import { prisma } from '../lib/prisma';
 import { Prisma } from '@prisma/client';
 import { signToken } from '../utils/jwt';
@@ -7,6 +8,7 @@ import { signupSchema, loginSchema } from '../validators/auth.validators';
 import { z } from 'zod';
 import { requestOtp, confirmOtp } from '../services/otp.service';
 import { generatePasswordResetCode, validatePasswordResetCode } from '../services/password-reset.service';
+import { verifyFirebaseIdToken } from '../lib/firebase';
 
 export async function signup(req: Request, res: Response): Promise<void> {
   const parseResult = signupSchema.safeParse(req.body);
@@ -15,27 +17,60 @@ export async function signup(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const { email, password, fullName, phone } = parseResult.data;
+  const { email, password, fullName, phone, location, role } = parseResult.data;
 
-  const existingEmail = await prisma.user.findUnique({ where: { email } });
-  if (existingEmail) {
+  const existingClientEmail = await prisma.client.findUnique({ where: { email } });
+  const existingWorkerEmail = await prisma.worker.findUnique({ where: { email } });
+  if (existingClientEmail || existingWorkerEmail) {
     res.status(409).json({ error: 'An account with this email already exists' });
     return;
   }
 
-  const existingPhone = await prisma.user.findUnique({ where: { phone } });
-  if (existingPhone) {
+  const existingClientPhone = await prisma.client.findUnique({ where: { phone } });
+  const existingWorkerPhone = await prisma.worker.findUnique({ where: { phone } });
+  if (existingClientPhone || existingWorkerPhone) {
     res.status(409).json({ error: 'An account with this phone number already exists' });
     return;
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
+  const targetRole = role ?? 'CLIENT';
 
-  let user;
+  let userRecord: { id: string; email: string; fullName: string; phone: string | null; location: string | null; role: string };
+
   try {
-    user = await prisma.user.create({
-      data: { email, passwordHash, fullName, phone },
-    });
+    if (targetRole === 'WORKER') {
+      let defaultCategory = await prisma.category.findFirst();
+      if (!defaultCategory) {
+        defaultCategory = await prisma.category.create({
+          data: { name: 'General Plumbing', group: 'Home Improvement', icon: 'plumbing', sortOrder: 1, active: true },
+        });
+      }
+      const worker = await prisma.worker.create({
+        data: {
+          email,
+          passwordHash,
+          fullName,
+          phone,
+          location: location ?? null,
+          categoryId: defaultCategory.id,
+          trade: 'General Service',
+          visitFee: 0,
+        },
+      });
+      userRecord = { id: worker.id, email: worker.email, fullName: worker.fullName, phone: worker.phone, location: worker.location, role: 'WORKER' };
+    } else {
+      const client = await prisma.client.create({
+        data: {
+          email,
+          passwordHash,
+          fullName,
+          phone,
+          location: location ?? null,
+        },
+      });
+      userRecord = { id: client.id, email: client.email, fullName: client.fullName, phone: client.phone, location: client.location, role: 'CLIENT' };
+    }
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       res.status(409).json({ error: 'An account with this email or phone number already exists' });
@@ -46,11 +81,11 @@ export async function signup(req: Request, res: Response): Promise<void> {
 
   await requestOtp(phone);
 
-  const token = signToken({ userId: user.id, role: user.role });
+  const token = signToken({ userId: userRecord.id, role: userRecord.role });
 
   res.status(201).json({
     token,
-    user: { id: user.id, email: user.email, fullName: user.fullName, phone: user.phone, role: user.role },
+    user: userRecord,
   });
 }
 
@@ -63,28 +98,33 @@ export async function login(req: Request, res: Response): Promise<void> {
 
   const { email, password } = parseResult.data;
 
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) {
+  const client = await prisma.client.findUnique({ where: { email } });
+  const worker = client ? null : await prisma.worker.findUnique({ where: { email } });
+
+  const account = client || worker;
+  const role = client ? 'CLIENT' : 'WORKER';
+
+  if (!account) {
     res.status(401).json({ error: 'Invalid email or password' });
     return;
   }
 
-  const passwordMatches = await bcrypt.compare(password, user.passwordHash);
+  const passwordMatches = await bcrypt.compare(password, account.passwordHash);
   if (!passwordMatches) {
     res.status(401).json({ error: 'Invalid email or password' });
     return;
   }
 
-  if (user.suspended) {
+  if (account.suspended) {
     res.status(403).json({ error: 'This account has been suspended' });
     return;
   }
 
-  const token = signToken({ userId: user.id, role: user.role });
+  const token = signToken({ userId: account.id, role });
 
   res.status(200).json({
     token,
-    user: { id: user.id, email: user.email, fullName: user.fullName, role: user.role },
+    user: { id: account.id, email: account.email, fullName: account.fullName, phone: account.phone, location: account.location, role },
   });
 }
 
@@ -118,7 +158,8 @@ export async function verifyOtp(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  await prisma.user.updateMany({ where: { phone }, data: { phoneVerified: true } });
+  await prisma.client.updateMany({ where: { phone }, data: { phoneVerified: true } });
+  await prisma.worker.updateMany({ where: { phone }, data: { phoneVerified: true } });
 
   res.status(200).json({ message: 'Phone verified' });
 }
@@ -133,12 +174,20 @@ export async function requestPasswordReset(req: Request, res: Response): Promise
   }
 
   const { email } = parseResult.data;
-  const user = await prisma.user.findUnique({ where: { email } });
+  const client = await prisma.client.findUnique({ where: { email } });
+  const worker = client ? null : await prisma.worker.findUnique({ where: { email } });
+  const user = client || worker;
+
+  let resultInfo: { code: string; sentEmail: boolean } | null = null;
   if (user) {
-    await generatePasswordResetCode(email);
+    resultInfo = await generatePasswordResetCode(email);
   }
 
-  res.status(200).json({ message: 'If that email exists, a reset code has been sent' });
+  res.status(200).json({
+    message: 'If that email exists, a reset code has been sent',
+    codeSent: resultInfo?.sentEmail ?? false,
+    devCode: resultInfo?.sentEmail ? undefined : resultInfo?.code,
+  });
 }
 
 const passwordResetConfirmSchema = z.object({
@@ -163,7 +212,138 @@ export async function confirmPasswordReset(req: Request, res: Response): Promise
   }
 
   const passwordHash = await bcrypt.hash(newPassword, 10);
-  await prisma.user.updateMany({ where: { email }, data: { passwordHash } });
+  await prisma.client.updateMany({ where: { email }, data: { passwordHash } });
+  await prisma.worker.updateMany({ where: { email }, data: { passwordHash } });
 
   res.status(200).json({ message: 'Password updated' });
+}
+
+export async function verifyFirebaseTokenHandler(req: Request, res: Response): Promise<void> {
+  const { idToken } = req.body;
+  if (!idToken || typeof idToken !== 'string') {
+    res.status(400).json({ error: 'idToken string is required' });
+    return;
+  }
+  try {
+    const decoded = await verifyFirebaseIdToken(idToken);
+    res.status(200).json({
+      success: true,
+      phone: decoded.phone_number || '',
+      message: 'Phone verified successfully',
+    });
+  } catch (error) {
+    res.status(401).json({ error: 'Invalid or expired Firebase ID token' });
+  }
+}
+
+const googleOAuthClient = new OAuth2Client();
+
+interface GoogleProfile {
+  email: string;
+  name?: string;
+  picture?: string;
+}
+
+// Native Android/iOS send an idToken (verified offline against Google's signing keys).
+// google_sign_in_web's imperative signIn() can't reliably produce an idToken on web
+// (see google_sign_in_web's own signIn() doc comment), so web sends an OAuth accessToken
+// instead, verified by asking Google's own userinfo endpoint who it belongs to.
+async function resolveGoogleProfile(idToken?: string, accessToken?: string): Promise<GoogleProfile> {
+  if (idToken) {
+    const ticket = await googleOAuthClient.verifyIdToken({
+      idToken,
+      audience: process.env.GOOGLE_CLIENT_ID || undefined,
+    });
+    const payload = ticket.getPayload();
+    if (!payload || !payload.email) {
+      throw new Error('Invalid Google token payload');
+    }
+    return { email: payload.email, name: payload.name, picture: payload.picture };
+  }
+
+  const response = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!response.ok) {
+    throw new Error('Invalid Google access token');
+  }
+  const data = (await response.json()) as { email?: string; name?: string; picture?: string };
+  if (!data.email) {
+    throw new Error('Invalid Google userinfo response');
+  }
+  return { email: data.email, name: data.name, picture: data.picture };
+}
+
+export async function googleAuth(req: Request, res: Response): Promise<void> {
+  const { idToken, accessToken, role } = req.body;
+  const hasIdToken = typeof idToken === 'string' && idToken.length > 0;
+  const hasAccessToken = typeof accessToken === 'string' && accessToken.length > 0;
+  if (!hasIdToken && !hasAccessToken) {
+    res.status(400).json({ error: 'idToken or accessToken string is required' });
+    return;
+  }
+
+  try {
+    const { email, name, picture } = await resolveGoogleProfile(
+      hasIdToken ? idToken : undefined,
+      hasAccessToken ? accessToken : undefined,
+    );
+
+    const fullName = name || email.split('@')[0];
+    const avatarUrl = picture || null;
+    const targetRole = (role === 'WORKER' || role === 'pro') ? 'WORKER' : 'CLIENT';
+
+    let existingClient = await prisma.client.findUnique({ where: { email } });
+    let existingWorker = await prisma.worker.findUnique({ where: { email } });
+
+    let userRecord: { id: string; email: string; fullName: string; phone: string | null; location: string | null; role: string; avatarUrl?: string | null };
+
+    if (existingClient) {
+      if (avatarUrl && !existingClient.avatarUrl) {
+        existingClient = await prisma.client.update({ where: { id: existingClient.id }, data: { avatarUrl } });
+      }
+      userRecord = { id: existingClient.id, email: existingClient.email, fullName: existingClient.fullName, phone: existingClient.phone, location: existingClient.location, avatarUrl: existingClient.avatarUrl, role: 'CLIENT' };
+    } else if (existingWorker) {
+      if (avatarUrl && !existingWorker.avatarUrl) {
+        existingWorker = await prisma.worker.update({ where: { id: existingWorker.id }, data: { avatarUrl } });
+      }
+      userRecord = { id: existingWorker.id, email: existingWorker.email, fullName: existingWorker.fullName, phone: existingWorker.phone, location: existingWorker.location, avatarUrl: existingWorker.avatarUrl, role: 'WORKER' };
+    } else {
+      if (targetRole === 'WORKER') {
+        let defaultCategory = await prisma.category.findFirst();
+        if (!defaultCategory) {
+          defaultCategory = await prisma.category.create({
+            data: { name: 'General Service', group: 'General', icon: 'work', sortOrder: 1, active: true },
+          });
+        }
+        const newWorker = await prisma.worker.create({
+          data: {
+            email,
+            passwordHash: '',
+            fullName,
+            avatarUrl,
+            categoryId: defaultCategory.id,
+            trade: 'General Service',
+            visitFee: 0,
+          },
+        });
+        userRecord = { id: newWorker.id, email: newWorker.email, fullName: newWorker.fullName, phone: newWorker.phone, location: newWorker.location, avatarUrl: newWorker.avatarUrl, role: 'WORKER' };
+      } else {
+        const newClient = await prisma.client.create({
+          data: {
+            email,
+            passwordHash: '',
+            fullName,
+            avatarUrl,
+          },
+        });
+        userRecord = { id: newClient.id, email: newClient.email, fullName: newClient.fullName, phone: newClient.phone, location: newClient.location, avatarUrl: newClient.avatarUrl, role: 'CLIENT' };
+      }
+    }
+
+    const token = signToken({ userId: userRecord.id, role: userRecord.role });
+    res.status(200).json({ token, user: userRecord });
+  } catch (error: any) {
+    res.status(401).json({ error: error?.message || 'Failed to authenticate with Google' });
+  }
 }

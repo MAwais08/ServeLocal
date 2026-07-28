@@ -1,12 +1,27 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'app_routes.dart';
+import 'firebase_options.dart';
 import 'routes.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 
-void main() => runApp(const ServLocalApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    if (kDebugMode) {
+      await FirebaseAuth.instance.setSettings(appVerificationDisabledForTesting: true);
+    }
+  } catch (_) {}
+  runApp(const ServLocalApp());
+}
 
 /// ServLocal — local services marketplace. Zero commission, cash direct.
 class ServLocalApp extends StatelessWidget {

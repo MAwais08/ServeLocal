@@ -8,6 +8,18 @@ const startConversationSchema = z.object({
   otherUserId: z.string().uuid(),
 });
 
+async function getUserInfo(userId: string) {
+  const client = await prisma.client.findUnique({ where: { id: userId } });
+  if (client) {
+    return { id: client.id, fullName: client.fullName, avatarUrl: client.avatarUrl, trade: null };
+  }
+  const worker = await prisma.worker.findUnique({ where: { id: userId } });
+  if (worker) {
+    return { id: worker.id, fullName: worker.fullName, avatarUrl: worker.avatarUrl, trade: worker.trade };
+  }
+  return null;
+}
+
 export async function startConversation(req: AuthenticatedRequest, res: Response): Promise<void> {
   const userId = req.user?.userId;
   if (!userId) {
@@ -28,25 +40,12 @@ export async function startConversation(req: AuthenticatedRequest, res: Response
     return;
   }
 
-  if (req.user?.role === 'ADMIN') {
-    res.status(400).json({ error: 'Admin accounts cannot participate in chat conversations' });
-    return;
-  }
-
-  const otherUser = await prisma.user.findUnique({ where: { id: otherUserId }, select: { id: true, role: true } });
+  const otherUser = await getUserInfo(otherUserId);
   if (!otherUser) {
     res.status(404).json({ error: 'User not found' });
     return;
   }
 
-  if (otherUser.role === 'ADMIN') {
-    res.status(400).json({ error: 'Admin accounts cannot participate in chat conversations' });
-    return;
-  }
-
-  // Conversations are undirected: sorting the pair into a canonical order
-  // before the upsert is what makes the unique constraint work regardless of
-  // which participant calls this endpoint first.
   const [participantOneId, participantTwoId] = [userId, otherUserId].sort();
 
   const conversation = await prisma.conversation.upsert({
@@ -68,29 +67,19 @@ export async function listConversations(req: AuthenticatedRequest, res: Response
   const conversations = await prisma.conversation.findMany({
     where: { OR: [{ participantOneId: userId }, { participantTwoId: userId }] },
     include: {
-      participantOne: {
-        select: { id: true, fullName: true, avatarUrl: true, workerProfile: { select: { trade: true } } },
-      },
-      participantTwo: {
-        select: { id: true, fullName: true, avatarUrl: true, workerProfile: { select: { trade: true } } },
-      },
       messages: { orderBy: { createdAt: 'desc' }, take: 1, include: { jobOffer: true, appointmentRequest: true } },
       _count: { select: { messages: { where: { senderId: { not: userId }, readAt: null } } } },
     },
   });
 
-  const result = conversations
-    .map((c) => {
-      const other = c.participantOneId === userId ? c.participantTwo : c.participantOne;
+  const result = await Promise.all(
+    conversations.map(async (c) => {
+      const otherId = c.participantOneId === userId ? c.participantTwoId : c.participantOneId;
+      const other = (await getUserInfo(otherId)) ?? { id: otherId, fullName: 'User', avatarUrl: null, trade: null };
       const lastMessage = c.messages[0] ?? null;
       return {
         id: c.id,
-        otherParticipant: {
-          id: other.id,
-          fullName: other.fullName,
-          avatarUrl: other.avatarUrl,
-          trade: other.workerProfile?.trade ?? null,
-        },
+        otherParticipant: other,
         lastMessage: lastMessage
           ? {
               content: lastMessage.content,
@@ -105,10 +94,12 @@ export async function listConversations(req: AuthenticatedRequest, res: Response
         sortKey: (lastMessage ? lastMessage.createdAt : c.createdAt).getTime(),
       };
     })
-    .sort((a, b) => b.sortKey - a.sortKey)
-    .map(({ sortKey, ...rest }) => rest);
+  );
 
-  res.status(200).json({ conversations: result });
+  result.sort((a, b) => b.sortKey - a.sortKey);
+  const formatted = result.map(({ sortKey, ...rest }) => rest);
+
+  res.status(200).json({ conversations: formatted });
 }
 
 export async function listMessages(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -134,9 +125,6 @@ export async function listMessages(req: AuthenticatedRequest, res: Response): Pr
   const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
   const limit = Math.min(100, Math.max(1, Math.floor(Number(req.query.limit) || 50)));
 
-  // Page 1 returns the most recent `limit` messages; higher pages walk
-  // further back in history. Each page is reversed to ascending order so
-  // the client can render it top-to-bottom without re-sorting.
   const messages = await prisma.message.findMany({
     where: { conversationId: id },
     orderBy: { createdAt: 'desc' },

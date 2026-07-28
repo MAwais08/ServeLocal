@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/nav_bars.dart';
+import '../../widgets/sl_location_card.dart';
 
 /// 01 — Home.
 class HomeScreen extends StatelessWidget {
@@ -21,7 +22,7 @@ class HomeScreen extends StatelessWidget {
         body: Stack(
           children: [
             ListView(
-              padding: const EdgeInsets.only(bottom: 110),
+              padding: const EdgeInsets.only(bottom: 130),
               children: [
                 _header(context),
                 Transform.translate(
@@ -59,7 +60,7 @@ class HomeScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _emergencyCard(),
+                      _emergencyCard(context),
                       const SizedBox(height: 22),
                       const SLSectionHeader('Most booked this week'),
                       const SizedBox(height: 12),
@@ -96,13 +97,31 @@ class HomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.location_on_outlined, size: 13, color: Colors.white),
-                    const SizedBox(width: 6),
-                    Text('San Francisco, 94105',
-                        style: SL.manrope(12.5, color: Colors.white.withValues(alpha: .8))),
-                  ],
+                GestureDetector(
+                  onTap: () {
+                    showLocationModalSheet(
+                      context,
+                      initialLocation: 'San Francisco, 94105',
+                      onSelected: (loc) {},
+                    );
+                  },
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.location_on_outlined, size: 14, color: Colors.white),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          'San Francisco, 94105',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: SL.manrope(12.5, color: Colors.white.withValues(alpha: .9), weight: FontWeight.w600),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Colors.white70),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text('Hi ${context.watch<SessionState>().greetingName},\nwhat needs fixing?',
@@ -248,7 +267,7 @@ class HomeScreen extends StatelessWidget {
               color: SL.teal.withValues(alpha: .1),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.description_outlined, size: 20, color: SL.teal),
+            child: const Icon(Icons.post_add_rounded, size: 20, color: SL.teal),
           ),
           const SizedBox(width: 13),
           Expanded(
@@ -301,7 +320,18 @@ class HomeScreen extends StatelessWidget {
                 children: [
                   Stack(
                     children: [
-                      const SLPhotoPlaceholder(height: 96),
+                      Container(
+                        height: 96,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          gradient: pro.gradient,
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          pro.initials,
+                          style: SL.sora(28, weight: FontWeight.w800, color: Colors.white),
+                        ),
+                      ),
                       Positioned(
                         top: 8,
                         left: 8,
@@ -357,9 +387,10 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _emergencyCard() {
+  Widget _emergencyCard(BuildContext context) {
     return SLCard(
       padding: const EdgeInsets.all(14),
+      onTap: () => Navigator.pushNamed(context, Routes.explore),
       child: Row(
         children: [
           Container(

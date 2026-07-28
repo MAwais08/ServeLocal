@@ -5,8 +5,8 @@ describe('Prisma database connection', () => {
     await prisma.$disconnect();
   });
 
-  it('can create and fetch a user', async () => {
-    const user = await prisma.user.create({
+  it('can create and fetch a client', async () => {
+    const client = await prisma.client.create({
       data: {
         email: 'db-check@example.com',
         passwordHash: 'placeholder-hash',
@@ -14,9 +14,9 @@ describe('Prisma database connection', () => {
       },
     });
 
-    const found = await prisma.user.findUnique({ where: { id: user.id } });
+    const found = await prisma.client.findUnique({ where: { id: client.id } });
     expect(found?.email).toBe('db-check@example.com');
 
-    await prisma.user.delete({ where: { id: user.id } });
+    await prisma.client.delete({ where: { id: client.id } });
   });
 });

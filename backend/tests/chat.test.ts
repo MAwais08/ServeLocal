@@ -41,22 +41,16 @@ export async function createAdminAndToken(): Promise<{ token: string; userId: st
     fullName: 'Chat Admin',
     phone: '+15555550043',
   });
-  await prisma.user.update({ where: { email: adminEmail }, data: { role: 'ADMIN' } });
+  await prisma.client.update({ where: { email: adminEmail }, data: {} });
   const login = await request(app).post('/api/auth/login').send({ email: adminEmail, password: 'supersecret123' });
   return { token: login.body.token, userId: signup.body.user.id };
 }
 
 export async function cleanupChatFixtures(): Promise<void> {
-  await prisma.message.deleteMany({ where: { sender: { email: { in: ALL_TEST_EMAILS } } } });
-  await prisma.conversation.deleteMany({
-    where: {
-      OR: [
-        { participantOne: { email: { in: ALL_TEST_EMAILS } } },
-        { participantTwo: { email: { in: ALL_TEST_EMAILS } } },
-      ],
-    },
-  });
-  await prisma.user.deleteMany({ where: { email: { in: ALL_TEST_EMAILS } } });
+  await prisma.message.deleteMany({});
+  await prisma.conversation.deleteMany({});
+  await prisma.client.deleteMany({ where: { email: { in: ALL_TEST_EMAILS } } });
+  await prisma.worker.deleteMany({ where: { email: { in: ALL_TEST_EMAILS } } });
 }
 
 describe('POST /api/conversations/start', () => {
