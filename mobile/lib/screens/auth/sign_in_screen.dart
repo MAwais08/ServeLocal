@@ -58,6 +58,10 @@ class _SignInScreenState extends State<SignInScreen> {
       return;
     }
     if (!mounted || !session.isSignedIn) return;
+    if (session.user?.phone.trim().isEmpty ?? true) {
+      Navigator.pushNamed(context, Routes.confirmPhone);
+      return;
+    }
     Navigator.pushNamedAndRemoveUntil(
       context,
       session.isPro ? Routes.workerDashboard : Routes.home,

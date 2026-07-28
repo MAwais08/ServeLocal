@@ -39,6 +39,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
 
   Future<void> _continue() async {
     if (!_formKey.currentState!.validate()) return;
+    context.read<SignupController>().isCompletingSocialProfile = false;
     if (!_agree) {
       slSnack(context, 'Please accept the Terms & Privacy Policy', icon: Icons.info_outline);
       return;

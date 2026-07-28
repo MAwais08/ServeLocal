@@ -72,6 +72,7 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
   // Step 1: Account Details -> Verify Phone
   void _continueStep1() {
     if (!_step1FormKey.currentState!.validate()) return;
+    context.read<SignupController>().isCompletingSocialProfile = false;
     if (!_agree) {
       slSnack(context, 'Please accept the Terms of Service & Privacy Policy', icon: Icons.info_outline);
       return;
