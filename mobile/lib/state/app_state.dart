@@ -178,6 +178,7 @@ class CatalogController extends ChangeNotifier {
 class SignupController extends ChangeNotifier {
   final AuthService _auth = AuthService();
   final SignupDraft draft = SignupDraft();
+  bool isCompletingSocialProfile = false;
 
   void toggleCategory(String label) {
     draft.categories.contains(label) ? draft.categories.remove(label) : draft.categories.add(label);

@@ -15,4 +15,11 @@ void main() {
     expect(session.user, isNull);
     expect(session.errorMessage, isNull);
   });
+
+  test('SignupController defaults isCompletingSocialProfile to false and can be toggled', () {
+    final signup = SignupController();
+    expect(signup.isCompletingSocialProfile, isFalse);
+    signup.isCompletingSocialProfile = true;
+    expect(signup.isCompletingSocialProfile, isTrue);
+  });
 }

@@ -169,6 +169,13 @@ class AuthService {
     } catch (_) {}
   }
 
+  Future<void> attachVerifiedPhone({required String phone, String? firebaseIdToken}) async {
+    await _api.patch('/users/me', {
+      'phone': phone,
+      if (firebaseIdToken != null) 'firebaseIdToken': firebaseIdToken,
+    });
+  }
+
   Future<String?> uploadAvatar(List<int> bytes) async {
     try {
       final token = await _storage.getToken();
