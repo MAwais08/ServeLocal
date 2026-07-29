@@ -37,14 +37,27 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
     final session = context.read<SessionState>();
     setState(() => _busy = true);
     try {
-      final user = await signup.submit(session.role);
-      if (!mounted) return;
-      session.adopt(user);
-      if (signup.draft.avatarBytes != null) {
-        await AuthService().uploadAvatar(signup.draft.avatarBytes!);
-      }
-      if (signup.draft.location.trim().isNotEmpty) {
-        await session.updateLocation(signup.draft.location.trim());
+      if (signup.isCompletingSocialProfile) {
+        if (signup.draft.avatarBytes != null) {
+          await AuthService().uploadAvatar(signup.draft.avatarBytes!);
+        }
+        if (signup.draft.location.trim().isNotEmpty) {
+          await session.updateLocation(signup.draft.location.trim());
+        }
+        final refreshed = await AuthService().fetchCurrentUser();
+        if (!mounted) return;
+        if (refreshed != null) session.adopt(refreshed);
+        signup.isCompletingSocialProfile = false;
+      } else {
+        final user = await signup.submit(session.role);
+        if (!mounted) return;
+        session.adopt(user);
+        if (signup.draft.avatarBytes != null) {
+          await AuthService().uploadAvatar(signup.draft.avatarBytes!);
+        }
+        if (signup.draft.location.trim().isNotEmpty) {
+          await session.updateLocation(signup.draft.location.trim());
+        }
       }
       if (!mounted) return;
       Navigator.pushNamedAndRemoveUntil(context, Routes.home, (route) => false);
@@ -63,6 +76,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
   @override
   Widget build(BuildContext context) {
     final signup = context.watch<SignupController>();
+    final session = context.watch<SessionState>();
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -145,17 +159,19 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                                   ),
                                   child: signup.draft.avatarBytes != null
                                       ? Image.memory(signup.draft.avatarBytes!, fit: BoxFit.cover)
-                                      : Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            const Icon(Icons.person_add_alt_1_rounded, size: 28, color: SL.teal),
-                                            const SizedBox(height: 3),
-                                            Text(
-                                              'Add photo',
-                                              style: SL.manrope(10, weight: FontWeight.w800, color: SL.teal),
-                                            ),
-                                          ],
-                                        ),
+                                      : (session.user?.avatarUrl != null
+                                          ? Image.network(session.user!.avatarUrl!, fit: BoxFit.cover)
+                                          : Column(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                const Icon(Icons.person_add_alt_1_rounded, size: 28, color: SL.teal),
+                                                const SizedBox(height: 3),
+                                                Text(
+                                                  'Add photo',
+                                                  style: SL.manrope(10, weight: FontWeight.w800, color: SL.teal),
+                                                ),
+                                              ],
+                                            )),
                                 ),
                               ),
                               Positioned(
