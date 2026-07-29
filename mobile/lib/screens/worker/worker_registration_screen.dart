@@ -128,15 +128,26 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
       await AuthService().uploadGovId(verification.idDoc!);
       await AuthService().uploadInsuranceDoc(verification.insuranceDoc!);
 
-      session.adopt(signup.draft.toUser(UserRole.pro));
+      await _adoptFinalUser(signup, session);
       if (!mounted) return;
       FocusScope.of(context).unfocus();
       Navigator.pushNamed(context, Routes.workerPlan);
     } catch (e) {
       if (!mounted) return;
       slSnack(context, 'Notice: Worker profile setup complete', icon: Icons.info_outline);
-      session.adopt(signup.draft.toUser(UserRole.pro));
+      await _adoptFinalUser(signup, session);
+      if (!mounted) return;
       Navigator.pushNamed(context, Routes.workerPlan);
+    }
+  }
+
+  Future<void> _adoptFinalUser(SignupController signup, SessionState session) async {
+    if (signup.isCompletingSocialProfile) {
+      final refreshed = await AuthService().fetchCurrentUser();
+      if (refreshed != null) session.adopt(refreshed);
+      signup.isCompletingSocialProfile = false;
+    } else {
+      session.adopt(signup.draft.toUser(UserRole.pro));
     }
   }
 
@@ -355,6 +366,7 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
   Widget _buildStep3View() {
     final signup = context.watch<SignupController>();
     final verification = context.watch<VerificationController>();
+    final session = context.watch<SessionState>();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 26),
@@ -407,12 +419,14 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
                         ),
                         child: signup.draft.avatarBytes != null
                             ? Image.memory(signup.draft.avatarBytes!, fit: BoxFit.cover)
-                            : Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(Icons.person_rounded, size: 42, color: SL.teal),
-                                ],
-                              ),
+                            : (session.user?.avatarUrl != null
+                                ? Image.network(session.user!.avatarUrl!, fit: BoxFit.cover)
+                                : Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.person_rounded, size: 42, color: SL.teal),
+                                    ],
+                                  )),
                       ),
                     ),
                     Positioned(
