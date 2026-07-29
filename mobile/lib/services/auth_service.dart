@@ -198,7 +198,7 @@ class AuthService {
   Future<AppUser> socialSignIn({required String provider, required UserRole role}) async {
     final name = provider == 'apple' ? 'Alex Rivera' : 'Sam Carter';
     final email = '${name.toLowerCase().replaceAll(' ', '.')}@$provider.example.com';
-    return AppUser(name: name, email: email, role: role);
+    return AppUser(name: name, email: email, phone: '+15555550100', role: role);
   }
 
   Future<Map<String, dynamic>> createWorkerProfile({
