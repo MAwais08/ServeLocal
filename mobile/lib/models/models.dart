@@ -286,6 +286,7 @@ class ServiceGig {
     this.workerBio = 'Licensed Master Professional with 10+ years experience in emergency local repairs.',
     this.viewsCount = 142,
     this.bookingsCount = 28,
+    this.photos = const [],
   });
 
   final String id;
@@ -305,6 +306,7 @@ class ServiceGig {
   final String workerBio;
   int viewsCount;
   int bookingsCount;
+  List<Uint8List> photos;
 }
 
 /// The kinds of content that can appear in a chat thread — a plain text

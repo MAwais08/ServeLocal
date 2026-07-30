@@ -213,7 +213,7 @@ class PastBooking {
 
 class Review {
   const Review(this.name, this.initials, this.gradient, this.rating, this.when, this.text,
-      [this.tags = const []]);
+      {this.tags = const [], required this.workerName});
   final String name;
   final String initials;
   final Gradient gradient;
@@ -221,6 +221,7 @@ class Review {
   final String when;
   final String text;
   final List<String> tags;
+  final String workerName;
 }
 
 abstract final class MockData {
@@ -707,22 +708,22 @@ abstract final class MockData {
   static const reviews = [
     Review('Jenna Torres', 'JT', SL.avatarOrange, 5, '2 days ago',
         'Showed up early, fixed our kitchen leak in 30 minutes, and cleaned up after. Paid in cash — no fees, no surprises.',
-        ['On time', 'Tidy']),
+        tags: ['On time', 'Tidy'], workerName: 'Marcus Johnson'),
     Review('Robert Kim', 'RK', SL.avatarBlue, 5, '1 week ago',
         'Replaced our water heater the same day. Fair quote, no upsell — exactly what he said it would cost.',
-        ['Fair price', 'Fast']),
+        tags: ['Fair price', 'Fast'], workerName: 'Marcus Johnson'),
     Review('Maria Garcia', 'MG', SL.avatarPink, 4, '2 weeks ago',
         'Good work on the bathroom sink. Ran a little late but messaged me well ahead of time.',
-        ['Communicative']),
+        tags: ['Communicative'], workerName: 'Marcus Johnson'),
     Review('Tom Bradley', 'TB', SL.avatarGreen, 5, '3 weeks ago',
         'Emergency pipe burst near midnight — arrived within the hour and sorted it. A total lifesaver.',
-        ['Emergency', 'Reliable']),
+        tags: ['Emergency', 'Reliable'], workerName: 'Marcus Johnson'),
     Review('Lisa Moore', 'LM', SL.avatarPurple, 5, 'last month',
         'Professional and friendly. Explained every step clearly before starting the job.',
-        ['Professional']),
+        tags: ['Professional'], workerName: 'Sarah Chen'),
     Review('Dana Price', 'DP', SL.avatarTeal, 4, 'last month',
         'Solid job installing the new faucet. Clean finish — would happily book again.',
-        ['Quality work']),
+        tags: ['Quality work'], workerName: 'Daniel Park'),
   ];
 
   // Per-period earnings breakdowns (This Week / This Month / All Time).
@@ -769,6 +770,7 @@ abstract final class MockData {
       workerAvatar: 'MJ',
       workerRating: 4.9,
       reviewCount: 127,
+      workerId: 'pro-1',
       workerBio: 'Master Plumber with 10+ years Bay Area experience. Specialized in rapid emergency repairs, water heaters, and pipe re-piping.',
       viewsCount: 284,
       bookingsCount: 42,
@@ -791,6 +793,7 @@ abstract final class MockData {
       workerAvatar: 'MJ',
       workerRating: 4.9,
       reviewCount: 127,
+      workerId: 'pro-1',
       workerBio: 'Master Plumber with 10+ years Bay Area experience.',
       viewsCount: 198,
       bookingsCount: 19,
@@ -812,6 +815,7 @@ abstract final class MockData {
       workerAvatar: 'SC',
       workerRating: 5.0,
       reviewCount: 88,
+      workerId: 'pro-4',
       workerBio: 'Certified Journeyman Electrician. Specialized in home automation, breaker panels, and safety inspections.',
       viewsCount: 165,
       bookingsCount: 23,
@@ -833,6 +837,7 @@ abstract final class MockData {
       workerAvatar: 'TR',
       workerRating: 5.0,
       reviewCount: 143,
+      workerId: 'pro-10',
       workerBio: 'Certified Appliance Repair Specialist with 12+ years experience servicing all major domestic & imported brands.',
       viewsCount: 312,
       bookingsCount: 56,
@@ -855,6 +860,7 @@ abstract final class MockData {
       workerAvatar: 'AW',
       workerRating: 4.8,
       reviewCount: 94,
+      workerId: 'pro-3',
       workerBio: 'Professional Home & Office Detailer. Eco-friendly products, meticulous eye for detail, and guaranteed satisfaction.',
       viewsCount: 220,
       bookingsCount: 38,
@@ -876,6 +882,7 @@ abstract final class MockData {
       workerAvatar: 'CR',
       workerRating: 4.9,
       reviewCount: 112,
+      workerId: 'pro-11',
       workerBio: 'EPA Certified HVAC Technician. Heating & cooling optimization, emergency AC fixes, and ductwork maintenance.',
       viewsCount: 185,
       bookingsCount: 29,
