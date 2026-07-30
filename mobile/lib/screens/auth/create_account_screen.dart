@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/models.dart';
 import '../../routes.dart';
 import '../../services/api_client.dart';
+import '../../services/auth_service.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../utils/validators.dart';
@@ -26,6 +28,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   final _phone = TextEditingController();
   final _password = TextEditingController();
   bool _agree = true;
+  bool _busy = false;
   String? _errorMessage;
 
   @override
@@ -44,8 +47,19 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       slSnack(context, 'Please accept the Terms & Privacy Policy', icon: Icons.info_outline);
       return;
     }
-    setState(() => _errorMessage = null);
+    setState(() {
+      _errorMessage = null;
+      _busy = true;
+    });
     try {
+      await AuthService().checkAvailability(
+        email: _email.text.trim(),
+        phone: _phone.text.trim(),
+        role: UserRole.client,
+      );
+      if (!mounted) return;
+      setState(() => _busy = false);
+
       final draft = context.read<SignupController>().draft;
       draft.name = _name.text.trim();
       draft.email = _email.text.trim();
@@ -55,11 +69,17 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       Navigator.pushNamed(context, Routes.verifyPhone);
     } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() => _errorMessage = e.message);
+      setState(() {
+        _errorMessage = e.message;
+        _busy = false;
+      });
       slSnack(context, e.message, icon: Icons.error_outline);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _errorMessage = e.toString());
+      setState(() {
+        _errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+        _busy = false;
+      });
       slSnack(context, e.toString(), icon: Icons.error_outline);
     }
   }
@@ -221,7 +241,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    SLPrimaryButton('Continue', onTap: _continue),
+                    SLPrimaryButton('Continue', loading: _busy, onTap: _busy ? null : _continue),
                     const SizedBox(height: 18),
                     Center(
                       child: Text.rich(

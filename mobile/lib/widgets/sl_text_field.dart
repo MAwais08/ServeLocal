@@ -309,34 +309,52 @@ class SLOtpFieldState extends State<SLOtpField> {
                   ]
                 : null),
       ),
-      child: TextField(
-        controller: _controllers[i],
-        focusNode: _nodes[i],
-        autofocus: i == 0,
-        textAlign: TextAlign.center,
-        keyboardType: TextInputType.number,
-        maxLength: 1,
-        cursorColor: SL.teal,
-        cursorWidth: 2.2,
-        style: SL.sora(22, weight: FontWeight.w800, color: SL.ink),
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        onChanged: (v) => _onChanged(i, v),
-        decoration: InputDecoration(
-          counterText: '',
-          filled: false,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(
-              color: isFilled ? SL.tealDark : SL.border,
-              width: isFilled ? 1.4 : 1.2,
+      child: Focus(
+        // TextField.onChanged never fires for a backspace press when the box is
+        // already empty (there's nothing to delete), so the existing focus-back
+        // logic in _onChanged never runs for that case — handle the raw key here.
+        onKeyEvent: (node, event) {
+          if (event is KeyDownEvent &&
+              event.logicalKey == LogicalKeyboardKey.backspace &&
+              _controllers[i].text.isEmpty &&
+              i > 0) {
+            _controllers[i - 1].clear();
+            _nodes[i - 1].requestFocus();
+            widget.onChanged?.call(code);
+            setState(() {});
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: TextField(
+          controller: _controllers[i],
+          focusNode: _nodes[i],
+          autofocus: i == 0,
+          textAlign: TextAlign.center,
+          keyboardType: TextInputType.number,
+          maxLength: 1,
+          cursorColor: SL.teal,
+          cursorWidth: 2.2,
+          style: SL.sora(22, weight: FontWeight.w800, color: SL.ink),
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          onChanged: (v) => _onChanged(i, v),
+          decoration: InputDecoration(
+            counterText: '',
+            filled: false,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(
+                color: isFilled ? SL.tealDark : SL.border,
+                width: isFilled ? 1.4 : 1.2,
+              ),
             ),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(
-              color: SL.teal,
-              width: 2.0,
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(
+                color: SL.teal,
+                width: 2.0,
+              ),
             ),
           ),
         ),

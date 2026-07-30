@@ -84,7 +84,7 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
             ),
             const Align(
               alignment: Alignment.bottomCenter,
-              child: WorkerNavBar(active: WorkerTab.jobs),
+              child: WorkerNavBar(active: WorkerTab.gigs),
             ),
           ],
         ),

@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/mock_data.dart';
 import '../../models/models.dart';
+import '../../routes.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
-import '../../widgets/sl_text_field.dart';
+import '../../widgets/nav_bars.dart';
 
-/// W — Worker · Services & Pricing. The service list, visit fee and the
-/// add-service form are all live state.
+enum WorkerGigsTab { listedGigs, bookingRequests }
+enum BookingFilterStatus { all, pending, confirmed, completed }
+
+/// W — Worker · Services & Pricing (My Gigs Tab).
+/// High-converting Fiverr-seller style Gig Management Hub matching Client Explore layout.
 class ServicesPricingScreen extends StatefulWidget {
   const ServicesPricingScreen({super.key});
 
@@ -16,206 +21,86 @@ class ServicesPricingScreen extends StatefulWidget {
 }
 
 class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
-  final _visitFee = TextEditingController(text: '75');
-  final _newName = TextEditingController();
-  final _newPrice = TextEditingController();
-  final _newDesc = TextEditingController();
-  final List<PricedService> _services = [
-    PricedService('Leak & pipe repair', r'from $95'),
-    PricedService('Water heater install', r'from $280'),
-    PricedService('Drain unclogging', r'from $120'),
-  ];
+  WorkerGigsTab _currentTab = WorkerGigsTab.listedGigs;
+  BookingFilterStatus _selectedBookingFilter = BookingFilterStatus.all;
+  String? _filteredGigTitle;
+
+  late List<ServiceGig> _myGigs;
+  late List<Booking> _bookingRequests;
 
   @override
-  void dispose() {
-    _visitFee.dispose();
-    _newName.dispose();
-    _newPrice.dispose();
-    _newDesc.dispose();
-    super.dispose();
-  }
-
-  void _add() {
-    final name = _newName.text.trim();
-    final price = _newPrice.text.trim();
-    if (name.isEmpty || price.isEmpty) {
-      slSnack(context, 'Add a service name and price', icon: Icons.info_outline);
-      return;
-    }
-    setState(() {
-      _services.add(PricedService(name, 'from \$$price'));
-      _newName.clear();
-      _newPrice.clear();
-      _newDesc.clear();
-    });
-    FocusScope.of(context).unfocus();
-    slSnack(context, '"$name" added');
+  void initState() {
+    super.initState();
+    _myGigs = List.from(MockData.mockGigs);
+    _bookingRequests = [
+      Booking(
+        ref: '#SL-2026-8801',
+        pro: MockData.pros.first,
+        service: 'Emergency Pipe Leak & Burst Repair',
+        dateLabel: 'Today, 2:30 PM',
+        timeLabel: '2:30 PM',
+        address: '742 Evergreen Terrace, San Francisco',
+        total: 95,
+        status: BookingStatus.pending,
+        description: 'Water leak under kitchen sink getting worse. Need urgent repair.',
+        clientName: 'Sarah Jenkins',
+        clientInitials: 'SJ',
+      ),
+      Booking(
+        ref: '#SL-2026-8802',
+        pro: MockData.pros.first,
+        service: 'Tankless Water Heater Installation & Upgrade',
+        dateLabel: 'Tomorrow, 10:00 AM',
+        timeLabel: '10:00 AM',
+        address: '1044 Market St, Apt 4B, San Francisco',
+        total: 280,
+        status: BookingStatus.confirmed,
+        description: 'Old water heater replacement. New unit ready on-site.',
+        clientName: 'Jenna Torres',
+        clientInitials: 'JT',
+      ),
+      Booking(
+        ref: '#SL-2026-8803',
+        pro: MockData.pros.first,
+        service: 'Main Drain & Sewer Line Unclogging',
+        dateLabel: 'Jul 30, 9:00 AM',
+        timeLabel: '9:00 AM',
+        address: '520 Mission St, San Francisco',
+        total: 120,
+        status: BookingStatus.pending,
+        description: 'Main bathroom drain backed up.',
+        clientName: 'David Miller',
+        clientInitials: 'DM',
+      ),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
+    final activeCount = _myGigs.where((g) => g.isActive).length;
+    final pendingCount = _bookingRequests.where((b) => b.status == BookingStatus.pending).length;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        body: Column(
+        body: Stack(
           children: [
-            const SLHeader(title: 'Services & Pricing'),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
-                children: [
-                  const SLFieldLabel('Visit Fee', trailing: '(charged to see the job)'),
-                  SLCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
-                    child: Row(
-                      children: [
-                        Text(r'$', style: SL.sora(16, weight: FontWeight.w800, color: SL.teal)),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: SLTextField(
-                            controller: _visitFee,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                            fill: Colors.white,
-                          ),
-                        ),
-                        const Icon(Icons.edit_outlined, size: 17, color: SL.hint),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      const Expanded(child: SLSectionLabel('Your services')),
-                      SLBadge('${_services.length} active'),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  if (_services.isEmpty)
-                    Text('No services yet — add one below.', style: SL.manrope(13, color: SL.hint))
-                  else
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: SL.cardShadow,
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < _services.length; i++)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-                              decoration: BoxDecoration(
-                                border: i == _services.length - 1
-                                    ? null
-                                    : const Border(bottom: BorderSide(color: SL.divider)),
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(_services[i].name,
-                                        style: SL.manrope(13.5, weight: FontWeight.w700)),
-                                  ),
-                                  Text(_services[i].price,
-                                      style: SL.manrope(13, weight: FontWeight.w800, color: SL.teal)),
-                                  const SizedBox(width: 14),
-                                  GestureDetector(
-                                    onTap: () => _edit(i),
-                                    child: const Icon(Icons.edit_outlined, size: 15, color: SL.hint),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  GestureDetector(
-                                    onTap: () => setState(() => _services.removeAt(i)),
-                                    child: const Icon(Icons.delete_outline_rounded, size: 16, color: SL.hint),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: 18),
-                  SLCard(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('New Service', style: SL.sora(14.5)),
-                        const SizedBox(height: 13),
-                        const SLFieldLabel('Service name'),
-                        SLTextField(
-                          controller: _newName,
-                          hint: 'e.g. Garbage disposal install',
-                          textCapitalization: TextCapitalization.sentences,
-                          fill: SL.bgSubtle,
-                        ),
-                        const SizedBox(height: 12),
-                        const SLFieldLabel('Starting price'),
-                        SLTextField(
-                          controller: _newPrice,
-                          prefixText: '\$ ',
-                          hint: '150',
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                          fill: SL.bgSubtle,
-                        ),
-                        const SizedBox(height: 12),
-                        const SLFieldLabel('Description'),
-                        SLTextField(
-                          controller: _newDesc,
-                          hint: "Briefly describe what's included…",
-                          maxLines: 2,
-                          fill: SL.bgSubtle,
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: () {
-                                  _newName.clear();
-                                  _newPrice.clear();
-                                  _newDesc.clear();
-                                  FocusScope.of(context).unfocus();
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 11),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    border: Border.all(color: SL.border, width: 1.4),
-                                    borderRadius: BorderRadius.circular(11),
-                                  ),
-                                  child: Text('Cancel', style: SL.sora(13, color: SL.label)),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: _add,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 12),
-                                  alignment: Alignment.center,
-                                  decoration:
-                                      BoxDecoration(color: SL.teal, borderRadius: BorderRadius.circular(11)),
-                                  child: Text('Add', style: SL.sora(13, color: Colors.white)),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  SLPrimaryButton('Save Changes',
-                      onTap: () {
-                        slSnack(context, 'Services & pricing saved');
-                        Navigator.maybePop(context);
-                      }),
-                ],
-              ),
+            Column(
+              children: [
+                // Top Header matching Client Explore layout (Pill switch inside header + Create Gig action bar)
+                _buildHeader(context, pendingCount),
+
+                // Main Tab Content
+                Expanded(
+                  child: _currentTab == WorkerGigsTab.listedGigs
+                      ? _buildListedGigsTab(activeCount)
+                      : _buildBookingRequestsTab(),
+                ),
+              ],
+            ),
+            const Align(
+              alignment: Alignment.bottomCenter,
+              child: WorkerNavBar(active: WorkerTab.gigs),
             ),
           ],
         ),
@@ -223,47 +108,1009 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
     );
   }
 
-  Future<void> _edit(int i) async {
-    final nameCtl = TextEditingController(text: _services[i].name);
-    final priceCtl = TextEditingController(text: _services[i].price.replaceAll(RegExp(r'[^0-9]'), ''));
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text('Edit service', style: SL.sora(16)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
+  // --- HEADER WITH TOGGLE SWITCH INSIDE HEADER + CREATE GIG BAR (MATCHING CLIENT EXPLORE!) ---
+  Widget _buildHeader(BuildContext context, int pendingCount) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: SL.headerGradient,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 14, 22, 18),
+          child: Column(
+            children: [
+              // Row 1: Title & Segmented Toggle Switch inside header (Matching Client Explore)
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('My Service Gigs',
+                            style: SL.sora(20, weight: FontWeight.w800, color: Colors.white)),
+                        const SizedBox(height: 2),
+                        Text('Manage gigs & client bookings',
+                            style: SL.manrope(12, color: Colors.white.withValues(alpha: .85))),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Segmented Toggle Switch inside Header
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .18),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.white.withValues(alpha: .25)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _headerTabButton(
+                        title: 'My Listed Gigs',
+                        isSelected: _currentTab == WorkerGigsTab.listedGigs,
+                        onTap: () => setState(() {
+                          _currentTab = WorkerGigsTab.listedGigs;
+                          _filteredGigTitle = null;
+                        }),
+                      ),
+                    ),
+                    Expanded(
+                      child: _headerTabButton(
+                        title: 'Client Bookings',
+                        isSelected: _currentTab == WorkerGigsTab.bookingRequests,
+                        onTap: () => setState(() => _currentTab = WorkerGigsTab.bookingRequests),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Row 2: "+ Create New Service Gig" Action Bar (Positioned where search bar is on Client Explore!)
+              GestureDetector(
+                onTap: () async {
+                  final newGig = await Navigator.pushNamed(context, Routes.createGig);
+                  if (newGig is ServiceGig) {
+                    setState(() => _myGigs.insert(0, newGig));
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x1A000000), blurRadius: 10, offset: Offset(0, 3)),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.add_circle_rounded, size: 20, color: SL.tealDeep),
+                      const SizedBox(width: 10),
+                      Text('+ Create New Service Gig',
+                          style: SL.sora(13.5, weight: FontWeight.w800, color: SL.tealDeep)),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: SL.teal.withValues(alpha: .12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text('Publish', style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.tealDeep)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _headerTabButton({
+    required String title,
+    required bool isSelected,
+    String? badge,
+    bool isBadgeMint = false,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(11),
+          boxShadow: isSelected
+              ? const [BoxShadow(color: Color(0x1F000000), blurRadius: 6, offset: Offset(0, 2))]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            SLTextField(controller: nameCtl, hint: 'Service name', fill: SL.bgSubtle),
-            const SizedBox(height: 10),
-            SLTextField(
-              controller: priceCtl,
-              prefixText: '\$ ',
-              hint: 'Starting price',
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              fill: SL.bgSubtle,
+            Text(
+              title,
+              style: SL.sora(12.5,
+                  weight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected ? SL.ink : Colors.white),
             ),
+            if (badge != null) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? (isBadgeMint ? const Color(0xFFE0F2F1) : SL.bgSubtle)
+                      : Colors.white.withValues(alpha: .25),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  badge,
+                  style: SL.manrope(10.5,
+                      weight: FontWeight.w800,
+                      color: isSelected ? (isBadgeMint ? SL.tealDeep : SL.body) : Colors.white),
+                ),
+              ),
+            ],
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancel', style: SL.manrope(13, weight: FontWeight.w700, color: SL.muted)),
+      ),
+    );
+  }
+
+  // --- TAB 1: LISTED GIGS TAB ---
+  Widget _buildListedGigsTab(int activeCount) {
+    final totalViews = _myGigs.fold(0, (sum, g) => sum + g.viewsCount);
+    final totalBookings = _myGigs.fold(0, (sum, g) => sum + g.bookingsCount);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(22, 14, 22, 110),
+      children: [
+        // Performance Dashboard Metrics
+        _buildSellerPerformanceCard(activeCount, totalViews, totalBookings),
+        const SizedBox(height: 18),
+
+        // Listed Service Gigs Section Header
+        Row(
+          children: [
+            const Expanded(child: SLSectionLabel('Your Listed Service Gigs')),
+            Text('${_myGigs.length} gigs active', style: SL.manrope(12, color: SL.muted)),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        if (_myGigs.isEmpty)
+          SLCard(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              children: [
+                const Icon(Icons.inventory_2_outlined, size: 38, color: SL.muted),
+                const SizedBox(height: 10),
+                Text('No service gigs listed yet', style: SL.sora(14, weight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text('Tap "+ Create New Service Gig" above to publish your first service gig.',
+                    style: SL.manrope(12.5, color: SL.muted), textAlign: TextAlign.center),
+              ],
+            ),
+          )
+        else
+          for (int i = 0; i < _myGigs.length; i++) ...[
+            _buildWorkerGigCard(_myGigs[i], i),
+            const SizedBox(height: 16),
+          ],
+      ],
+    );
+  }
+
+  // --- PERFORMANCE CARD ---
+  Widget _buildSellerPerformanceCard(int activeCount, int totalViews, int totalBookings) {
+    return SLCard(
+      radius: 18,
+      padding: const EdgeInsets.all(16),
+      shadow: SL.cardShadowLg,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: SL.teal.withValues(alpha: .1),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.storefront_rounded, size: 14, color: SL.tealDeep),
+                    const SizedBox(width: 5),
+                    Text('Pro Seller Dashboard',
+                        style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.tealDeep)),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              SLBadge('$activeCount active gigs'),
+            ],
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Save', style: SL.manrope(13, weight: FontWeight.w800, color: SL.teal)),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _metricStatTile(
+                  icon: Icons.remove_red_eye_outlined,
+                  label: 'Impressions',
+                  value: '$totalViews',
+                ),
+              ),
+              Container(width: 1, height: 28, color: SL.divider),
+              Expanded(
+                child: _metricStatTile(
+                  icon: Icons.calendar_month_outlined,
+                  label: 'Bookings',
+                  value: '$totalBookings',
+                ),
+              ),
+              Container(width: 1, height: 28, color: SL.divider),
+              Expanded(
+                child: _metricStatTile(
+                  icon: Icons.star_rounded,
+                  label: 'Rating',
+                  value: '4.9 ★',
+                  iconColor: SL.amber,
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
-    if (saved == true && nameCtl.text.trim().isNotEmpty && priceCtl.text.trim().isNotEmpty) {
-      setState(() {
-        _services[i].name = nameCtl.text.trim();
-        _services[i].price = 'from \$${priceCtl.text.trim()}';
-      });
+  }
+
+  // --- WORKER GIG CARD (CLEAN WITH BOOKINGS & VIEW DETAILS BUTTONS ONLY!) ---
+  Widget _buildWorkerGigCard(ServiceGig gig, int index) {
+    final gigBookingsCount = _bookingRequests
+        .where((b) => b.service.toLowerCase().contains(gig.category.toLowerCase()) || b.service == gig.title)
+        .length;
+
+    return SLCard(
+      radius: 18,
+      shadow: SL.cardShadowLg,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1. TOP ROW: Category badge & Price tag
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: SL.teal.withValues(alpha: .1),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(gig.category,
+                    style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.tealDeep)),
+              ),
+              const Spacer(),
+              Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: gig.price, style: SL.sora(16.5, weight: FontWeight.w800, color: SL.teal)),
+                  TextSpan(text: ' ${gig.priceType.toLowerCase()}', style: SL.manrope(11, color: SL.muted)),
+                ]),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // 2. TITLE
+          Text(gig.title, style: SL.sora(15, weight: FontWeight.w800, color: SL.ink)),
+          const SizedBox(height: 4),
+
+          // 3. DESCRIPTION
+          Text(gig.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: SL.manrope(12.5, color: SL.body)),
+          const SizedBox(height: 10),
+
+          // 4. TURNAROUND & ACTIVE TOGGLE ROW
+          Row(
+            children: [
+              const Icon(Icons.schedule_rounded, size: 13, color: SL.teal),
+              const SizedBox(width: 4),
+              Text(gig.turnaround, style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.teal)),
+              const Spacer(),
+              Switch.adaptive(
+                value: gig.isActive,
+                activeThumbColor: SL.teal,
+                onChanged: (val) {
+                  setState(() {
+                    gig.isActive = val;
+                  });
+                  slSnack(context, gig.isActive ? 'Gig activated' : 'Gig paused');
+                },
+              ),
+            ],
+          ),
+
+          // 5. WHAT'S INCLUDED CHIPS
+          if (gig.whatsIncluded.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: gig.whatsIncluded.take(2).map((item) {
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: SL.bgSubtle,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: SL.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.check_circle_rounded, size: 12, color: SL.teal),
+                      const SizedBox(width: 4),
+                      Text(item, style: SL.manrope(11, weight: FontWeight.w600, color: SL.body)),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+          const SizedBox(height: 14),
+          const Divider(height: 1, color: SL.divider),
+          const SizedBox(height: 12),
+
+          // 6. BOTTOM ACTION BUTTONS: BOOKINGS & VIEW DETAILS ONLY (EDIT/DELETE INSIDE VIEW DETAILS PAGE!)
+          Row(
+            children: [
+              // BOOKINGS BUTTON (Flex 5)
+              Expanded(
+                flex: 5,
+                child: GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      _filteredGigTitle = gig.title;
+                      _currentTab = WorkerGigsTab.bookingRequests;
+                      _selectedBookingFilter = BookingFilterStatus.all;
+                    });
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: SL.teal,
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: SL.cardShadow,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.confirmation_number_outlined, size: 14, color: Colors.white),
+                        const SizedBox(width: 6),
+                        Text('Bookings ($gigBookingsCount)', style: SL.sora(12.5, color: Colors.white)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+
+              // VIEW DETAILS BUTTON (Flex 5) — NAVIGATES TO DEDICATED NEW PAGE!
+              Expanded(
+                flex: 5,
+                child: GestureDetector(
+                  onTap: () async {
+                    final deleted = await Navigator.pushNamed(context, Routes.workerGigDetail, arguments: gig);
+                    if (deleted == true) {
+                      setState(() => _myGigs.removeAt(index));
+                    } else {
+                      setState(() {});
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      border: Border.all(color: SL.border, width: 1.4),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.article_outlined, size: 15, color: SL.ink),
+                        const SizedBox(width: 6),
+                        Text('View Details', style: SL.sora(12.5, color: SL.ink)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- TAB 2: CLIENT BOOKINGS SECTION WITH STATUS FILTERS & RESCHEDULE PROPOSAL ---
+  Widget _buildBookingRequestsTab() {
+    List<Booking> filteredList = List.from(_bookingRequests);
+
+    // Apply Gig Title Filter
+    if (_filteredGigTitle != null) {
+      filteredList = filteredList
+          .where((b) => b.service.toLowerCase().contains(_filteredGigTitle!.toLowerCase()) || b.service == _filteredGigTitle)
+          .toList();
     }
+
+    // Apply Status Filter
+    if (_selectedBookingFilter == BookingFilterStatus.pending) {
+      filteredList = filteredList.where((b) => b.status == BookingStatus.pending).toList();
+    } else if (_selectedBookingFilter == BookingFilterStatus.confirmed) {
+      filteredList = filteredList.where((b) => b.status == BookingStatus.confirmed).toList();
+    } else if (_selectedBookingFilter == BookingFilterStatus.completed) {
+      filteredList = filteredList.where((b) => b.status == BookingStatus.past).toList();
+    }
+
+    final pendingTotal = _bookingRequests.where((b) => b.status == BookingStatus.pending).length;
+    final confirmedTotal = _bookingRequests.where((b) => b.status == BookingStatus.confirmed).length;
+    final completedTotal = _bookingRequests.where((b) => b.status == BookingStatus.past).length;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(22, 14, 22, 110),
+      children: [
+        // Gig Filter Banner (if filtered by a specific gig card)
+        if (_filteredGigTitle != null) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE0F2F1),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: SL.teal.withValues(alpha: .3)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.filter_alt_outlined, size: 16, color: SL.tealDeep),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Bookings for: $_filteredGigTitle',
+                    style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.tealDeep),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => setState(() => _filteredGigTitle = null),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                    child: Text('Clear filter', style: SL.sora(11, weight: FontWeight.w700, color: SL.tealDeep)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+
+        // Status Filter Chips (All | Pending | Confirmed | Completed)
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _statusFilterChip('All (${_bookingRequests.length})', BookingFilterStatus.all),
+              const SizedBox(width: 8),
+              _statusFilterChip('Pending ($pendingTotal)', BookingFilterStatus.pending),
+              const SizedBox(width: 8),
+              _statusFilterChip('Confirmed ($confirmedTotal)', BookingFilterStatus.confirmed),
+              const SizedBox(width: 8),
+              _statusFilterChip('Completed ($completedTotal)', BookingFilterStatus.completed),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Section Title & Counter
+        Row(
+          children: [
+            const Expanded(child: SLSectionLabel('Client Booking Requests')),
+            Text('${filteredList.length} items', style: SL.manrope(12, color: SL.muted)),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        if (filteredList.isEmpty)
+          SLCard(
+            padding: const EdgeInsets.all(30),
+            child: Column(
+              children: [
+                const Icon(Icons.calendar_today_outlined, size: 38, color: SL.muted),
+                const SizedBox(height: 10),
+                Text('No bookings found', style: SL.sora(14, weight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text('Client requests matching the selected filter will appear here.',
+                    style: SL.manrope(12.5, color: SL.muted), textAlign: TextAlign.center),
+              ],
+            ),
+          )
+        else
+          for (int i = 0; i < filteredList.length; i++) ...[
+            _bookingRequestCard(filteredList[i]),
+            const SizedBox(height: 14),
+          ],
+      ],
+    );
+  }
+
+  Widget _statusFilterChip(String label, BookingFilterStatus status) {
+    final isSelected = _selectedBookingFilter == status;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedBookingFilter = status),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? SL.teal : SL.bgSubtle,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: isSelected ? SL.teal : SL.border),
+          boxShadow: isSelected ? SL.cardShadow : null,
+        ),
+        child: Text(
+          label,
+          style: SL.manrope(12,
+              weight: isSelected ? FontWeight.w800 : FontWeight.w600,
+              color: isSelected ? Colors.white : SL.ink),
+        ),
+      ),
+    );
+  }
+
+  Widget _bookingRequestCard(Booking booking) {
+    final isPending = booking.status == BookingStatus.pending;
+    final isConfirmed = booking.status == BookingStatus.confirmed;
+
+    return SLCard(
+      radius: 18,
+      shadow: SL.cardShadowLg,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SLAvatar(
+                booking.clientInitials,
+                size: 38,
+                gradient: SL.avatarTeal,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(booking.clientName, style: SL.sora(14.5, weight: FontWeight.w800, color: SL.ink)),
+                    const SizedBox(height: 2),
+                    Text(booking.ref, style: SL.manrope(11.5, color: SL.muted)),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isPending
+                      ? const Color(0xFFFFF3E0)
+                      : (isConfirmed ? const Color(0xFFE8F5E9) : SL.bgSubtle),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  isPending ? 'PENDING ACCEPTANCE' : (isConfirmed ? 'CONFIRMED' : 'COMPLETED'),
+                  style: SL.manrope(11,
+                      weight: FontWeight.w800,
+                      color: isPending
+                          ? const Color(0xFFE65100)
+                          : (isConfirmed ? const Color(0xFF2E7D32) : SL.body)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: SL.bgSubtle,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: SL.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.build_outlined, size: 14, color: SL.teal),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(booking.service,
+                          style: SL.sora(13, weight: FontWeight.w800, color: SL.ink),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.access_time_rounded, size: 13, color: SL.muted),
+                    const SizedBox(width: 6),
+                    Text(booking.dateLabel, style: SL.manrope(12, weight: FontWeight.w700, color: SL.body)),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(Icons.location_on_outlined, size: 13, color: SL.muted),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(booking.address,
+                          style: SL.manrope(12, color: SL.body), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                ),
+                if (booking.description.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text('"${booking.description}"', style: SL.manrope(12, color: SL.muted)),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: '\$${booking.total.toStringAsFixed(0)}', style: SL.sora(17, weight: FontWeight.w800, color: SL.teal)),
+                  TextSpan(text: ' cash on arrival', style: SL.manrope(11.5, color: SL.muted)),
+                ]),
+              ),
+              const Spacer(),
+              // CHAT WITH CLIENT BUTTON
+              GestureDetector(
+                onTap: () => Navigator.pushNamed(context, Routes.chat),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0F2F1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.chat_bubble_outline_rounded, size: 14, color: SL.tealDeep),
+                      const SizedBox(width: 5),
+                      Text('Chat', style: SL.sora(12, weight: FontWeight.w700, color: SL.tealDeep)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // RESCHEDULE / CHANGE TIME PROPOSAL & ACCEPT/DECLINE ACTION BUTTONS
+          Row(
+            children: [
+              // RESCHEDULE / CHANGE SCHEDULE BUTTON
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => _openRescheduleSheet(booking),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: SL.bgSubtle,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: SL.border),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.edit_calendar_rounded, size: 14, color: SL.ink),
+                        const SizedBox(width: 5),
+                        Text('Change Schedule', style: SL.sora(11.5, weight: FontWeight.w700, color: SL.ink)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              if (isPending) ...[
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        final idx = _bookingRequests.indexWhere((b) => b.ref == booking.ref);
+                        if (idx != -1) {
+                          _bookingRequests[idx] = Booking(
+                            ref: booking.ref,
+                            pro: booking.pro,
+                            service: booking.service,
+                            dateLabel: booking.dateLabel,
+                            timeLabel: booking.timeLabel,
+                            address: booking.address,
+                            total: booking.total,
+                            status: BookingStatus.confirmed,
+                            description: booking.description,
+                            clientName: booking.clientName,
+                            clientInitials: booking.clientInitials,
+                          );
+                        }
+                      });
+                      slSnack(context, 'Booking request accepted!');
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: SL.teal,
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: SL.cardShadow,
+                      ),
+                      child: Text('Accept', style: SL.sora(12, weight: FontWeight.w800, color: Colors.white)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () {
+                    setState(() => _bookingRequests.removeWhere((b) => b.ref == booking.ref));
+                    slSnack(context, 'Booking request declined');
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: SL.redBg,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: SL.redBorder),
+                    ),
+                    child: Text('Decline', style: SL.sora(12, weight: FontWeight.w700, color: SL.redDark)),
+                  ),
+                ),
+              ] else if (isConfirmed) ...[
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        final idx = _bookingRequests.indexWhere((b) => b.ref == booking.ref);
+                        if (idx != -1) {
+                          _bookingRequests[idx] = Booking(
+                            ref: booking.ref,
+                            pro: booking.pro,
+                            service: booking.service,
+                            dateLabel: booking.dateLabel,
+                            timeLabel: booking.timeLabel,
+                            address: booking.address,
+                            total: booking.total,
+                            status: BookingStatus.past,
+                            description: booking.description,
+                            clientName: booking.clientName,
+                            clientInitials: booking.clientInitials,
+                          );
+                        }
+                      });
+                      slSnack(context, 'Job marked as completed!');
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE8F5E9),
+                        border: Border.all(color: const Color(0xFF81C784)),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.check_circle_outline_rounded, size: 15, color: Color(0xFF2E7D32)),
+                          const SizedBox(width: 4),
+                          Text('Mark Completed', style: SL.sora(12, weight: FontWeight.w800, color: const Color(0xFF2E7D32))),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- WORKER PROPOSES NEW SCHEDULE TO CLIENT SHEET ---
+  void _openRescheduleSheet(Booking booking) {
+    DateTime selectedDate = DateTime.now().add(const Duration(days: 1));
+    String selectedTimeSlot = '4:00 PM - 5:30 PM';
+
+    const timeSlots = [
+      '9:00 AM - 10:30 AM',
+      '11:00 AM - 12:30 PM',
+      '2:00 PM - 3:30 PM',
+      '4:00 PM - 5:30 PM',
+      '6:00 PM - 7:30 PM',
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setSheetState) => Container(
+          padding: const EdgeInsets.fromLTRB(22, 16, 22, 30),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4.5,
+                  decoration: BoxDecoration(color: SL.border, borderRadius: BorderRadius.circular(99)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  const Icon(Icons.edit_calendar_rounded, size: 20, color: SL.tealDeep),
+                  const SizedBox(width: 8),
+                  Text('Propose New Schedule', style: SL.sora(17, weight: FontWeight.w800, color: SL.ink)),
+                  const Spacer(),
+                  GestureDetector(
+                    onTap: () => Navigator.pop(ctx),
+                    child: const Icon(Icons.close_rounded, size: 20, color: SL.muted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text('Select a new date & time slot to proposal to ${booking.clientName}.',
+                  style: SL.manrope(12.5, color: SL.muted)),
+              const SizedBox(height: 16),
+              const SLFieldLabel('Select Proposed Date'),
+              const SizedBox(height: 6),
+              GestureDetector(
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: selectedDate,
+                    firstDate: DateTime.now(),
+                    lastDate: DateTime.now().add(const Duration(days: 60)),
+                  );
+                  if (picked != null) {
+                    setSheetState(() => selectedDate = picked);
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: SL.bgSubtle,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: SL.border),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.calendar_month_outlined, size: 16, color: SL.teal),
+                      const SizedBox(width: 10),
+                      Text(
+                        '${selectedDate.month}/${selectedDate.day}/${selectedDate.year}',
+                        style: SL.sora(13.5, weight: FontWeight.w700, color: SL.ink),
+                      ),
+                      const Spacer(),
+                      Text('Change', style: SL.manrope(12, weight: FontWeight.w700, color: SL.teal)),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const SLFieldLabel('Select Proposed Time Slot'),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: timeSlots.map((slot) {
+                  final isSelected = selectedTimeSlot == slot;
+                  return GestureDetector(
+                    onTap: () => setSheetState(() => selectedTimeSlot = slot),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isSelected ? SL.teal : SL.bgSubtle,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: isSelected ? SL.teal : SL.border),
+                      ),
+                      child: Text(
+                        slot,
+                        style: SL.manrope(12,
+                            weight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                            color: isSelected ? Colors.white : SL.ink),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 22),
+              GestureDetector(
+                onTap: () {
+                  final newDateLabel =
+                      '${selectedDate.month}/${selectedDate.day}, $selectedTimeSlot';
+                  setState(() {
+                    final idx = _bookingRequests.indexWhere((b) => b.ref == booking.ref);
+                    if (idx != -1) {
+                      _bookingRequests[idx] = Booking(
+                        ref: booking.ref,
+                        pro: booking.pro,
+                        service: booking.service,
+                        dateLabel: '$newDateLabel (Proposed)',
+                        timeLabel: selectedTimeSlot,
+                        address: booking.address,
+                        total: booking.total,
+                        status: BookingStatus.pending,
+                        description: booking.description,
+                        clientName: booking.clientName,
+                        clientInitials: booking.clientInitials,
+                      );
+                    }
+                  });
+                  Navigator.pop(ctx);
+                  slSnack(context, 'Reschedule proposal sent to ${booking.clientName}!');
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: SL.teal,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: SL.cardShadowLg,
+                  ),
+                  child: Text('Send Reschedule Proposal',
+                      style: SL.sora(14, weight: FontWeight.w800, color: Colors.white)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _metricStatTile({
+    required IconData icon,
+    required String label,
+    required String value,
+    Color? iconColor,
+  }) {
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 14, color: iconColor ?? SL.teal),
+            const SizedBox(width: 4),
+            Text(value, style: SL.sora(15, weight: FontWeight.w800, color: SL.ink)),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(label, style: SL.manrope(11, color: SL.muted)),
+      ],
+    );
   }
 }

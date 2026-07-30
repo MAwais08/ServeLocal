@@ -84,7 +84,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
             ),
             const Align(
               alignment: Alignment.bottomCenter,
-              child: ClientNavBar(active: ClientTab.bookings),
+              child: ClientNavBar(active: ClientTab.jobs),
             ),
           ],
         ),

@@ -92,7 +92,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
             ),
             const Align(
               alignment: Alignment.bottomCenter,
-              child: WorkerNavBar(active: WorkerTab.earnings),
+              child: WorkerNavBar(active: WorkerTab.dashboard),
             ),
           ],
         ),

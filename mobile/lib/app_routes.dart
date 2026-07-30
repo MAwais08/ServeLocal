@@ -41,6 +41,7 @@ import 'screens/client/support_screen.dart';
 import 'screens/client/terms_screen.dart';
 import 'screens/worker/calendar_screen.dart';
 import 'screens/worker/complete_job_screen.dart';
+import 'screens/worker/create_gig_screen.dart';
 import 'screens/worker/earnings_screen.dart';
 import 'screens/worker/edit_public_profile_screen.dart';
 import 'screens/worker/incoming_request_screen.dart';
@@ -51,6 +52,7 @@ import 'screens/worker/subscription_screen.dart';
 import 'screens/worker/update_payment_screen.dart';
 import 'screens/worker/verification_screen.dart';
 import 'screens/worker/worker_dashboard_screen.dart';
+import 'screens/worker/worker_gig_details_screen.dart';
 import 'screens/worker/worker_job_detail_screen.dart';
 import 'screens/worker/worker_jobs_screen.dart';
 import 'screens/worker/worker_landing_screen.dart';
@@ -123,6 +125,8 @@ final Map<String, WidgetBuilder> appRoutes = {
   Routes.editPublicProfile: (_) => const EditPublicProfileScreen(),
   Routes.verification: (_) => const VerificationScreen(),
   Routes.updatePayment: (_) => const UpdatePaymentScreen(),
+  Routes.createGig: (_) => const CreateGigScreen(),
+  Routes.workerGigDetail: (_) => const WorkerGigDetailsScreen(),
 };
 
 /// A quick cross-fade route for switching bottom-nav tabs. Tabs are peers, so

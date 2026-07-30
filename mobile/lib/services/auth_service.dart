@@ -22,6 +22,7 @@ class AuthService {
     final res = await _api.post('/auth/login', {
       'email': email.trim(),
       'password': password,
+      'role': role == UserRole.pro ? 'WORKER' : 'CLIENT',
     });
 
     if (res is Map<String, dynamic> && res.containsKey('token')) {
@@ -34,6 +35,22 @@ class AuthService {
       }
     }
     throw ApiException(statusCode: 500, message: 'Invalid response from server');
+  }
+
+  Future<void> checkAvailability({String? email, String? phone, UserRole? role}) async {
+    final Map<String, dynamic> body = {};
+    if (email != null && email.trim().isNotEmpty) {
+      body['email'] = email.trim();
+    }
+    if (phone != null && phone.trim().isNotEmpty) {
+      body['phone'] = ApiClient.formatE164(phone);
+    }
+    if (role != null) {
+      body['role'] = role == UserRole.pro ? 'WORKER' : 'CLIENT';
+    }
+    if (body.isNotEmpty) {
+      await _api.post('/auth/check-availability', body);
+    }
   }
 
   Future<AppUser> register(SignupDraft draft, UserRole role) async {
@@ -112,6 +129,10 @@ class AuthService {
   }
 
   Future<bool> verifyOtp(String phone, String code) async {
+    final token = await _storage.getToken();
+    if (token != null && token.isNotEmpty) {
+      _api.setToken(token);
+    }
     final formattedPhone = ApiClient.formatE164(phone);
     final res = await _api.post('/auth/verify-otp', {
       'phone': formattedPhone,
@@ -121,6 +142,10 @@ class AuthService {
   }
 
   Future<bool> verifyFirebaseToken(String idToken) async {
+    final token = await _storage.getToken();
+    if (token != null && token.isNotEmpty) {
+      _api.setToken(token);
+    }
     final res = await _api.post('/auth/verify-firebase-token', {
       'idToken': idToken,
     });
@@ -165,14 +190,23 @@ class AuthService {
 
   Future<void> updateLocation(String location) async {
     try {
+      final token = await _storage.getToken();
+      if (token != null && token.isNotEmpty) {
+        _api.setToken(token);
+      }
       await _api.patch('/users/me', {'location': location.trim()});
     } catch (_) {}
   }
 
-  Future<void> attachVerifiedPhone({required String phone, String? firebaseIdToken}) async {
+  Future<void> attachVerifiedPhone({required String phone, String? firebaseIdToken, String? otpCode}) async {
+    final token = await _storage.getToken();
+    if (token != null && token.isNotEmpty) {
+      _api.setToken(token);
+    }
     await _api.patch('/users/me', {
       'phone': phone,
       if (firebaseIdToken != null) 'firebaseIdToken': firebaseIdToken,
+      if (otpCode != null) 'otpCode': otpCode,
     });
   }
 

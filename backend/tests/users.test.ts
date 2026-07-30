@@ -210,7 +210,7 @@ describe('PATCH /api/users/me with firebaseIdToken', () => {
     expect(response.status).toBe(401);
   });
 
-  it('updates phone without verification when firebaseIdToken is omitted (existing behavior unchanged)', async () => {
+  it('rejects a phone change with no firebaseIdToken and no otpCode', async () => {
     const token = await createUserAndToken();
 
     const response = await request(app)
@@ -218,8 +218,49 @@ describe('PATCH /api/users/me with firebaseIdToken', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ phone: '+15555550077' });
 
-    expect(response.status).toBe(200);
-    expect(response.body.phone).toBe('+15555550077');
-    expect(response.body.phoneVerified).toBe(false);
+    expect(response.status).toBe(400);
+
+    const check = await request(app).get('/api/users/me').set('Authorization', `Bearer ${token}`);
+    expect(check.body.phone).toBe('+15555550088');
+  });
+
+  it('rejects a phone change with an otpCode that was never verified, and writes nothing', async () => {
+    const token = await createUserAndToken();
+
+    const response = await request(app)
+      .patch('/api/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ phone: '+15555550077', otpCode: '000000' });
+
+    expect(response.status).toBe(401);
+
+    const check = await request(app).get('/api/users/me').set('Authorization', `Bearer ${token}`);
+    expect(check.body.phone).toBe('+15555550088');
+    expect(check.body.phoneVerified).toBe(false);
+  });
+
+  it('sets phoneVerified to true when a matching verified otpCode is provided', async () => {
+    const token = await createUserAndToken();
+    await prisma.otpCode.create({
+      data: {
+        phone: '+15555550077',
+        code: '654321',
+        expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+        verified: true,
+      },
+    });
+
+    try {
+      const response = await request(app)
+        .patch('/api/users/me')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ phone: '+15555550077', otpCode: '654321' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.phone).toBe('+15555550077');
+      expect(response.body.phoneVerified).toBe(true);
+    } finally {
+      await prisma.otpCode.deleteMany({ where: { phone: '+15555550077' } });
+    }
   });
 });

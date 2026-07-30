@@ -23,11 +23,25 @@ class _SignInScreenState extends State<SignInScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  SessionState? _session;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Cache the reference here (safe) rather than looking it up inside
+    // dispose() (unsafe — the widget tree may already be mid-teardown by then,
+    // e.g. when a test swaps out the whole tree, throwing "Looking up a
+    // deactivated widget's ancestor is unsafe").
+    _session = context.read<SessionState>();
+  }
 
   @override
   void dispose() {
     _email.dispose();
     _password.dispose();
+    // Otherwise a failed attempt's error banner can resurface on a later visit
+    // to this screen with no new sign-in attempt having been made.
+    _session?.errorMessage = null;
     super.dispose();
   }
 
@@ -51,6 +65,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
   Future<void> _socialSignIn(String provider) async {
     final session = context.read<SessionState>();
+    final signup = context.read<SignupController>();
     try {
       await session.signInWithSocial(provider);
     } catch (_) {
@@ -58,10 +73,19 @@ class _SignInScreenState extends State<SignInScreen> {
       return;
     }
     if (!mounted || !session.isSignedIn) return;
+
     if (session.user?.phone.trim().isEmpty ?? true) {
+      signup.isCompletingSocialProfile = true;
       Navigator.pushNamed(context, Routes.confirmPhone);
       return;
     }
+
+    if (session.isPro && (session.user?.verificationStatus == null || session.user?.verificationStatus == 'UNSUBMITTED')) {
+      signup.isCompletingSocialProfile = true;
+      Navigator.pushNamed(context, Routes.workerRegistration, arguments: {'step': 3});
+      return;
+    }
+
     Navigator.pushNamedAndRemoveUntil(
       context,
       session.isPro ? Routes.workerDashboard : Routes.home,

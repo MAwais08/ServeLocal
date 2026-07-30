@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../routes.dart';
+import '../../services/api_client.dart';
 import '../../services/auth_service.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -47,17 +48,22 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
   String _selectedRadius = '10 mi';
   bool _obscurePassword = true;
   bool _agree = true;
+  bool _busy = false;
   String? _errorMessage;
+  bool _stepArgsRead = false;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final args = ModalRoute.of(context)?.settings.arguments;
-      if (args is Map<String, dynamic> && args.containsKey('step')) {
-        setState(() => _currentStep = args['step'] as int);
-      }
-    });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Read route arguments here (before the first build) rather than via a
+    // postFrameCallback, so a social/verified-phone entrant landing on step 3
+    // doesn't flash the step-1 form for a frame first.
+    if (_stepArgsRead) return;
+    _stepArgsRead = true;
+    final args = ModalRoute.of(context)?.settings.arguments;
+    if (args is Map<String, dynamic> && args.containsKey('step')) {
+      _currentStep = args['step'] as int;
+    }
   }
 
   @override
@@ -70,29 +76,59 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
   }
 
   // Step 1: Account Details -> Verify Phone
-  void _continueStep1() {
+  Future<void> _continueStep1() async {
     if (!_step1FormKey.currentState!.validate()) return;
     context.read<SignupController>().isCompletingSocialProfile = false;
     if (!_agree) {
       slSnack(context, 'Please accept the Terms of Service & Privacy Policy', icon: Icons.info_outline);
       return;
     }
-    setState(() => _errorMessage = null);
     final signup = context.read<SignupController>();
     final session = context.read<SessionState>();
+    setState(() {
+      _errorMessage = null;
+      _busy = true;
+    });
+    try {
+      // Matches Create Account's pre-check so a worker signing up with an
+      // already-registered email/phone finds out before an OTP is sent, not
+      // after they've entered a real code.
+      await AuthService().checkAvailability(
+        email: _email.text.trim(),
+        phone: _phone.text.trim(),
+        role: UserRole.pro,
+      );
+      if (!mounted) return;
+      setState(() => _busy = false);
 
-    signup.draft.name = _name.text.trim();
-    signup.draft.email = _email.text.trim();
-    signup.draft.phone = _phone.text.trim();
-    signup.draft.password = _password.text;
-    session.setRole(UserRole.pro);
+      signup.draft.name = _name.text.trim();
+      signup.draft.email = _email.text.trim();
+      signup.draft.phone = _phone.text.trim();
+      signup.draft.password = _password.text;
+      session.setRole(UserRole.pro);
 
-    FocusScope.of(context).unfocus();
-    Navigator.pushNamed(context, Routes.verifyPhone);
+      FocusScope.of(context).unfocus();
+      Navigator.pushNamed(context, Routes.verifyPhone);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.message;
+        _busy = false;
+      });
+      slSnack(context, e.message, icon: Icons.error_outline);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+        _busy = false;
+      });
+      slSnack(context, e.toString(), icon: Icons.error_outline);
+    }
   }
 
   // Step 3: Pro Profile, Location, Docs -> Choose Plan
   Future<void> _continueStep3() async {
+    if (_busy) return;
     final signup = context.read<SignupController>();
     final session = context.read<SessionState>();
     final verification = context.read<VerificationController>();
@@ -110,7 +146,10 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
     signup.draft.categories.clear();
     signup.draft.categories.add(_selectedTrade);
 
-    setState(() => _errorMessage = null);
+    setState(() {
+      _errorMessage = null;
+      _busy = true;
+    });
 
     try {
       if (signup.draft.avatarBytes != null) {
@@ -130,25 +169,25 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
 
       await _adoptFinalUser(signup, session);
       if (!mounted) return;
+      setState(() => _busy = false);
       FocusScope.of(context).unfocus();
       Navigator.pushNamed(context, Routes.workerPlan);
     } catch (e) {
       if (!mounted) return;
-      slSnack(context, 'Notice: Worker profile setup complete', icon: Icons.info_outline);
-      await _adoptFinalUser(signup, session);
-      if (!mounted) return;
-      Navigator.pushNamed(context, Routes.workerPlan);
+      setState(() => _busy = false);
+      final msg = e is ApiException ? e.message : e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      slSnack(context, msg, icon: Icons.error_outline);
     }
   }
 
   Future<void> _adoptFinalUser(SignupController signup, SessionState session) async {
-    if (signup.isCompletingSocialProfile) {
-      final refreshed = await AuthService().fetchCurrentUser();
-      if (refreshed != null) session.adopt(refreshed);
-      signup.isCompletingSocialProfile = false;
+    final refreshed = await AuthService().fetchCurrentUser();
+    if (refreshed != null) {
+      session.adopt(refreshed);
     } else {
       session.adopt(signup.draft.toUser(UserRole.pro));
     }
+    signup.isCompletingSocialProfile = false;
   }
 
   @override
@@ -338,7 +377,7 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
             ),
           ),
           const SizedBox(height: 22),
-          SLPrimaryButton('Continue → Verify Phone', onTap: _continueStep1),
+          SLPrimaryButton('Continue → Verify Phone', loading: _busy, onTap: _busy ? null : _continueStep1),
           const SizedBox(height: 18),
           Center(
             child: Text.rich(
@@ -594,7 +633,7 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
           },
         ),
         const SizedBox(height: 22),
-        SLPrimaryButton('Continue → Choose Plan', onTap: _continueStep3),
+        SLPrimaryButton('Continue → Choose Plan', loading: _busy, onTap: _busy ? null : _continueStep3),
       ],
     );
   }

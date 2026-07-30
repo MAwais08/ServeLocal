@@ -116,7 +116,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
             ),
             const Align(
               alignment: Alignment.bottomCenter,
-              child: WorkerNavBar(active: WorkerTab.home),
+              child: WorkerNavBar(active: WorkerTab.dashboard),
             ),
           ],
         ),

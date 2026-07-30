@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/asyncHandler';
-import { signup, login, sendOtp, verifyOtp, requestPasswordReset, confirmPasswordReset, verifyFirebaseTokenHandler, googleAuth } from '../controllers/auth.controller';
+import { signup, login, sendOtp, verifyOtp, requestPasswordReset, confirmPasswordReset, verifyFirebaseTokenHandler, googleAuth, checkAvailability } from '../controllers/auth.controller';
 
 export const authRouter = Router();
 
 authRouter.post('/signup', asyncHandler(signup));
 authRouter.post('/login', asyncHandler(login));
+authRouter.post('/check-availability', asyncHandler(checkAvailability));
 authRouter.post('/google', asyncHandler(googleAuth));
 authRouter.post('/otp/send', asyncHandler(sendOtp));
 authRouter.post('/send-otp', asyncHandler(sendOtp));

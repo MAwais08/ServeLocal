@@ -223,19 +223,6 @@ class _ClientJobsScreenState extends State<ClientJobsScreen> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(22, 18, 22, 110),
                     children: [
-                      // Overview stat summary card
-                      SLCard(
-                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-                        shadow: SL.floatShadow,
-                        child: Row(
-                          children: [
-                            SLStatCell('$activeCount', 'Active Posts'),
-                            SLStatCell('$totalOffers', 'Total Offers'),
-                            const SLStatCell(r'$0', 'Platform Fees', valueColor: SL.green, divider: false),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
                       // CTA to post a new job
                       GestureDetector(
                         onTap: () => Navigator.pushNamed(context, Routes.postJob),
@@ -279,6 +266,19 @@ class _ClientJobsScreenState extends State<ClientJobsScreen> {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 16),
+                      // Overview stat summary card
+                      SLCard(
+                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                        shadow: SL.floatShadow,
+                        child: Row(
+                          children: [
+                            SLStatCell('$activeCount', 'Active Posts'),
+                            SLStatCell('$totalOffers', 'Total Offers'),
+                            const SLStatCell(r'$0', 'Platform Fees', valueColor: SL.green, divider: false),
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: 20),
                       const SLSectionLabel('Posted Jobs History'),
                       const SizedBox(height: 10),
@@ -312,7 +312,7 @@ class _ClientJobsScreenState extends State<ClientJobsScreen> {
             ),
             const Align(
               alignment: Alignment.bottomCenter,
-              child: ClientNavBar(active: ClientTab.bookings),
+              child: ClientNavBar(active: ClientTab.jobs),
             ),
           ],
         ),
@@ -357,16 +357,21 @@ class _JobCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: SL.teal.withValues(alpha: .09),
-                  borderRadius: BorderRadius.circular(10),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: SL.teal.withValues(alpha: .09),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(job.category,
+                        style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.tealText)),
+                  ),
                 ),
-                child: Text(job.category,
-                    style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.tealText)),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
@@ -392,7 +397,7 @@ class _JobCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(job.title, style: SL.sora(15.5, weight: FontWeight.w800)),
           const SizedBox(height: 3),
-          Text('${job.location} · Posted ${job.postedTime}',
+          Text('${job.location} · Urgency: ${job.urgency} · Posted ${job.postedTime}',
               style: SL.manrope(12, color: SL.muted)),
           if (job.description.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -414,17 +419,10 @@ class _JobCard extends StatelessWidget {
               children: [
                 const Icon(Icons.payments_outlined, size: 15, color: SL.teal),
                 const SizedBox(width: 6),
-                Text(job.budget, style: SL.manrope(12.5, weight: FontWeight.w800)),
+                Flexible(child: Text(job.budget, style: SL.manrope(12.5, weight: FontWeight.w800), overflow: TextOverflow.ellipsis)),
                 const Spacer(),
-                if (job.assignedProName != null) ...[
-                  const Icon(Icons.person_outline_rounded, size: 14, color: SL.muted),
-                  const SizedBox(width: 4),
-                  Text(job.assignedProName!,
-                      style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.label)),
-                ] else ...[
-                  Text('${job.views} views · ${job.offers} offers',
-                      style: SL.manrope(11.5, color: SL.muted)),
-                ],
+                Flexible(child: Text('${job.views} views · ${job.offers} offers',
+                    style: SL.manrope(11.5, color: SL.muted), overflow: TextOverflow.ellipsis)),
               ],
             ),
           ),

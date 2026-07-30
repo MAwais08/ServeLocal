@@ -4,9 +4,9 @@ import '../app_routes.dart';
 import '../routes.dart';
 import '../theme.dart';
 
-enum ClientTab { home, explore, bookings, chats, account }
+enum ClientTab { home, explore, jobs, chats, account }
 
-enum WorkerTab { home, jobs, chats, earnings, profile }
+enum WorkerTab { dashboard, gigs, jobBoard, chats, profile }
 
 /// Floating dark navigation bar with a teal active pill — client variant.
 class ClientNavBar extends StatelessWidget {
@@ -19,12 +19,9 @@ class ClientNavBar extends StatelessWidget {
       items: [
         _NavItem(Icons.home_outlined, 'Home', ClientTab.home == active, Routes.home),
         _NavItem(Icons.search_rounded, 'Explore', ClientTab.explore == active, Routes.explore),
-        _NavItem(Icons.calendar_today_outlined, 'Bookings', ClientTab.bookings == active,
-            Routes.myBookings),
-        _NavItem(Icons.chat_bubble_outline_rounded, 'Chats', ClientTab.chats == active,
-            Routes.messages),
-        _NavItem(Icons.person_outline_rounded, 'Account', ClientTab.account == active,
-            Routes.account),
+        _NavItem(Icons.post_add_rounded, 'My Jobs', ClientTab.jobs == active, Routes.clientJobs),
+        _NavItem(Icons.chat_bubble_outline_rounded, 'Chats', ClientTab.chats == active, Routes.messages),
+        _NavItem(Icons.person_outline_rounded, 'Account', ClientTab.account == active, Routes.account),
       ],
     );
   }
@@ -39,13 +36,11 @@ class WorkerNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return _FloatingNav(
       items: [
-        _NavItem(Icons.home_outlined, 'Home', WorkerTab.home == active, Routes.workerDashboard),
-        _NavItem(Icons.construction_outlined, 'Jobs', WorkerTab.jobs == active, Routes.workerJobs),
-        _NavItem(Icons.chat_bubble_outline_rounded, 'Chats', WorkerTab.chats == active,
-            Routes.messages),
-        _NavItem(Icons.payments_outlined, 'Earnings', WorkerTab.earnings == active, Routes.earnings),
-        _NavItem(Icons.person_outline_rounded, 'Profile', WorkerTab.profile == active,
-            Routes.workerProfile),
+        _NavItem(Icons.dashboard_outlined, 'Dashboard', WorkerTab.dashboard == active, Routes.workerDashboard),
+        _NavItem(Icons.storefront_outlined, 'My Gigs', WorkerTab.gigs == active, Routes.servicesPricing),
+        _NavItem(Icons.work_outline_rounded, 'Job Board', WorkerTab.jobBoard == active, Routes.jobBoard),
+        _NavItem(Icons.chat_bubble_outline_rounded, 'Chats', WorkerTab.chats == active, Routes.messages),
+        _NavItem(Icons.person_outline_rounded, 'Profile', WorkerTab.profile == active, Routes.workerProfile),
       ],
     );
   }

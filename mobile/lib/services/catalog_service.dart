@@ -5,7 +5,9 @@ class CatalogService {
   final ApiClient _api;
   final List<Pro> _cachedPros = [];
 
-  CatalogService({ApiClient? api}) : _api = api ?? ApiClient();
+  CatalogService({ApiClient? api}) : _api = api ?? ApiClient() {
+    _cachedPros.addAll(MockData.pros);
+  }
 
   List<Pro> allPros() => List.unmodifiable(_cachedPros);
 
@@ -24,11 +26,13 @@ class CatalogService {
     final res = await _api.get(path);
     if (res is List) {
       final list = res.map((e) => Pro.fromJson(e as Map<String, dynamic>)).toList();
-      _cachedPros.clear();
-      _cachedPros.addAll(list);
-      return list;
+      if (list.isNotEmpty) {
+        _cachedPros.clear();
+        _cachedPros.addAll(list);
+      }
+      return list.isNotEmpty ? list : List.unmodifiable(_cachedPros);
     }
-    return [];
+    return List.unmodifiable(_cachedPros);
   }
 
   Future<Pro?> fetchProProfile(String userId) async {

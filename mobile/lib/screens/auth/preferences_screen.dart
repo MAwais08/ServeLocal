@@ -37,7 +37,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
     final session = context.read<SessionState>();
     setState(() => _busy = true);
     try {
-      if (signup.isCompletingSocialProfile) {
+      if (signup.isCompletingSocialProfile || session.isSignedIn) {
         if (signup.draft.avatarBytes != null) {
           await AuthService().uploadAvatar(signup.draft.avatarBytes!);
         }

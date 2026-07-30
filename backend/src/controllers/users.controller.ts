@@ -33,6 +33,8 @@ export async function getCurrentUser(req: AuthenticatedRequest, res: Response): 
     location: account.location,
     role: userRole,
     avatarUrl: account.avatarUrl,
+    verificationStatus: worker ? worker.verificationStatus : undefined,
+    trade: worker ? worker.trade : undefined,
   });
 }
 
@@ -69,7 +71,13 @@ const updateCurrentUserSchema = z.object({
   phone: z.string().regex(/^\+[1-9]\d{1,14}$/).optional(),
   location: z.string().trim().max(200).optional(),
   firebaseIdToken: z.string().optional(),
+  otpCode: z.string().length(6).optional(),
 });
+
+// How long a completed /auth/verify-otp confirmation stays usable as proof when
+// attaching that phone number here — generous enough to cover the round trip
+// from confirming the code to this call, bounded so an old code can't be replayed.
+const OTP_ATTACH_MAX_AGE_MS = 15 * 60 * 1000;
 
 export async function updateCurrentUser(req: AuthenticatedRequest, res: Response): Promise<void> {
   const userId = req.user?.userId;
@@ -84,7 +92,7 @@ export async function updateCurrentUser(req: AuthenticatedRequest, res: Response
     return;
   }
 
-  const { firebaseIdToken, ...rest } = parseResult.data;
+  const { firebaseIdToken, otpCode, ...rest } = parseResult.data;
   const data: { fullName?: string; phone?: string; location?: string; phoneVerified?: boolean } = { ...rest };
 
   if (firebaseIdToken) {
@@ -103,6 +111,24 @@ export async function updateCurrentUser(req: AuthenticatedRequest, res: Response
       res.status(401).json({ error: 'Invalid or expired Firebase ID token' });
       return;
     }
+  } else if (data.phone) {
+    // No Firebase token — this is the custom-backend-OTP path (see otp.service.ts).
+    // Require proof that this exact phone+code was actually confirmed via
+    // /auth/verify-otp rather than trusting a bare phone string, otherwise any
+    // authenticated client could attach an arbitrary, unowned phone number here.
+    if (!otpCode) {
+      res.status(400).json({ error: 'otpCode is required to change phone number' });
+      return;
+    }
+    const verifiedOtp = await prisma.otpCode.findFirst({
+      where: { phone: data.phone, code: otpCode, verified: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!verifiedOtp || Date.now() - verifiedOtp.createdAt.getTime() > OTP_ATTACH_MAX_AGE_MS) {
+      res.status(401).json({ error: 'Phone number has not been verified' });
+      return;
+    }
+    data.phoneVerified = true;
   }
 
   const client = await prisma.client.findUnique({ where: { id: userId } });
@@ -131,5 +157,7 @@ export async function updateCurrentUser(req: AuthenticatedRequest, res: Response
     location: updatedAccount.location,
     role: userRole,
     avatarUrl: updatedAccount.avatarUrl,
+    verificationStatus: !client ? (updatedAccount as any).verificationStatus : undefined,
+    trade: !client ? (updatedAccount as any).trade : undefined,
   });
 }

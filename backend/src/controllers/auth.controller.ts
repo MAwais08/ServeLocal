@@ -18,25 +18,35 @@ export async function signup(req: Request, res: Response): Promise<void> {
   }
 
   const { email, password, fullName, phone, location, role } = parseResult.data;
+  const targetRole = role === 'WORKER' ? 'WORKER' : 'CLIENT';
 
-  const existingClientEmail = await prisma.client.findUnique({ where: { email } });
-  const existingWorkerEmail = await prisma.worker.findUnique({ where: { email } });
-  if (existingClientEmail || existingWorkerEmail) {
-    res.status(409).json({ error: 'An account with this email already exists' });
-    return;
-  }
-
-  const existingClientPhone = await prisma.client.findUnique({ where: { phone } });
-  const existingWorkerPhone = await prisma.worker.findUnique({ where: { phone } });
-  if (existingClientPhone || existingWorkerPhone) {
-    res.status(409).json({ error: 'An account with this phone number already exists' });
-    return;
+  if (targetRole === 'WORKER') {
+    const existingWorkerEmail = await prisma.worker.findUnique({ where: { email } });
+    if (existingWorkerEmail) {
+      res.status(409).json({ error: 'A pro account with this email already exists' });
+      return;
+    }
+    const existingWorkerPhone = await prisma.worker.findUnique({ where: { phone } });
+    if (existingWorkerPhone) {
+      res.status(409).json({ error: 'A pro account with this phone number already exists' });
+      return;
+    }
+  } else {
+    const existingClientEmail = await prisma.client.findUnique({ where: { email } });
+    if (existingClientEmail) {
+      res.status(409).json({ error: 'A client account with this email already exists' });
+      return;
+    }
+    const existingClientPhone = await prisma.client.findUnique({ where: { phone } });
+    if (existingClientPhone) {
+      res.status(409).json({ error: 'A client account with this phone number already exists' });
+      return;
+    }
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
-  const targetRole = role ?? 'CLIENT';
 
-  let userRecord: { id: string; email: string; fullName: string; phone: string | null; location: string | null; role: string };
+  let userRecord: { id: string; email: string; fullName: string; phone: string | null; location: string | null; role: string; verificationStatus?: string | null; trade?: string | null };
 
   try {
     if (targetRole === 'WORKER') {
@@ -58,7 +68,7 @@ export async function signup(req: Request, res: Response): Promise<void> {
           visitFee: 0,
         },
       });
-      userRecord = { id: worker.id, email: worker.email, fullName: worker.fullName, phone: worker.phone, location: worker.location, role: 'WORKER' };
+      userRecord = { id: worker.id, email: worker.email, fullName: worker.fullName, phone: worker.phone, location: worker.location, role: 'WORKER', verificationStatus: worker.verificationStatus, trade: worker.trade };
     } else {
       const client = await prisma.client.create({
         data: {
@@ -79,7 +89,11 @@ export async function signup(req: Request, res: Response): Promise<void> {
     throw error;
   }
 
-  await requestOtp(phone);
+  try {
+    await requestOtp(phone);
+  } catch (otpError) {
+    console.warn('Failed to send OTP during signup:', otpError);
+  }
 
   const token = signToken({ userId: userRecord.id, role: userRecord.role });
 
@@ -89,6 +103,72 @@ export async function signup(req: Request, res: Response): Promise<void> {
   });
 }
 
+const checkAvailabilitySchema = z.object({
+  email: z.string().email().optional(),
+  phone: z.string().regex(/^\+[1-9]\d{1,14}$/, 'Phone must be in E.164 format (e.g. +15555550123)').optional(),
+  role: z.string().optional(),
+});
+
+export async function checkAvailability(req: Request, res: Response): Promise<void> {
+  const parseResult = checkAvailabilitySchema.safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(400).json({ error: parseResult.error.flatten().fieldErrors });
+    return;
+  }
+
+  const { email, phone, role } = parseResult.data;
+  const isWorkerTarget = (role === 'WORKER' || role === 'pro');
+  const isClientTarget = (role === 'CLIENT' || role === 'client');
+
+  if (email) {
+    if (isWorkerTarget) {
+      const existingWorker = await prisma.worker.findUnique({ where: { email } });
+      if (existingWorker) {
+        res.status(409).json({ error: 'A pro account with this email already exists' });
+        return;
+      }
+    } else if (isClientTarget) {
+      const existingClient = await prisma.client.findUnique({ where: { email } });
+      if (existingClient) {
+        res.status(409).json({ error: 'A client account with this email already exists' });
+        return;
+      }
+    } else {
+      const existingClient = await prisma.client.findUnique({ where: { email } });
+      const existingWorker = await prisma.worker.findUnique({ where: { email } });
+      if (existingClient || existingWorker) {
+        res.status(409).json({ error: 'An account with this email already exists' });
+        return;
+      }
+    }
+  }
+
+  if (phone) {
+    if (isWorkerTarget) {
+      const existingWorker = await prisma.worker.findUnique({ where: { phone } });
+      if (existingWorker) {
+        res.status(409).json({ error: 'A pro account with this phone number already exists' });
+        return;
+      }
+    } else if (isClientTarget) {
+      const existingClient = await prisma.client.findUnique({ where: { phone } });
+      if (existingClient) {
+        res.status(409).json({ error: 'A client account with this phone number already exists' });
+        return;
+      }
+    } else {
+      const existingClient = await prisma.client.findUnique({ where: { phone } });
+      const existingWorker = await prisma.worker.findUnique({ where: { phone } });
+      if (existingClient || existingWorker) {
+        res.status(409).json({ error: 'An account with this phone number already exists' });
+        return;
+      }
+    }
+  }
+
+  res.status(200).json({ available: true });
+}
+
 export async function login(req: Request, res: Response): Promise<void> {
   const parseResult = loginSchema.safeParse(req.body);
   if (!parseResult.success) {
@@ -96,10 +176,29 @@ export async function login(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const { email, password } = parseResult.data;
+  const { email, password, role: requestedRole } = parseResult.data;
+  const isWorkerRequested = (requestedRole === 'WORKER' || requestedRole === 'pro');
+  const isClientRequested = (requestedRole === 'CLIENT' || requestedRole === 'client');
 
-  const client = await prisma.client.findUnique({ where: { email } });
-  const worker = client ? null : await prisma.worker.findUnique({ where: { email } });
+  let client: any = null;
+  let worker: any = null;
+
+  if (isWorkerRequested) {
+    worker = await prisma.worker.findUnique({ where: { email } });
+    if (!worker) {
+      res.status(401).json({ error: 'No pro account found with this email. Switch to "I need help" or register as a pro.' });
+      return;
+    }
+  } else if (isClientRequested) {
+    client = await prisma.client.findUnique({ where: { email } });
+    if (!client) {
+      res.status(401).json({ error: 'No client account found with this email. Switch to "I\'m a pro" or create a client account.' });
+      return;
+    }
+  } else {
+    client = await prisma.client.findUnique({ where: { email } });
+    worker = client ? null : await prisma.worker.findUnique({ where: { email } });
+  }
 
   const account = client || worker;
   const role = client ? 'CLIENT' : 'WORKER';
@@ -124,7 +223,16 @@ export async function login(req: Request, res: Response): Promise<void> {
 
   res.status(200).json({
     token,
-    user: { id: account.id, email: account.email, fullName: account.fullName, phone: account.phone, location: account.location, role },
+    user: {
+      id: account.id,
+      email: account.email,
+      fullName: account.fullName,
+      phone: account.phone,
+      location: account.location,
+      role,
+      verificationStatus: worker ? worker.verificationStatus : undefined,
+      trade: worker ? worker.trade : undefined,
+    },
   });
 }
 
@@ -296,7 +404,7 @@ export async function googleAuth(req: Request, res: Response): Promise<void> {
     let existingClient = await prisma.client.findUnique({ where: { email } });
     let existingWorker = await prisma.worker.findUnique({ where: { email } });
 
-    let userRecord: { id: string; email: string; fullName: string; phone: string | null; location: string | null; role: string; avatarUrl?: string | null };
+    let userRecord: { id: string; email: string; fullName: string; phone: string | null; location: string | null; role: string; avatarUrl?: string | null; verificationStatus?: string | null; trade?: string | null };
 
     if (existingClient) {
       if (avatarUrl && !existingClient.avatarUrl) {
@@ -307,7 +415,7 @@ export async function googleAuth(req: Request, res: Response): Promise<void> {
       if (avatarUrl && !existingWorker.avatarUrl) {
         existingWorker = await prisma.worker.update({ where: { id: existingWorker.id }, data: { avatarUrl } });
       }
-      userRecord = { id: existingWorker.id, email: existingWorker.email, fullName: existingWorker.fullName, phone: existingWorker.phone, location: existingWorker.location, avatarUrl: existingWorker.avatarUrl, role: 'WORKER' };
+      userRecord = { id: existingWorker.id, email: existingWorker.email, fullName: existingWorker.fullName, phone: existingWorker.phone, location: existingWorker.location, avatarUrl: existingWorker.avatarUrl, role: 'WORKER', verificationStatus: existingWorker.verificationStatus, trade: existingWorker.trade };
     } else {
       if (targetRole === 'WORKER') {
         let defaultCategory = await prisma.category.findFirst();
@@ -327,7 +435,7 @@ export async function googleAuth(req: Request, res: Response): Promise<void> {
             visitFee: 0,
           },
         });
-        userRecord = { id: newWorker.id, email: newWorker.email, fullName: newWorker.fullName, phone: newWorker.phone, location: newWorker.location, avatarUrl: newWorker.avatarUrl, role: 'WORKER' };
+        userRecord = { id: newWorker.id, email: newWorker.email, fullName: newWorker.fullName, phone: newWorker.phone, location: newWorker.location, avatarUrl: newWorker.avatarUrl, role: 'WORKER', verificationStatus: newWorker.verificationStatus, trade: newWorker.trade };
       } else {
         const newClient = await prisma.client.create({
           data: {

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import '../data/mock_data.dart';
@@ -48,6 +49,11 @@ class SessionState extends ChangeNotifier {
     notifyListeners();
     try {
       _user = await _auth.signIn(email: email, password: password, role: _role);
+      // The backend derives role from which table the account actually lives in
+      // (ignoring the role hint) — sync the toggle to match, otherwise a client
+      // who left the "I'm a pro" toggle on lands signed-in-as-client but with
+      // isPro still true, routing them straight to the worker dashboard.
+      _role = _user!.role;
     } on ApiException catch (e) {
       errorMessage = e.message;
       rethrow;
@@ -68,12 +74,22 @@ class SessionState extends ChangeNotifier {
       if (provider.toLowerCase() == 'google') {
         try {
           _user = await _auth.signInWithGoogle(role: _role);
-        } catch (_) {
+        } catch (e) {
+          // Only fall back to the mock persona in debug/test builds (this is also
+          // the fallback the widget-test seam in AuthService.signInWithGoogle
+          // relies on) — a release build must surface the real failure instead of
+          // silently "succeeding" as a shared fake account with no backend session.
+          if (!kDebugMode) rethrow;
           _user = await _auth.socialSignIn(provider: provider, role: _role);
         }
-      } else {
+      } else if (kDebugMode) {
         _user = await _auth.socialSignIn(provider: provider, role: _role);
+      } else {
+        throw ApiException(statusCode: 501, message: "Sign in with Apple isn't available yet");
       }
+      // Same role-sync fix as signIn() above — an existing account found by
+      // email keeps its real role server-side regardless of the toggle.
+      _role = _user!.role;
     } on ApiException catch (e) {
       errorMessage = e.message;
       rethrow;
@@ -122,6 +138,8 @@ class SessionState extends ChangeNotifier {
         role: _user!.role,
         location: location,
         avatarUrl: _user!.avatarUrl,
+        clientProfile: _user!.clientProfile,
+        workerProfile: _user!.workerProfile,
       );
       notifyListeners();
     }

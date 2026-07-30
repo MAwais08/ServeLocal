@@ -5,6 +5,7 @@ import '../../data/mock_data.dart';
 import '../../routes.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/nav_bars.dart';
 
 /// Z3 — Worker · Job Board. Filter chips narrow the list by trade, distance or
 /// recency.
@@ -39,37 +40,45 @@ class _JobBoardScreenState extends State<JobBoardScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        body: Column(
+        body: Stack(
           children: [
-            SLHeader(
-              title: 'Job board',
-              subtitle: '${jobs.length} open job${jobs.length == 1 ? '' : 's'} near you',
-              bottom: SizedBox(
-                height: 33,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _filters.length,
-                  separatorBuilder: (_, index) => const SizedBox(width: 8),
-                  itemBuilder: (context, i) => SLHeaderPill(
-                    _filters[i],
-                    selected: i == _filter,
-                    onTap: () => setState(() => _filter = i),
+            Column(
+              children: [
+                SLHeader(
+                  title: 'Job board',
+                  subtitle: '${jobs.length} open job${jobs.length == 1 ? '' : 's'} near you',
+                  bottom: SizedBox(
+                    height: 33,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _filters.length,
+                      separatorBuilder: (_, index) => const SizedBox(width: 8),
+                      itemBuilder: (context, i) => SLHeaderPill(
+                        _filters[i],
+                        selected: i == _filter,
+                        onTap: () => setState(() => _filter = i),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                Expanded(
+                  child: jobs.isEmpty
+                      ? Center(
+                          child: Text('No jobs match this filter',
+                              style: SL.manrope(13.5, weight: FontWeight.w700, color: SL.hint)),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(22, 18, 22, 110),
+                          itemCount: jobs.length,
+                          separatorBuilder: (_, index) => const SizedBox(height: 12),
+                          itemBuilder: (context, i) => _JobCard(job: jobs[i]),
+                        ),
+                ),
+              ],
             ),
-            Expanded(
-              child: jobs.isEmpty
-                  ? Center(
-                      child: Text('No jobs match this filter',
-                          style: SL.manrope(13.5, weight: FontWeight.w700, color: SL.hint)),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
-                      itemCount: jobs.length,
-                      separatorBuilder: (_, index) => const SizedBox(height: 12),
-                      itemBuilder: (context, i) => _JobCard(job: jobs[i]),
-                    ),
+            const Align(
+              alignment: Alignment.bottomCenter,
+              child: WorkerNavBar(active: WorkerTab.jobBoard),
             ),
           ],
         ),

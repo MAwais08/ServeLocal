@@ -44,16 +44,16 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
       await FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: phone,
         verificationCompleted: (PhoneAuthCredential credential) async {
+          if (_busy || !mounted) return;
           if (credential.smsCode != null && mounted) {
             setState(() => _code = credential.smsCode!);
           }
-          final userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
-          final idToken = await userCredential.user?.getIdToken();
-          if (idToken != null) {
-            await AuthService().verifyFirebaseToken(idToken);
-            if (!mounted) return;
-            Navigator.pushNamed(context, Routes.preferences);
-          }
+          // Delegates to the same completion path as manual entry (_verify) so
+          // Android's automatic SMS-retrieval can't drift from it again — this used
+          // to duplicate that logic inline, always land on Preferences regardless
+          // of role, and skip signup.submit()/session.adopt() entirely, so a worker
+          // whose phone auto-verified never got a real account or worker onboarding.
+          await _completeWithCredential(credential);
         },
         verificationFailed: (FirebaseAuthException e) async {
           try {
@@ -101,59 +101,75 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
 
   Future<void> _verify() async {
     FocusScope.of(context).unfocus();
+    if (_verificationId != null && _verificationId!.isNotEmpty) {
+      final credential = PhoneAuthProvider.credential(
+        verificationId: _verificationId!,
+        smsCode: _code.trim(),
+      );
+      await _completeWithCredential(credential);
+      return;
+    }
+
+    // No Firebase verification session at all (verifyPhoneNumber never reached
+    // codeSent) — fall back entirely to the custom backend OTP flow.
     final signup = context.read<SignupController>();
     final session = context.read<SessionState>();
     final isPro = session.isPro;
-    setState(() => _busy = true);
     final phone = signup.draft.phone;
+    setState(() => _busy = true);
     try {
       if (signup.isCompletingSocialProfile) {
-        final formattedPhone = ApiClient.formatE164(phone);
-        if (_verificationId != null && _verificationId!.isNotEmpty) {
-          final credential = PhoneAuthProvider.credential(
-            verificationId: _verificationId!,
-            smsCode: _code.trim(),
-          );
-          final userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
-          final idToken = await userCredential.user?.getIdToken();
-          await AuthService().attachVerifiedPhone(phone: formattedPhone, firebaseIdToken: idToken);
-        } else {
-          await AuthService().verifyOtp(phone, _code);
-          await AuthService().attachVerifiedPhone(phone: formattedPhone);
-        }
-      } else if (_verificationId != null && _verificationId!.isNotEmpty) {
-        final credential = PhoneAuthProvider.credential(
-          verificationId: _verificationId!,
-          smsCode: _code.trim(),
-        );
-        final userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
-        final idToken = await userCredential.user?.getIdToken();
-        if (idToken != null) {
-          await AuthService().verifyFirebaseToken(idToken);
-        }
-        try {
-          final user = await signup.submit(isPro ? UserRole.pro : UserRole.client);
-          session.adopt(user);
-        } catch (e) {
-          // Fallback for offline testing or pre-existing user
-        }
+        await AuthService().verifyOtp(phone, _code);
+        await AuthService().attachVerifiedPhone(phone: ApiClient.formatE164(phone), otpCode: _code);
+        await session.tryRestoreSession();
       } else {
         await AuthService().verifyOtp(phone, _code);
-        try {
-          final user = await signup.submit(isPro ? UserRole.pro : UserRole.client);
-          session.adopt(user);
-        } catch (e) {
-          // Fallback for offline testing or pre-existing user
-        }
+        final user = await signup.submit(isPro ? UserRole.pro : UserRole.client);
+        session.adopt(user);
       }
 
       if (!mounted) return;
       setState(() => _busy = false);
-      if (isPro) {
-        Navigator.pushNamed(context, Routes.workerRegistration, arguments: {'step': 3});
+      _goNext(isPro);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      slSnack(context, e.message, icon: Icons.error_outline);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      slSnack(context, e.toString().replaceFirst(RegExp(r'^Exception:\s*'), ''), icon: Icons.error_outline);
+    }
+  }
+
+  /// Shared by manual code entry and Android's automatic SMS-retrieval
+  /// callback — both end up with a signed-in Firebase credential that still
+  /// needs to create/attach the ServLocal account before moving on, and both
+  /// must land on the same next screen (worker registration vs. preferences).
+  Future<void> _completeWithCredential(PhoneAuthCredential credential) async {
+    final signup = context.read<SignupController>();
+    final session = context.read<SessionState>();
+    final isPro = session.isPro;
+    if (!mounted) return;
+    setState(() => _busy = true);
+    try {
+      final userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
+      final idToken = await userCredential.user?.getIdToken();
+      if (signup.isCompletingSocialProfile) {
+        final formattedPhone = ApiClient.formatE164(signup.draft.phone);
+        await AuthService().attachVerifiedPhone(phone: formattedPhone, firebaseIdToken: idToken);
+        await session.tryRestoreSession();
       } else {
-        Navigator.pushNamed(context, Routes.preferences);
+        if (idToken != null) {
+          await AuthService().verifyFirebaseToken(idToken);
+        }
+        final user = await signup.submit(isPro ? UserRole.pro : UserRole.client);
+        session.adopt(user);
       }
+
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _goNext(isPro);
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -161,15 +177,19 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      if (signup.isCompletingSocialProfile) {
-        slSnack(context, e.message, icon: Icons.error_outline);
-      } else {
-        slSnack(context, 'That code doesn\'t look right', icon: Icons.error_outline);
-      }
-    } catch (_) {
+      slSnack(context, e.message, icon: Icons.error_outline);
+    } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      slSnack(context, 'That code doesn\'t look right', icon: Icons.error_outline);
+      slSnack(context, e.toString().replaceFirst(RegExp(r'^Exception:\s*'), ''), icon: Icons.error_outline);
+    }
+  }
+
+  void _goNext(bool isPro) {
+    if (isPro) {
+      Navigator.pushNamed(context, Routes.workerRegistration, arguments: {'step': 3});
+    } else {
+      Navigator.pushNamed(context, Routes.preferences);
     }
   }
 

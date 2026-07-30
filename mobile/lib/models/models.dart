@@ -13,12 +13,15 @@ class AppUser {
     this.role = UserRole.client,
     this.location = '',
     this.avatarUrl,
+    this.verificationStatus,
     this.clientProfile,
     this.workerProfile,
   });
 
   factory AppUser.fromJson(Map<String, dynamic> json) {
     final roleStr = (json['role'] as String? ?? '').toUpperCase();
+    final workerProf = json['workerProfile'] is Map<String, dynamic> ? json['workerProfile'] as Map<String, dynamic> : null;
+    final verStatus = json['verificationStatus'] as String? ?? (workerProf != null ? workerProf['verificationStatus'] as String? : null);
     return AppUser(
       id: json['id'] as String? ?? '',
       name: json['fullName'] as String? ?? json['name'] as String? ?? '',
@@ -27,8 +30,9 @@ class AppUser {
       role: (roleStr == 'WORKER' || roleStr == 'PRO') ? UserRole.pro : UserRole.client,
       location: json['location'] as String? ?? '',
       avatarUrl: json['avatarUrl'] as String?,
+      verificationStatus: verStatus,
       clientProfile: json['clientProfile'] is Map<String, dynamic> ? json['clientProfile'] as Map<String, dynamic> : null,
-      workerProfile: json['workerProfile'] is Map<String, dynamic> ? json['workerProfile'] as Map<String, dynamic> : null,
+      workerProfile: workerProf,
     );
   }
 
@@ -40,6 +44,7 @@ class AppUser {
         'role': role == UserRole.pro ? 'WORKER' : 'CLIENT',
         'location': location,
         if (avatarUrl != null) 'avatarUrl': avatarUrl,
+        if (verificationStatus != null) 'verificationStatus': verificationStatus,
         if (clientProfile != null) 'clientProfile': clientProfile,
         if (workerProfile != null) 'workerProfile': workerProfile,
       };
@@ -51,6 +56,7 @@ class AppUser {
   final UserRole role;
   final String location;
   final String? avatarUrl;
+  final String? verificationStatus;
   final Map<String, dynamic>? clientProfile;
   final Map<String, dynamic>? workerProfile;
 
@@ -70,7 +76,7 @@ class SignupDraft {
   String phone = '';
   String password = '';
   final Set<String> categories = {};
-  String location = 'San Francisco, CA · 94105';
+  String location = '';
   Uint8List? avatarBytes;
 
   AppUser toUser(UserRole role) => AppUser(name: name, email: email, phone: phone, role: role);
@@ -254,6 +260,47 @@ class PricedService {
   PricedService(this.name, this.price);
   String name;
   String price;
+}
+
+/// Rich Service Gig model representing a worker's offered service package (Fiverr/TaskRabbit style).
+class ServiceGig {
+  ServiceGig({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.price,
+    this.priceType = 'Flat Rate',
+    this.turnaround = '< 2 hrs',
+    required this.description,
+    this.whatsIncluded = const [],
+    this.isActive = true,
+    required this.workerName,
+    required this.workerAvatar,
+    this.workerRating = 4.9,
+    this.reviewCount = 127,
+    this.workerId = 'pro-1',
+    this.workerBio = 'Licensed Master Professional with 10+ years experience in emergency local repairs.',
+    this.viewsCount = 142,
+    this.bookingsCount = 28,
+  });
+
+  final String id;
+  String title;
+  String category;
+  String price;
+  String priceType; // 'Flat Rate', 'Hourly', 'Visit Fee'
+  String turnaround; // '< 2 hrs', '2-4 hrs', 'Same Day'
+  String description;
+  List<String> whatsIncluded;
+  bool isActive;
+  final String workerName;
+  final String workerAvatar;
+  final double workerRating;
+  final int reviewCount;
+  final String workerId;
+  final String workerBio;
+  int viewsCount;
+  int bookingsCount;
 }
 
 /// The kinds of content that can appear in a chat thread — a plain text

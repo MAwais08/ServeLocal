@@ -176,15 +176,15 @@ void main() {
 
     // Reached via the bottom-nav tab (a replace, nothing to pop) — no Back button,
     // and the nav bar itself must still be there to escape the screen.
-    await tester.tap(find.byIcon(Icons.calendar_today_outlined));
+    await tester.tap(find.byIcon(Icons.post_add_rounded).last);
     await tester.pumpAndSettle();
 
-    expect(find.text('My bookings'), findsOneWidget);
+    expect(find.text('My Job Posts'), findsOneWidget);
     expect(find.bySemanticsLabel('Back'), findsNothing);
     expect(find.byIcon(Icons.home_outlined), findsOneWidget);
 
     // Reached via a real push (Account → Past Orders) — Back should work.
-    await tester.tap(find.byIcon(Icons.person_outline_rounded));
+    await tester.tap(find.byIcon(Icons.person_outline_rounded).last);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Past Orders'));
