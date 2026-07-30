@@ -10,8 +10,10 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/nav_bars.dart';
 
-/// P — My Bookings (interactive tabs). Upcoming list is backed by the
-/// BookingController so new bookings appear here immediately.
+enum BookingTab { upcoming, postedJobs, past }
+
+/// P — My Bookings (interactive tabs). Hosts [MyBookingsList] with its own
+/// header/tab-pills and bottom nav for the standalone route.
 class MyBookingsScreen extends StatefulWidget {
   const MyBookingsScreen({super.key});
 
@@ -19,20 +21,8 @@ class MyBookingsScreen extends StatefulWidget {
   State<MyBookingsScreen> createState() => _MyBookingsScreenState();
 }
 
-enum BookingTab { upcoming, postedJobs, past }
-
 class _MyBookingsScreenState extends State<MyBookingsScreen> {
   BookingTab _tab = BookingTab.upcoming;
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    // Brief simulated fetch so the skeleton loaders are visible on first open.
-    Future<void>.delayed(const Duration(milliseconds: 550), () {
-      if (mounted) setState(() => _loading = false);
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,15 +61,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                     ),
                   ),
                 ),
-                Expanded(
-                  child: _loading
-                      ? _skeletons()
-                      : (_tab == BookingTab.upcoming
-                          ? _upcomingList(context, upcoming)
-                          : (_tab == BookingTab.postedJobs
-                              ? _postedJobsList(context, posts)
-                              : _pastList(context, past))),
-                ),
+                Expanded(child: MyBookingsList(tab: _tab)),
               ],
             ),
             const Align(
@@ -90,6 +72,44 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         ),
       ),
     );
+  }
+}
+
+/// The Upcoming / Posted Jobs / Past booking-list content for a given [tab]
+/// — shared by [MyBookingsScreen]'s standalone route and ExploreScreen's
+/// "My Bookings" tab, so there is exactly one implementation of these lists,
+/// not two. Each host supplies its own header/tab-pills/nav chrome and just
+/// tells this widget which [tab] is selected.
+class MyBookingsList extends StatefulWidget {
+  const MyBookingsList({super.key, required this.tab});
+  final BookingTab tab;
+
+  @override
+  State<MyBookingsList> createState() => _MyBookingsListState();
+}
+
+class _MyBookingsListState extends State<MyBookingsList> {
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // Brief simulated fetch so the skeleton loaders are visible on first open.
+    Future<void>.delayed(const Duration(milliseconds: 550), () {
+      if (mounted) setState(() => _loading = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<BookingController>();
+    final jobController = context.watch<JobController>();
+    if (_loading) return _skeletons();
+    return switch (widget.tab) {
+      BookingTab.upcoming => _upcomingList(context, controller.upcoming),
+      BookingTab.postedJobs => _postedJobsList(context, jobController.posts),
+      BookingTab.past => _pastList(context, controller.past),
+    };
   }
 
   Widget _skeletons() {
@@ -183,7 +203,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
           const SizedBox(height: 12),
           if (b.status == BookingStatus.proposed)
             _proposal(context, b, controller, firstName)
-          else if (b.status == BookingStatus.confirmed)
+          else if (b.status == BookingStatus.awaitingClientReview)
             Column(
               children: [
                 GestureDetector(
@@ -212,7 +232,8 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                     const SizedBox(width: 9),
                     Expanded(
                       child: _cardBtn('Message', filled: false,
-                          onTap: () => Navigator.pushNamed(context, Routes.chat)),
+                          onTap: () => Navigator.pushNamed(context, Routes.chat,
+                              arguments: {'partner': b.pro.name})),
                     ),
                   ],
                 ),
@@ -230,7 +251,8 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                 const SizedBox(width: 9),
                 Expanded(
                   child: _cardBtn('Message', filled: false,
-                      onTap: () => Navigator.pushNamed(context, Routes.chat)),
+                      onTap: () => Navigator.pushNamed(context, Routes.chat,
+                          arguments: {'partner': b.pro.name})),
                 ),
               ],
             ),
@@ -340,7 +362,18 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
             ],
           ),
           const SizedBox(height: 11),
-          if (b.reviewed)
+          if (b.status == BookingStatus.declined)
+            Row(
+              children: [
+                _statusBadge(b.status),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('This booking was cancelled',
+                      style: SL.manrope(12, color: SL.hint)),
+                ),
+              ],
+            )
+          else if (b.reviewed)
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
