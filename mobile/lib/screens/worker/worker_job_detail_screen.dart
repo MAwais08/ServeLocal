@@ -1,16 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../models/models.dart';
 import '../../routes.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 
-/// L — Worker · Job Detail.
+/// L — Worker · Job Detail. Reads the real Booking passed from
+/// worker_jobs_screen.dart; falls back to placeholder content when opened
+/// without one (e.g. from the dashboard's still-mock "Today's jobs" flavor card).
 class WorkerJobDetailScreen extends StatelessWidget {
   const WorkerJobDetailScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final args = ModalRoute.of(context)?.settings.arguments;
+    final b = args is Booking ? args : null;
+    final clientName = b?.clientName ?? 'Jenna Torres';
+    final clientInitials = b?.clientInitials ?? 'JT';
+    final service = b?.service ?? 'Kitchen sink leak repair';
+    final dateTime = b == null ? 'Tue May 26 · 9:00 AM' : '${b.dateLabel} · ${b.timeLabel}';
+    final address = b?.address ?? '142 Market St';
+    final description = b?.description ??
+        'Leaky pipe under the kitchen sink — dripping constantly. Started yesterday. Needs fix before it warps the cabinet.';
+    final payout = b == null ? r'$170 cash' : '\$${b.total.toStringAsFixed(0)} cash';
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -47,13 +61,13 @@ class WorkerJobDetailScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(14),
                     child: Row(
                       children: [
-                        const SLAvatar('JT', gradient: SL.avatarOrange, size: 46),
+                        SLAvatar(clientInitials, gradient: SL.avatarOrange, size: 46),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Jenna Torres',
+                              Text(clientName,
                                   style: SL.manrope(14.5, weight: FontWeight.w800)),
                               Text.rich(
                                 TextSpan(children: [
@@ -73,7 +87,8 @@ class WorkerJobDetailScreen extends StatelessWidget {
                           ),
                         ),
                         GestureDetector(
-                          onTap: () => Navigator.pushNamed(context, Routes.chat),
+                          onTap: () => Navigator.pushNamed(context, Routes.chat,
+                              arguments: {'partner': clientName}),
                           child: Container(
                             width: 40,
                             height: 40,
@@ -131,11 +146,11 @@ class WorkerJobDetailScreen extends StatelessWidget {
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: Column(
-                      children: const [
-                        SLKeyValueRow('Service', 'Kitchen sink leak repair'),
-                        SLKeyValueRow('Date & time', 'Tue May 26 · 9:00 AM'),
-                        SLKeyValueRow('Est. duration', '45 min'),
-                        SLKeyValueRow('Your earnings', r'$170 cash',
+                      children: [
+                        SLKeyValueRow('Service', service),
+                        SLKeyValueRow('Date & time', dateTime),
+                        SLKeyValueRow('Address', address),
+                        SLKeyValueRow('Your earnings', payout,
                             valueColor: SL.green, divider: false),
                       ],
                     ),
@@ -148,7 +163,7 @@ class WorkerJobDetailScreen extends StatelessWidget {
                         const SLSectionLabel("Client's description"),
                         const SizedBox(height: 7),
                         Text(
-                          'Leaky pipe under the kitchen sink — dripping constantly. Started yesterday. Needs fix before it warps the cabinet.',
+                          description,
                           style: SL.manrope(13, color: SL.body, height: 1.55),
                         ),
                       ],
@@ -156,7 +171,7 @@ class WorkerJobDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 18),
                   SLPrimaryButton('Complete Job & Log Earnings →',
-                      onTap: () => Navigator.pushNamed(context, Routes.completeJob)),
+                      onTap: () => Navigator.pushNamed(context, Routes.completeJob, arguments: b)),
                 ],
               ),
             ),

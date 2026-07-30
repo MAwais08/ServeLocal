@@ -66,7 +66,13 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                     padding: const EdgeInsets.fromLTRB(22, 18, 22, 110),
                     children: switch (_tab) {
                       1 => _pendingItems(context, requests),
-                      2 => [_completedList()],
+                      2 => [
+                          _completedList(controller.bookings
+                              .where((b) =>
+                                  b.status == BookingStatus.past ||
+                                  b.status == BookingStatus.awaitingClientReview)
+                              .toList())
+                        ],
                       _ => [
                           for (final b in confirmed) ...[
                             _bookingCard(context, b),
@@ -96,7 +102,7 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
   Widget _bookingCard(BuildContext context, Booking b) {
     return SLCard(
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-      onTap: () => Navigator.pushNamed(context, Routes.workerJobDetail),
+      onTap: () => Navigator.pushNamed(context, Routes.workerJobDetail, arguments: b),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -258,11 +264,18 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
     );
   }
 
-  Widget _completedList() {
+  Widget _completedList(List<Booking> completed) {
+    if (completed.isEmpty) {
+      return const SLEmptyState(
+        icon: Icons.task_alt_outlined,
+        title: 'No completed jobs yet',
+        subtitle: "Jobs you mark complete will show up here, including ones still awaiting the client's review.",
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Completed · 24 total',
+        Text('Completed · ${completed.length} total',
             style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.muted)),
         const SizedBox(height: 10),
         Container(
@@ -274,11 +287,11 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
-              for (var i = 0; i < MockData.completedJobs.length; i++)
+              for (var i = 0; i < completed.length; i++)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
                   decoration: BoxDecoration(
-                    border: i == MockData.completedJobs.length - 1
+                    border: i == completed.length - 1
                         ? null
                         : const Border(bottom: BorderSide(color: SL.divider)),
                   ),
@@ -288,15 +301,18 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(MockData.completedJobs[i].$1,
+                            Text('${completed[i].service} · ${completed[i].clientName}',
                                 style: SL.manrope(13.5, weight: FontWeight.w800)),
                             const SizedBox(height: 2),
-                            Text(MockData.completedJobs[i].$2,
+                            Text(
+                                completed[i].status == BookingStatus.awaitingClientReview
+                                    ? 'Awaiting client review'
+                                    : completed[i].dateLabel,
                                 style: SL.manrope(11.5, color: SL.hint)),
                           ],
                         ),
                       ),
-                      Text(MockData.completedJobs[i].$3,
+                      Text('+\$${(completed[i].cashReceived ?? completed[i].total).toStringAsFixed(0)}',
                           style: SL.sora(14, weight: FontWeight.w800, color: SL.green)),
                     ],
                   ),

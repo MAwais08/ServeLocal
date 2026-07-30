@@ -22,7 +22,9 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final requestCount = context.watch<BookingController>().requestCount;
+    final controller = context.watch<BookingController>();
+    final requestCount = controller.requestCount;
+    final confirmed = controller.confirmed;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -63,21 +65,23 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                           actionLabel: 'View all',
                           onAction: () => Navigator.pushNamed(context, Routes.workerJobs)),
                       const SizedBox(height: 11),
-                      _jobCard(context,
-                          time: '9:00 AM',
-                          confirmed: true,
-                          title: 'Kitchen sink repair · Jenna Torres',
-                          meta: '142 Market St · ',
-                          amount: r'$75 + $95',
-                          onTap: () =>
-                              Navigator.pushNamed(context, Routes.workerJobDetail)),
-                      const SizedBox(height: 10),
-                      _jobCard(context,
-                          time: '2:00 PM',
-                          confirmed: false,
-                          title: 'Bathroom faucet · Robert Kim',
-                          meta: '88 Pine Ave · ',
-                          amount: r'$75'),
+                      if (confirmed.isEmpty)
+                        SLCard(
+                          child: Text('No confirmed jobs yet — accepted bookings will show up here.',
+                              style: SL.manrope(12.5, color: SL.hint)),
+                        )
+                      else
+                        for (var i = 0; i < confirmed.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 10),
+                          _jobCard(context,
+                              time: confirmed[i].timeLabel,
+                              confirmed: true,
+                              title: '${confirmed[i].service} · ${confirmed[i].clientName}',
+                              meta: '${confirmed[i].address} · ',
+                              amount: '\$${confirmed[i].total.toStringAsFixed(0)}',
+                              onTap: () => Navigator.pushNamed(context, Routes.workerJobDetail,
+                                  arguments: confirmed[i])),
+                        ],
                       const SizedBox(height: 18),
                       _earningsChart(),
                       const SizedBox(height: 14),

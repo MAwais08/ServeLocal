@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
@@ -18,14 +19,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
   bool _vacation = false;
 
   static const _days = [
-    ('Mon', '25', true),
-    ('Tue', '26', true),
-    ('Wed', '27', true),
-    ('Thu', '28', true),
-    ('Fri', '29', false),
-    ('Sat', '30', false),
-    ('Sun', '31', false),
+    ('Mon', '25'),
+    ('Tue', '26'),
+    ('Wed', '27'),
+    ('Thu', '28'),
+    ('Fri', '29'),
+    ('Sat', '30'),
+    ('Sun', '31'),
   ];
+
+  bool _hasJobOn(List<Booking> bookings, String weekday, String day) =>
+      bookings.any((b) => b.dateLabel.contains(weekday) && b.dateLabel.contains(day));
 
   static const _hours = [
     ('Mon', '9:00 AM – 6:00 PM'),
@@ -90,6 +94,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final upcoming = context.watch<BookingController>().upcoming;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -108,22 +113,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             decoration: BoxDecoration(
-                              color: _days[i].$3 ? SL.teal : Colors.white,
+                              color: _hasJobOn(upcoming, _days[i].$1, _days[i].$2) ? SL.teal : Colors.white,
                               borderRadius: BorderRadius.circular(12),
-                              border: _days[i].$3 ? null : Border.all(color: SL.border),
+                              border: _hasJobOn(upcoming, _days[i].$1, _days[i].$2) ? null : Border.all(color: SL.border),
                             ),
                             child: Column(
                               children: [
                                 Text(_days[i].$1,
                                     style: SL.manrope(9.5,
                                         weight: FontWeight.w700,
-                                        color: _days[i].$3
+                                        color: _hasJobOn(upcoming, _days[i].$1, _days[i].$2)
                                             ? Colors.white.withValues(alpha: .8)
                                             : SL.hint)),
                                 const SizedBox(height: 2),
                                 Text(_days[i].$2,
                                     style: SL.sora(14,
-                                        color: _days[i].$3 ? Colors.white : SL.ink)),
+                                        color: _hasJobOn(upcoming, _days[i].$1, _days[i].$2) ? Colors.white : SL.ink)),
                               ],
                             ),
                           ),
