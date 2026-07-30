@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/mock_data.dart';
+import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
@@ -43,7 +44,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
     final controller = context.read<BookingController>();
     final booking = controller.active;
-    if (booking != null) controller.completeAndReview(booking);
+    if (booking != null && booking.status == BookingStatus.awaitingClientReview) {
+      controller.completeAndReview(booking);
+    }
     FocusScope.of(context).unfocus();
     slSnack(context, 'Thanks! Review submitted — job marked complete');
     Navigator.maybePop(context);

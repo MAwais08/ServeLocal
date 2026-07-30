@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
+import '../../models/models.dart';
 import '../../routes.dart';
+import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sl_text_field.dart';
@@ -23,12 +26,24 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
   bool _cashReceived = true;
   int _stars = 5;
   final Set<int> _selectedChips = {0, 1, 3};
+  bool _initialized = false;
+  Booking? _booking;
 
   @override
   void initState() {
     super.initState();
     _visitFee.addListener(() => setState(() {}));
     _repair.addListener(() => setState(() {}));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      final args = ModalRoute.of(context)?.settings.arguments;
+      if (args is Booking) _booking = args;
+      _initialized = true;
+    }
   }
 
   @override
@@ -52,6 +67,15 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
       return;
     }
     FocusScope.of(context).unfocus();
+    final booking = _booking;
+    if (booking != null) {
+      context.read<BookingController>().workerComplete(
+            booking,
+            cashReceived: _total.toDouble(),
+            rating: _stars,
+            note: _note.text.trim(),
+          );
+    }
     Navigator.pushNamed(context, Routes.earnings);
   }
 
@@ -62,7 +86,10 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
       child: Scaffold(
         body: Column(
           children: [
-            const SLHeader(title: 'Complete job', subtitle: 'Kitchen sink repair · Jenna Torres'),
+            SLHeader(
+                title: 'Complete job',
+                subtitle:
+                    '${_booking?.service ?? 'Kitchen sink repair'} · ${_booking?.clientName ?? 'Jenna Torres'}'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
@@ -124,12 +151,13 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
                       children: [
                         Row(
                           children: [
-                            const SLAvatar('JT', gradient: SL.avatarOrange, size: 40),
+                            SLAvatar(_booking?.clientInitials ?? 'JT', gradient: SL.avatarOrange, size: 40),
                             const SizedBox(width: 11),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Jenna Torres', style: SL.manrope(13.5, weight: FontWeight.w800)),
+                                Text(_booking?.clientName ?? 'Jenna Torres',
+                                    style: SL.manrope(13.5, weight: FontWeight.w800)),
                                 Text('Client · 5.0 avg', style: SL.manrope(11.5, color: SL.hint)),
                               ],
                             ),
