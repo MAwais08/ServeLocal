@@ -1011,6 +1011,13 @@ class _GigCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: gig.photos.isEmpty
+                ? const SLPhotoPlaceholder(height: 120, radius: 14)
+                : Image.memory(gig.photos.first, height: 120, width: double.infinity, fit: BoxFit.cover),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               Container(
@@ -1286,6 +1293,13 @@ void showGigDetailSheet(BuildContext context, ServiceGig gig) {
                           style: SL.sora(16, weight: FontWeight.w800, color: Colors.white)),
                     ),
                   ],
+                ),
+                const SizedBox(height: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: gig.photos.isEmpty
+                      ? const SLPhotoPlaceholder(height: 160, radius: 16)
+                      : Image.memory(gig.photos.first, height: 160, width: double.infinity, fit: BoxFit.cover),
                 ),
                 const SizedBox(height: 14),
                 Text(gig.title, style: SL.sora(18, weight: FontWeight.w800, color: SL.ink)),

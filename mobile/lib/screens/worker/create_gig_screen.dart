@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/mock_data.dart';
 import '../../models/models.dart';
 import '../../theme.dart';
+import '../../utils/image_pick.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sl_text_field.dart';
 
@@ -24,6 +26,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
   String _priceType = 'Flat Rate';
   String _turnaround = '< 2 hrs';
   List<String> _points = [];
+  List<Uint8List> _photos = [];
   bool _initialized = false;
   ServiceGig? _existingGig;
 
@@ -51,6 +54,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
         _priceType = args.priceType;
         _turnaround = args.turnaround;
         _points = List.from(args.whatsIncluded);
+        _photos = List.from(args.photos);
         _titleCtl = TextEditingController(text: args.title);
         _priceCtl = TextEditingController(text: args.price.replaceAll(RegExp(r'[^0-9]'), ''));
         _descCtl = TextEditingController(text: args.description);
@@ -106,6 +110,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
       _existingGig!.turnaround = _turnaround;
       _existingGig!.description = desc.isEmpty ? 'Professional $_category service.' : desc;
       _existingGig!.whatsIncluded = List.from(_points);
+      _existingGig!.photos = List.from(_photos);
 
       slSnack(context, 'Gig "$title" updated successfully!');
       Navigator.pop(context, _existingGig);
@@ -125,7 +130,9 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
         reviewCount: 1,
         workerId: 'pro-me',
         workerBio: 'Master Plumber & Local Service Pro.',
+        photos: List.from(_photos),
       );
+      MockData.mockGigs.insert(0, newGig);
 
       slSnack(context, 'Gig "$title" published successfully!');
       Navigator.pop(context, newGig);
@@ -337,6 +344,62 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                         hint: 'Describe what you deliver in this service…',
                         maxLines: 4,
                         fill: SL.bgSubtle,
+                      ),
+                      const SizedBox(height: 16),
+                      const SLFieldLabel('Photos'),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 8,
+                        children: [
+                          for (final photo in _photos)
+                            SizedBox(
+                              width: 70,
+                              height: 70,
+                              child: Stack(
+                                children: [
+                                  Positioned(
+                                    left: 0,
+                                    bottom: 0,
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: Image.memory(photo, width: 64, height: 64, fit: BoxFit.cover),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: 0,
+                                    right: 0,
+                                    child: GestureDetector(
+                                      onTap: () => setState(() => _photos.remove(photo)),
+                                      child: Container(
+                                        width: 19,
+                                        height: 19,
+                                        decoration:
+                                            const BoxDecoration(color: SL.navy, shape: BoxShape.circle),
+                                        child: const Icon(Icons.close_rounded, size: 11, color: Colors.white),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          GestureDetector(
+                            onTap: () async {
+                              final bytes = await pickImageBytes(context);
+                              if (bytes != null) setState(() => _photos.add(bytes));
+                            },
+                            child: Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFB9C6CD), width: 1.8),
+                              ),
+                              child: const Icon(Icons.add_rounded, size: 17, color: SL.hint),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 24),
                       GestureDetector(

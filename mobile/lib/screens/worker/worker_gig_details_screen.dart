@@ -60,11 +60,6 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
   Widget build(BuildContext context) {
     final gig = _gig ?? MockData.mockGigs.first;
 
-    // Multipliers for filtering stats
-    int viewMult = _selectedRange == DateFilterRange.today ? 12 : (_selectedRange == DateFilterRange.thisMonth ? 284 : 410);
-    int bookingMult = _selectedRange == DateFilterRange.today ? 2 : (_selectedRange == DateFilterRange.thisMonth ? 42 : 65);
-    int earnings = bookingMult * 95;
-
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -109,6 +104,13 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
                                 style: SL.sora(16, weight: FontWeight.w800, color: Colors.white)),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 14),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: gig.photos.isEmpty
+                            ? const SLPhotoPlaceholder(height: 160, radius: 16)
+                            : Image.memory(gig.photos.first, height: 160, width: double.infinity, fit: BoxFit.cover),
                       ),
                       const SizedBox(height: 14),
                       Text(gig.title, style: SL.sora(18, weight: FontWeight.w800, color: SL.ink)),
@@ -246,7 +248,7 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
                               child: _metricStatTile(
                                 icon: Icons.ads_click_rounded,
                                 label: 'Clicks / Views',
-                                value: '$viewMult',
+                                value: '${gig.viewsCount}',
                               ),
                             ),
                             Container(width: 1, height: 32, color: SL.divider),
@@ -254,7 +256,7 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
                               child: _metricStatTile(
                                 icon: Icons.calendar_month_outlined,
                                 label: 'Bookings',
-                                value: '$bookingMult',
+                                value: '${gig.bookingsCount}',
                               ),
                             ),
                             Container(width: 1, height: 32, color: SL.divider),
@@ -262,7 +264,7 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
                               child: _metricStatTile(
                                 icon: Icons.payments_outlined,
                                 label: 'Cash Earnings',
-                                value: '\$$earnings',
+                                value: '\$${gig.bookingsCount * 95}',
                                 iconColor: SL.teal,
                               ),
                             ),
@@ -279,28 +281,36 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
                             children: [
                               const Icon(Icons.star_rounded, size: 16, color: SL.amber),
                               const SizedBox(width: 4),
-                              Text('4.9 ★', style: SL.sora(13.5, weight: FontWeight.w800, color: SL.ink)),
+                              Text('${gig.workerRating} ★',
+                                  style: SL.sora(13.5, weight: FontWeight.w800, color: SL.ink)),
                             ],
                           ),
                         ],
                       ),
                       const SizedBox(height: 10),
 
-                      _reviewCard(
-                        clientInitials: 'SJ',
-                        clientName: 'Sarah Jenkins',
-                        date: '2 days ago',
-                        rating: 5,
-                        reviewText: 'Marcus fixed our emergency pipe leak in less than an hour! Arrived right on time and paid cash directly. Exceptional work.',
-                      ),
-                      const SizedBox(height: 10),
-                      _reviewCard(
-                        clientInitials: 'JT',
-                        clientName: 'Jenna Torres',
-                        date: '1 week ago',
-                        rating: 5,
-                        reviewText: 'Super professional tankless water heater installation. Highly recommended plumber in SF!',
-                      ),
+                      Builder(builder: (context) {
+                        final gigReviews =
+                            MockData.reviews.where((r) => r.workerName == gig.workerName).take(2).toList();
+                        if (gigReviews.isEmpty) {
+                          return Text('No reviews yet for this gig.',
+                              style: SL.manrope(13, color: SL.hint));
+                        }
+                        return Column(
+                          children: [
+                            for (var i = 0; i < gigReviews.length; i++) ...[
+                              _reviewCard(
+                                clientInitials: gigReviews[i].initials,
+                                clientName: gigReviews[i].name,
+                                date: gigReviews[i].when,
+                                rating: gigReviews[i].rating,
+                                reviewText: gigReviews[i].text,
+                              ),
+                              if (i != gigReviews.length - 1) const SizedBox(height: 10),
+                            ],
+                          ],
+                        );
+                      }),
 
                       const SizedBox(height: 30),
 
