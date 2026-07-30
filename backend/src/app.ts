@@ -31,7 +31,15 @@ export function createApp(): Express {
 
   app.use(express.json());
 
+  app.get('/', (_req, res) => {
+    res.status(200).json({ status: 'ok', message: 'ServLocal API is live!' });
+  });
+
   app.get('/health', (_req, res) => {
+    res.status(200).json({ status: 'ok' });
+  });
+
+  app.get('/api/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });
   });
 
