@@ -84,7 +84,11 @@ class BookingDetailScreen extends StatelessWidget {
                           ),
                         ),
                         GestureDetector(
-                          onTap: () => Navigator.pushNamed(context, Routes.chat),
+                          onTap: () => Navigator.pushNamed(
+                            context,
+                            Routes.chat,
+                            arguments: {'partner': pro.name},
+                          ),
                           child: Container(
                             width: 40,
                             height: 40,
@@ -162,40 +166,18 @@ class BookingDetailScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => slSnack(context, 'Reschedule request sent'),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              border: Border.all(color: SL.teal, width: 1.4),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text('Reschedule', style: SL.sora(13, color: SL.teal)),
-                          ),
-                        ),
+                  GestureDetector(
+                    onTap: () => _confirmCancel(context, booking),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        border: Border.all(color: SL.redBorder, width: 1.4),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => _confirmCancel(context),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              border: Border.all(color: SL.redBorder, width: 1.4),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text('Cancel Booking', style: SL.sora(13, color: SL.redDark)),
-                          ),
-                        ),
-                      ),
-                    ],
+                      child: Text('Cancel Booking', style: SL.sora(13, color: SL.redDark)),
+                    ),
                   ),
                   const SizedBox(height: 13),
                   Row(
@@ -218,7 +200,7 @@ class BookingDetailScreen extends StatelessWidget {
     );
   }
 
-  void _confirmCancel(BuildContext context) {
+  void _confirmCancel(BuildContext context, Booking? booking) {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -234,6 +216,7 @@ class BookingDetailScreen extends StatelessWidget {
           ),
           TextButton(
             onPressed: () {
+              if (booking != null) context.read<BookingController>().cancel(booking);
               Navigator.pop(ctx);
               slSnack(context, 'Booking cancelled', icon: Icons.cancel_outlined);
             },
