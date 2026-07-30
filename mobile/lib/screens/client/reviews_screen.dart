@@ -12,7 +12,11 @@ class ReviewsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const reviews = MockData.reviews;
+    final args = ModalRoute.of(context)?.settings.arguments;
+    final workerName = args is Map ? args['workerName'] as String? : null;
+    final reviews = workerName == null
+        ? MockData.reviews
+        : MockData.reviews.where((r) => r.workerName == workerName).toList();
     final total = reviews.length;
     final sum = reviews.fold<int>(0, (s, r) => s + r.rating);
     final avg = total == 0 ? 0.0 : sum / total;

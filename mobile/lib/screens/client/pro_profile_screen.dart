@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/mock_data.dart';
+import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import 'explore_screen.dart';
 
 /// 03 — Worker Profile (client view).
 class ProProfileScreen extends StatelessWidget {
@@ -61,21 +63,26 @@ class ProProfileScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  children: const [
-                                    SLBadge('Verified',
-                                        color: SL.tealDeep, icon: Icons.check_rounded),
-                                    SizedBox(width: 7),
-                                    _WhiteBadge(icon: Icons.shield_outlined, label: 'BG Checked'),
-                                    SizedBox(width: 7),
-                                    _WhiteBadge(label: 'Licensed'),
-                                    SizedBox(width: 7),
-                                    _WhiteBadge(label: 'Insured'),
-                                  ],
-                                ),
-                              ),
+                              Builder(builder: (context) {
+                                final verified = context.watch<VerificationController>().status ==
+                                    VerificationStatus.verified;
+                                if (!verified) return const SizedBox.shrink();
+                                return SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    children: const [
+                                      SLBadge('Verified',
+                                          color: SL.tealDeep, icon: Icons.check_rounded),
+                                      SizedBox(width: 7),
+                                      _WhiteBadge(icon: Icons.shield_outlined, label: 'BG Checked'),
+                                      SizedBox(width: 7),
+                                      _WhiteBadge(label: 'Licensed'),
+                                      SizedBox(width: 7),
+                                      _WhiteBadge(label: 'Insured'),
+                                    ],
+                                  ),
+                                );
+                              }),
                               const SizedBox(height: 14),
                               SLCard(
                                 padding: const EdgeInsets.symmetric(vertical: 14),
@@ -83,7 +90,10 @@ class ProProfileScreen extends StatelessWidget {
                                   children: [
                                     SLStatCell(pro.rating, 'Rating', valueColor: SL.teal),
                                     SLStatCell(pro.reviews, 'Reviews'),
-                                    const SLStatCell('340+', 'Jobs done', divider: false),
+                                    SLStatCell(
+                                        '${MockData.mockGigs.where((g) => g.workerName == pro.name).fold(0, (s, g) => s + g.bookingsCount)}',
+                                        'Jobs done',
+                                        divider: false),
                                   ],
                                 ),
                               ),
@@ -97,21 +107,40 @@ class ProProfileScreen extends StatelessWidget {
                               const SizedBox(height: 18),
                               Text('Services & pricing', style: SL.sora(15.5)),
                               const SizedBox(height: 10),
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(16),
-                                  boxShadow: SL.cardShadow,
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: Column(
-                                  children: const [
-                                    _ServiceRow('Leak & pipe repair', r'from $95'),
-                                    _ServiceRow('Water heater install', r'from $280'),
-                                    _ServiceRow('Drain unclogging', r'from $120', divider: false),
-                                  ],
-                                ),
-                              ),
+                              Builder(builder: (context) {
+                                final gigs =
+                                    MockData.mockGigs.where((g) => g.workerName == pro.name).toList();
+                                if (gigs.isEmpty) {
+                                  return SLCard(
+                                    child: Text('No gigs listed yet.',
+                                        style: SL.manrope(13, color: SL.hint)),
+                                  );
+                                }
+                                return Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(16),
+                                    boxShadow: SL.cardShadow,
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Column(
+                                    children: [
+                                      for (var i = 0; i < gigs.length; i++)
+                                        _GigRow(
+                                          gig: gigs[i],
+                                          divider: i != gigs.length - 1,
+                                          onTapDetail: () => showGigDetailSheet(context, gigs[i]),
+                                          onTapBook: () {
+                                            final bookingCtl = context.read<BookingController>();
+                                            bookingCtl.startFor(pro);
+                                            bookingCtl.update((d) { d.issueType = gigs[i].title; });
+                                            Navigator.pushNamed(context, Routes.bookingTime);
+                                          },
+                                        ),
+                                    ],
+                                  ),
+                                );
+                              }),
                               const SizedBox(height: 18),
                               Text('Portfolio · Before / After', style: SL.sora(15.5)),
                               const SizedBox(height: 10),
@@ -127,37 +156,54 @@ class ProProfileScreen extends StatelessWidget {
                                 children: [
                                   Expanded(child: Text('Reviews', style: SL.sora(15.5))),
                                   GestureDetector(
-                                    onTap: () => Navigator.pushNamed(context, Routes.reviews),
+                                    onTap: () => Navigator.pushNamed(context, Routes.reviews,
+                                        arguments: {'workerName': pro.name}),
                                     child: Text('See all',
                                         style: SL.manrope(13, weight: FontWeight.w700, color: SL.teal)),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 10),
-                              SLCard(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                              Builder(builder: (context) {
+                                final workerReviews = MockData.reviews
+                                    .where((r) => r.workerName == pro.name)
+                                    .take(2)
+                                    .toList();
+                                if (workerReviews.isEmpty) {
+                                  return SLCard(
+                                    child: Text('No reviews yet.',
+                                        style: SL.manrope(13, color: SL.hint)),
+                                  );
+                                }
+                                return Column(
                                   children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                            child: Text('Jenna T.',
-                                                style:
-                                                    SL.manrope(13.5, weight: FontWeight.w800))),
-                                        Text('2 days ago',
-                                            style: SL.manrope(11.5, color: SL.hint)),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 5),
-                                    const SLStars(filled: 5, size: 12),
-                                    const SizedBox(height: 7),
-                                    Text(
-                                      'Showed up early, fixed our kitchen leak in 30 minutes, and cleaned up after. Paid in cash — no fees, no surprises.',
-                                      style: SL.manrope(12.5, color: SL.body, height: 1.55),
-                                    ),
+                                    for (final r in workerReviews) ...[
+                                      SLCard(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                    child: Text(r.name,
+                                                        style: SL.manrope(13.5,
+                                                            weight: FontWeight.w800))),
+                                                Text(r.when, style: SL.manrope(11.5, color: SL.hint)),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 5),
+                                            SLStars(filled: r.rating, size: 12),
+                                            const SizedBox(height: 7),
+                                            Text(r.text,
+                                                style: SL.manrope(12.5, color: SL.body, height: 1.55)),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                    ],
                                   ],
-                                ),
-                              ),
+                                );
+                              }),
                               const SizedBox(height: 16),
                             ],
                           ),
@@ -256,45 +302,26 @@ class ProProfileScreen extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           boxShadow: SL.floatShadow,
         ),
-        child: Row(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        child: GestureDetector(
+          onTap: () => Navigator.pushNamed(context, Routes.chat, arguments: {'partner': pro.name}),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: SL.teal,
+              borderRadius: BorderRadius.circular(13),
+              boxShadow: SL.ctaShadow,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('Visit fee', style: SL.manrope(11, color: SL.hint)),
-                Text(pro.price, style: SL.sora(19, weight: FontWeight.w800)),
+                const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: Colors.white),
+                const SizedBox(width: 8),
+                Text('Message ${pro.name.split(' ').first}', style: SL.sora(14.5, color: Colors.white)),
               ],
             ),
-            const Spacer(),
-            GestureDetector(
-              onTap: () => Navigator.pushNamed(context, Routes.chat),
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  border: Border.all(color: SL.teal, width: 1.4),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: const Icon(Icons.chat_bubble_outline_rounded, size: 19, color: SL.teal),
-              ),
-            ),
-            const SizedBox(width: 10),
-            GestureDetector(
-              onTap: () {
-                context.read<BookingController>().startFor(pro);
-                Navigator.pushNamed(context, Routes.bookingTime);
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 13),
-                decoration: BoxDecoration(
-                  color: SL.teal,
-                  borderRadius: BorderRadius.circular(13),
-                  boxShadow: SL.ctaShadow,
-                ),
-                child: Text('Book Now', style: SL.sora(14.5, color: Colors.white)),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -325,11 +352,17 @@ class _WhiteBadge extends StatelessWidget {
   }
 }
 
-class _ServiceRow extends StatelessWidget {
-  const _ServiceRow(this.label, this.price, {this.divider = true});
-  final String label;
-  final String price;
+class _GigRow extends StatelessWidget {
+  const _GigRow({
+    required this.gig,
+    required this.divider,
+    required this.onTapDetail,
+    required this.onTapBook,
+  });
+  final ServiceGig gig;
   final bool divider;
+  final VoidCallback onTapDetail;
+  final VoidCallback onTapBook;
 
   @override
   Widget build(BuildContext context) {
@@ -340,10 +373,30 @@ class _ServiceRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(child: Text(label, style: SL.manrope(13.5, weight: FontWeight.w700))),
-          Text(price, style: SL.manrope(13, weight: FontWeight.w800, color: SL.teal)),
+          Expanded(
+            child: GestureDetector(
+              onTap: onTapDetail,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(gig.title, style: SL.manrope(13.5, weight: FontWeight.w700)),
+                  Text(gig.price, style: SL.manrope(13, weight: FontWeight.w800, color: SL.teal)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          GestureDetector(
+            onTap: onTapBook,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(color: SL.teal, borderRadius: BorderRadius.circular(10)),
+              child: Text('Book', style: SL.sora(12, color: Colors.white)),
+            ),
+          ),
         ],
       ),
     );
   }
 }
+

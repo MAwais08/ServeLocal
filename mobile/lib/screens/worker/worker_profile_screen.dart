@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/mock_data.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -123,8 +124,10 @@ class WorkerProfileScreen extends StatelessWidget {
                                 'Services & Pricing', null, Routes.servicesPricing),
                             _row(context, Icons.calendar_today_outlined, 'My Calendar',
                                 null, Routes.calendar),
-                            _row(context, Icons.star_border_rounded, 'My Reviews', '127',
-                                Routes.reviews),
+                            _row(context, Icons.star_border_rounded, 'My Reviews',
+                                '${MockData.reviews.where((r) => r.workerName == name).length}',
+                                Routes.reviews,
+                                arguments: {'workerName': name}),
                             _row(context, Icons.credit_card_rounded, 'Subscription',
                                 'Active', Routes.subscription,
                                 badgeColor: SL.green),
@@ -167,12 +170,12 @@ class WorkerProfileScreen extends StatelessWidget {
 
   Widget _row(BuildContext context, IconData icon, String label, String? badge,
       String? route,
-      {Color badgeColor = SL.hint, bool divider = true}) {
+      {Color badgeColor = SL.hint, bool divider = true, Map<String, dynamic>? arguments}) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: route == null
           ? () => slSnack(context, '$label — coming soon')
-          : () => Navigator.pushNamed(context, route),
+          : () => Navigator.pushNamed(context, route, arguments: arguments),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
         decoration: BoxDecoration(
