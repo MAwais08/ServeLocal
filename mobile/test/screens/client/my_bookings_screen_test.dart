@@ -24,14 +24,14 @@ void main() {
     expect(find.textContaining('Shower valve repair'), findsOneWidget);
   });
 
-  testWidgets('MyBookingsScreen switches to Posted Jobs tab and shows seeded posts', (tester) async {
+  testWidgets('MyBookingsScreen switches to Past tab and shows past bookings', (tester) async {
     await tester.pumpWidget(_buildTestWidget());
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.textContaining('Posted Jobs'));
+    await tester.tap(find.textContaining('Past'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Kitchen sink leak repair'), findsOneWidget);
+    expect(find.textContaining('cash paid'), findsWidgets);
   });
 }
