@@ -82,7 +82,7 @@ class SignupDraft {
   AppUser toUser(UserRole role) => AppUser(name: name, email: email, phone: phone, role: role);
 }
 
-enum BookingStatus { pending, confirmed, proposed, declined, past }
+enum BookingStatus { pending, confirmed, proposed, declined, awaitingClientReview, past }
 
 /// Mutable draft accumulated across the 3-step booking flow.
 class BookingDraft {
@@ -182,6 +182,10 @@ class Booking {
   String proposedDate = '';
   String proposedTime = '';
   bool reviewed = false; // client has left a review for the pro
+  bool workerReviewed = false; // worker has left a review for the client
+  int? workerRatingOfClient;
+  String? workerReviewNote;
+  double? cashReceived; // what the worker actually logged as collected
 
   bool get hasProposal => proposedDate.isNotEmpty || proposedTime.isNotEmpty;
 }

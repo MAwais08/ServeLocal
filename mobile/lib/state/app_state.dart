@@ -279,6 +279,14 @@ class BookingController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Client cancels their own booking — reuses [BookingStatus.declined] since
+  /// [Booking.fromJson] already treats a backend 'CANCELLED' status the same
+  /// way, and functionally both mean "this booking didn't happen."
+  void cancel(Booking b) {
+    b.status = BookingStatus.declined;
+    notifyListeners();
+  }
+
   void propose(Booking b, String date, String time) {
     b.proposedDate = date;
     b.proposedTime = time;
@@ -298,6 +306,19 @@ class BookingController extends ChangeNotifier {
 
   void declineProposal(Booking b) {
     b.status = BookingStatus.declined;
+    notifyListeners();
+  }
+
+  /// Worker marks a confirmed job done, logging what they collected and
+  /// rating the client — moves the booking to [BookingStatus.awaitingClientReview]
+  /// until the client completes their side via [completeAndReview].
+  void workerComplete(Booking b,
+      {required double cashReceived, required int rating, required String note}) {
+    b.cashReceived = cashReceived;
+    b.workerRatingOfClient = rating;
+    b.workerReviewNote = note;
+    b.workerReviewed = true;
+    b.status = BookingStatus.awaitingClientReview;
     notifyListeners();
   }
 

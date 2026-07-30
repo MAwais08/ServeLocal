@@ -1157,6 +1157,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         BookingStatus.pending => const SLStatusBadge.requested(),
         BookingStatus.proposed => const SLStatusBadge.proposed(),
         BookingStatus.declined => const SLStatusBadge.declined(),
+        BookingStatus.awaitingClientReview => const SLStatusBadge.confirmed(),
         BookingStatus.past => const SLStatusBadge.confirmed(),
       };
 
