@@ -26,13 +26,28 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  static const _threadKey = 'Marcus Johnson';
+  bool _initialized = false;
+  String _threadKey = 'Marcus Johnson';
   static const _dates = ['Wed, May 27', 'Thu, May 28', 'Fri, May 29', 'Sat, May 30'];
   static const _times = ['9:00 AM', '11:00 AM', '1:00 PM', '3:00 PM', '5:00 PM'];
   static const _durations = ['30 min', '45 min', '1 hr', '2 hr'];
 
   final _composer = TextEditingController();
   final _scroll = ScrollController();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      final args = ModalRoute.of(context)?.settings.arguments;
+      if (args is Map && args['partner'] is String) {
+        _threadKey = args['partner'] as String;
+      } else {
+        _threadKey = context.read<SessionState>().isPro ? 'Jenna Torres' : 'Marcus Johnson';
+      }
+      _initialized = true;
+    }
+  }
 
   @override
   void dispose() {
@@ -94,8 +109,12 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     final isPro = context.watch<SessionState>().isPro;
     final items = context.watch<ChatController>().thread(_threadKey);
-    final partnerName = isPro ? 'Jenna Torres' : 'Marcus Johnson';
-    final partnerInitials = isPro ? 'JT' : 'MJ';
+    final partnerName = _threadKey;
+    final parts = partnerName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final partnerInitials = parts.isEmpty
+        ? 'U'
+        : (parts.length == 1 ? parts.first.substring(0, 1) : parts.first.substring(0, 1) + parts.last.substring(0, 1))
+            .toUpperCase();
     final partnerGradient = isPro ? SL.avatarOrange : SL.avatarTeal;
     final partnerFirst = partnerName.split(' ').first;
 

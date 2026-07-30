@@ -139,7 +139,8 @@ class BookingConfirmedScreen extends StatelessWidget {
                   onTap: () => Navigator.pushNamed(context, Routes.bookingDetail)),
               const SizedBox(height: 10),
               SLOutlineButton('Message $firstName',
-                  onTap: () => Navigator.pushNamed(context, Routes.chat)),
+                  onTap: () => Navigator.pushNamed(context, Routes.chat,
+                      arguments: {'partner': pro.name})),
               const SizedBox(height: 16),
               Center(
                 child: GestureDetector(

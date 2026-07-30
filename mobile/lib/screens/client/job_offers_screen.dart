@@ -217,7 +217,8 @@ class _OfferCard extends StatelessWidget {
               Expanded(
                 flex: 10,
                 child: GestureDetector(
-                  onTap: () => Navigator.pushNamed(context, Routes.chat),
+                  onTap: () => Navigator.pushNamed(context, Routes.chat,
+                      arguments: {'partner': offer.name}),
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     alignment: Alignment.center,

@@ -782,7 +782,8 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
               const Spacer(),
               // CHAT WITH CLIENT BUTTON
               GestureDetector(
-                onTap: () => Navigator.pushNamed(context, Routes.chat),
+                onTap: () => Navigator.pushNamed(context, Routes.chat,
+                    arguments: {'partner': booking.clientName}),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(

@@ -232,7 +232,8 @@ class IncomingRequestScreen extends StatelessWidget {
               const TextSpan(text: 'Or '),
               WidgetSpan(
                 child: GestureDetector(
-                  onTap: () => Navigator.pushNamed(context, Routes.chat),
+                  onTap: () => Navigator.pushNamed(context, Routes.chat,
+                      arguments: {'partner': b.clientName}),
                   child: Text('message client first',
                       style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.teal)),
                 ),

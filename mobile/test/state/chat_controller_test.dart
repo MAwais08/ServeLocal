@@ -30,4 +30,10 @@ void main() {
     expect(thread, isNotEmpty);
     expect(thread.length, greaterThan(0));
   });
+
+  test('ChatController thread for a never-opened partner starts empty, not an error', () {
+    final chat = ChatController();
+    final thread = chat.thread('Someone New');
+    expect(thread, isEmpty);
+  });
 }
