@@ -1,6 +1,7 @@
 {
   "name": "servlocal-backend",
   "version": "0.1.0",
+  "description": "ServLocal Node.js TypeScript REST API backend",
   "private": true,
   "scripts": {
     "dev": "nodemon --exec ts-node src/server.ts",
