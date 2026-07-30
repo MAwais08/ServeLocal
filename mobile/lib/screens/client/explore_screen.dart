@@ -12,6 +12,8 @@ import '../../widgets/common.dart';
 import '../../widgets/nav_bars.dart';
 import '../../widgets/sl_text_field.dart';
 
+import 'my_bookings_screen.dart';
+
 /// 02 — Explore / Search Results. The search box, service chips and sort chips
 /// all filter/reorder the live pro list; Book seeds the booking draft.
 class ExploreScreen extends StatefulWidget {
@@ -21,10 +23,11 @@ class ExploreScreen extends StatefulWidget {
   State<ExploreScreen> createState() => _ExploreScreenState();
 }
 
-enum ExploreTab { gigs, directBookings }
+enum ExploreTab { gigs, myBookings }
 
 class _ExploreScreenState extends State<ExploreScreen> {
   ExploreTab _exploreTab = ExploreTab.gigs;
+  BookingTab _bookingsTab = BookingTab.upcoming;
   static const _subFilters = ['All', 'Leak Repair', 'Drain Cleaning', 'Water Heater', 'Emergency'];
   // Keyword sets matched against each pro's trade + bio + response time.
   static const List<List<String>?> _subFilterKeywords = [
@@ -58,6 +61,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
   double? _maxPrice;
   double? _minRating;
   String? _responseFilter;
+
+  bool _initialized = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      final args = ModalRoute.of(context)?.settings.arguments;
+      if (args is Map && args['category'] is String) {
+        _categoryFilter = args['category'] as String;
+        _exploreTab = ExploreTab.gigs;
+      }
+      _initialized = true;
+    }
+  }
 
   @override
   void dispose() {
@@ -205,13 +223,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 for (final gig in _gigsResults) ...[
                                   _GigCard(
                                     gig: gig,
-                                    onTapDetail: () => _showGigDetailSheet(context, gig),
+                                    onTapDetail: () => showGigDetailSheet(context, gig),
                                   ),
                                   const SizedBox(height: 14),
                                 ],
                               ],
                             ))
-                      : _directBookingsView(context),
+                      : MyBookingsList(tab: _bookingsTab),
                 ),
               ],
             ),
@@ -289,7 +307,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               : null,
                         ),
                         child: Text(
-                          'Service Gigs',
+                          'Browse Gigs',
                           style: SL.sora(12.5,
                               weight: _exploreTab == ExploreTab.gigs ? FontWeight.w800 : FontWeight.w700,
                               color: _exploreTab == ExploreTab.gigs ? SL.teal : Colors.white),
@@ -299,14 +317,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                   Expanded(
                     child: GestureDetector(
-                      onTap: () => setState(() => _exploreTab = ExploreTab.directBookings),
+                      onTap: () => setState(() => _exploreTab = ExploreTab.myBookings),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 9),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: _exploreTab == ExploreTab.directBookings ? Colors.white : Colors.transparent,
+                          color: _exploreTab == ExploreTab.myBookings ? Colors.white : Colors.transparent,
                           borderRadius: BorderRadius.circular(99),
-                          boxShadow: _exploreTab == ExploreTab.directBookings
+                          boxShadow: _exploreTab == ExploreTab.myBookings
                               ? const [
                                   BoxShadow(
                                     color: Color(0x2E000000),
@@ -317,10 +335,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               : null,
                         ),
                         child: Text(
-                          'Direct Bookings',
+                          'My Bookings',
                           style: SL.sora(12.5,
-                              weight: _exploreTab == ExploreTab.directBookings ? FontWeight.w800 : FontWeight.w700,
-                              color: _exploreTab == ExploreTab.directBookings ? SL.teal : Colors.white),
+                              weight: _exploreTab == ExploreTab.myBookings ? FontWeight.w800 : FontWeight.w700,
+                              color: _exploreTab == ExploreTab.myBookings ? SL.teal : Colors.white),
                         ),
                       ),
                     ),
@@ -453,6 +471,30 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     ),
                   );
                 },
+              ),
+            ),
+          ],
+          if (_exploreTab == ExploreTab.myBookings) ...[
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.only(right: 22),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    SLHeaderPill('Upcoming',
+                        selected: _bookingsTab == BookingTab.upcoming,
+                        onTap: () => setState(() => _bookingsTab = BookingTab.upcoming)),
+                    const SizedBox(width: 8),
+                    SLHeaderPill('Posted Jobs',
+                        selected: _bookingsTab == BookingTab.postedJobs,
+                        onTap: () => setState(() => _bookingsTab = BookingTab.postedJobs)),
+                    const SizedBox(width: 8),
+                    SLHeaderPill('Past',
+                        selected: _bookingsTab == BookingTab.past,
+                        onTap: () => setState(() => _bookingsTab = BookingTab.past)),
+                  ],
+                ),
               ),
             ),
           ],
@@ -953,361 +995,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
       ),
     );
   }
-
-  Widget _directBookingsView(BuildContext context) {
-    final controller = context.watch<BookingController>();
-    final upcoming = controller.upcoming;
-    final past = controller.past;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 10, 22, 110),
-      children: [
-        if (upcoming.isNotEmpty) ...[
-          const SLSectionLabel('Upcoming'),
-          const SizedBox(height: 10),
-          for (final b in upcoming) ...[
-            _upcomingCard(context, b),
-            const SizedBox(height: 12),
-          ],
-        ] else ...[
-          SLEmptyState(
-            icon: Icons.event_available_outlined,
-            title: 'No upcoming bookings',
-            subtitle: 'Book a trusted local pro and your appointments will show up here.',
-            action: SizedBox(
-              width: 190,
-              child: SLPrimaryButton('Explore pros',
-                  onTap: () => setState(() => _exploreTab = ExploreTab.gigs)),
-            ),
-          ),
-        ],
-        const SizedBox(height: 10),
-        const SLSectionLabel('Past'),
-        const SizedBox(height: 10),
-        for (final b in past) ...[
-          _reviewedCard(context, b),
-          const SizedBox(height: 12),
-        ],
-        for (final booking in MockData.pastBookings) ...[
-          _pastMockCard(context, booking),
-          const SizedBox(height: 12),
-        ],
-      ],
-    );
-  }
-
-  Widget _upcomingCard(BuildContext context, Booking b) {
-    final controller = context.read<BookingController>();
-    final firstName = b.pro.name.split(' ').first;
-    return SLCard(
-      radius: 18,
-      shadow: SL.cardShadowLg,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              SLAvatar(b.pro.initials, gradient: b.pro.gradient, size: 44),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(b.pro.name, style: SL.manrope(14, weight: FontWeight.w800)),
-                    Text(b.service, style: SL.manrope(12, color: SL.muted)),
-                  ],
-                ),
-              ),
-              _statusBadge(b.status),
-            ],
-          ),
-          const SizedBox(height: 11),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-            decoration: BoxDecoration(color: SL.bgSubtle, borderRadius: BorderRadius.circular(12)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${b.dateLabel} · ${b.timeLabel}',
-                    style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.label)),
-                const SizedBox(height: 4),
-                Text(b.address, style: SL.manrope(12.5, color: SL.body)),
-                if (b.status == BookingStatus.pending) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      const Icon(Icons.schedule_rounded, size: 12, color: SL.amber),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text("Awaiting $firstName's confirmation",
-                            overflow: TextOverflow.ellipsis,
-                            style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.amber)),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (b.status == BookingStatus.proposed)
-            _proposal(context, b, controller, firstName)
-          else if (b.status == BookingStatus.confirmed)
-            Column(
-              children: [
-                GestureDetector(
-                  onTap: () {
-                    controller.select(b);
-                    Navigator.pushNamed(context, Routes.review);
-                  },
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    alignment: Alignment.center,
-                    decoration:
-                        BoxDecoration(color: SL.teal, borderRadius: BorderRadius.circular(11)),
-                    child: Text('✓ Complete & Review', style: SL.sora(13, color: Colors.white)),
-                  ),
-                ),
-                const SizedBox(height: 9),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _cardBtn('View Details', filled: false, onTap: () {
-                        controller.select(b);
-                        Navigator.pushNamed(context, Routes.bookingDetail);
-                      }),
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: _cardBtn('Message', filled: false,
-                          onTap: () => Navigator.pushNamed(context, Routes.chat)),
-                    ),
-                  ],
-                ),
-              ],
-            )
-          else
-            Row(
-              children: [
-                Expanded(
-                  child: _cardBtn('View Details', filled: true, onTap: () {
-                    controller.select(b);
-                    Navigator.pushNamed(context, Routes.bookingDetail);
-                  }),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: _cardBtn('Message', filled: false,
-                      onTap: () => Navigator.pushNamed(context, Routes.chat)),
-                ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _proposal(BuildContext context, Booking b, BookingController controller, String firstName) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-          decoration: BoxDecoration(
-            color: SL.teal.withValues(alpha: .07),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: SL.teal.withValues(alpha: .25)),
-          ),
-          child: Text.rich(
-            TextSpan(children: [
-              TextSpan(text: '$firstName suggested a new time: '),
-              TextSpan(
-                  text: '${b.proposedDate} · ${b.proposedTime}',
-                  style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.tealText)),
-            ]),
-            style: SL.manrope(12, color: SL.body, height: 1.5),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _cardBtn('Accept new time', filled: true, onTap: () {
-                controller.acceptProposal(b);
-                slSnack(context, 'Booking confirmed for ${b.timeLabel}');
-              }),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: _cardBtn('Decline', filled: false, danger: true, onTap: () {
-                controller.declineProposal(b);
-                slSnack(context, 'Proposed time declined', icon: Icons.cancel_outlined);
-              }),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _statusBadge(BookingStatus s) => switch (s) {
-        BookingStatus.confirmed => const SLStatusBadge.confirmed(),
-        BookingStatus.pending => const SLStatusBadge.requested(),
-        BookingStatus.proposed => const SLStatusBadge.proposed(),
-        BookingStatus.declined => const SLStatusBadge.declined(),
-        BookingStatus.awaitingClientReview => const SLStatusBadge.confirmed(),
-        BookingStatus.past => const SLStatusBadge.confirmed(),
-      };
-
-  Widget _cardBtn(String label,
-      {required bool filled, bool danger = false, required VoidCallback onTap}) {
-    final fg = danger ? SL.redDark : (filled ? Colors.white : SL.label);
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: filled ? SL.teal : Colors.white,
-          border: filled ? null : Border.all(color: danger ? SL.redBorder : SL.border, width: 1.4),
-          borderRadius: BorderRadius.circular(11),
-        ),
-        child: Text(label, style: SL.sora(13, color: fg)),
-      ),
-    );
-  }
-
-  Widget _reviewedCard(BuildContext context, Booking b) {
-    return SLCard(
-      radius: 18,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              SLAvatar(b.pro.initials, gradient: b.pro.gradient, size: 44),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(b.pro.name, style: SL.manrope(14, weight: FontWeight.w800)),
-                    Text('${b.service} · ${b.dateLabel}', style: SL.manrope(12, color: SL.muted)),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text('\$${b.total.toStringAsFixed(0)}', style: SL.sora(14, weight: FontWeight.w800)),
-                  Text('cash paid',
-                      style: SL.manrope(10.5, weight: FontWeight.w700, color: SL.green)),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 11),
-          if (b.reviewed)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              decoration: BoxDecoration(
-                color: SL.teal.withValues(alpha: .07),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.check_circle_rounded, size: 14, color: SL.teal),
-                  const SizedBox(width: 6),
-                  Text('Completed & reviewed',
-                      style: SL.manrope(12, weight: FontWeight.w700, color: SL.tealText)),
-                ],
-              ),
-            )
-          else
-            _cardBtn('Leave Review', filled: true, onTap: () {
-              context.read<BookingController>().select(b);
-              Navigator.pushNamed(context, Routes.review);
-            }),
-        ],
-      ),
-    );
-  }
-
-  Widget _pastMockCard(BuildContext context, dynamic booking) {
-    return SLCard(
-      radius: 18,
-      child: Column(
-        children: [
-          Row(
-            children: [
-              SLAvatar(booking.initials, gradient: booking.gradient, size: 44),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(booking.name, style: SL.manrope(14, weight: FontWeight.w800)),
-                    Text(booking.job, style: SL.manrope(12, color: SL.muted)),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(booking.amount, style: SL.sora(14, weight: FontWeight.w800)),
-                  Text('cash paid',
-                      style: SL.manrope(10.5, weight: FontWeight.w700, color: SL.green)),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    final matches = MockData.pros.where((p) => p.name == booking.name);
-                    if (matches.isNotEmpty) {
-                      context.read<BookingController>().startFor(matches.first);
-                    }
-                    Navigator.pushNamed(context, Routes.bookingTime);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: SL.teal, width: 1.4),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: Text('Book Again', style: SL.sora(12.5, color: SL.teal)),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => Navigator.pushNamed(context, Routes.review),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: SL.border, width: 1.4),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: Text('Leave Review', style: SL.sora(12.5, color: SL.label)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _GigCard extends StatelessWidget {
@@ -1544,7 +1231,7 @@ class _GigCard extends StatelessWidget {
   }
 }
 
-void _showGigDetailSheet(BuildContext context, ServiceGig gig) {
+void showGigDetailSheet(BuildContext context, ServiceGig gig) {
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -1711,8 +1398,7 @@ void _showGigDetailSheet(BuildContext context, ServiceGig gig) {
                       GestureDetector(
                         onTap: () {
                           Navigator.pop(ctx);
-                          final bookingCtl = context.read<BookingController>();
-                          bookingCtl.startFor(Pro(
+                          context.read<CatalogController>().view(Pro(
                             name: gig.workerName,
                             initials: gig.workerAvatar,
                             gradient: SL.avatarTeal,

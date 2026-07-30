@@ -126,7 +126,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           for (var i = 0; i < cats.length; i++)
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => Navigator.pushNamed(context, Routes.explore),
+              onTap: () => Navigator.pushNamed(context, Routes.explore,
+                  arguments: {'category': cats[i].label}),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
                 decoration: BoxDecoration(
