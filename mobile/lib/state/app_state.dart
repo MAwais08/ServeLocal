@@ -222,7 +222,8 @@ class BookingController extends ChangeNotifier {
   List<Booking> get upcoming => _bookings
       .where((b) => b.status != BookingStatus.past && b.status != BookingStatus.declined)
       .toList();
-  List<Booking> get past => _bookings.where((b) => b.status == BookingStatus.past).toList();
+  List<Booking> get past =>
+      _bookings.where((b) => b.status == BookingStatus.past || b.status == BookingStatus.declined).toList();
   List<Booking> get pendingRequests =>
       _bookings.where((b) => b.status == BookingStatus.pending).toList();
   int get requestCount => pendingRequests.length;

@@ -38,4 +38,13 @@ void main() {
     expect(booking.status, BookingStatus.past);
     expect(booking.reviewed, isTrue);
   });
+
+  test('BookingController.past includes cancelled bookings alongside completed ones', () {
+    final controller = BookingController();
+    final booking = controller.bookings.first;
+
+    controller.cancel(booking);
+
+    expect(controller.past, contains(booking));
+  });
 }
