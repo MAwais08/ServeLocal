@@ -284,9 +284,18 @@ class BookingController extends ChangeNotifier {
       final datePart = draft.dateLabel.isNotEmpty ? draft.dateLabel : 'Tomorrow';
       final timePart = draft.timeLabel.isNotEmpty ? draft.timeLabel : '10:00 AM';
 
-      // Assemble ISO 8601 scheduledAt
+      // Assemble ISO 8601 scheduledAt safely
       final now = DateTime.now();
-      int addDays = datePart.contains('Tomorrow') ? 1 : 0;
+      int addDays = 0;
+      if (datePart.toLowerCase().contains('tomorrow')) {
+        addDays = 1;
+      } else if (!datePart.toLowerCase().contains('today')) {
+        final parsed = DateTime.tryParse(datePart);
+        if (parsed != null) {
+          addDays = parsed.difference(DateTime(now.year, now.month, now.day)).inDays;
+        }
+      }
+
       final timeLower = timePart.toLowerCase();
       int hour = 10;
       final hourMatch = RegExp(r'(\d+)').firstMatch(timePart);
@@ -324,10 +333,17 @@ class BookingController extends ChangeNotifier {
       if (idx != -1) {
         _allBookings[idx] = updated;
       }
-    } catch (_) {
-      _allBookings.removeWhere((b) => b.id == id);
+    } catch (e) {
+      // Offline / fallback path: update local booking status to declined/cancelled
+      final idx = _allBookings.indexWhere((b) => b.id == id);
+      if (idx != -1) {
+        _allBookings[idx].status = BookingStatus.declined;
+      } else {
+        rethrow;
+      }
+    } finally {
+      notifyListeners();
     }
-    notifyListeners();
   }
 
   // --- Worker / chat responses and compatibility helpers ---

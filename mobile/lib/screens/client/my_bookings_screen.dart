@@ -480,9 +480,15 @@ class _MyBookingsListState extends State<MyBookingsList> {
                 if (b.status == BookingStatus.pending) ...[
                   const SizedBox(height: 8),
                   _cardBtn('Cancel Booking', filled: false, danger: true, onTap: () async {
-                    await context.read<BookingController>().cancelBooking(b.id);
-                    if (context.mounted) {
-                      slSnack(context, 'Booking cancelled', icon: Icons.cancel_outlined);
+                    try {
+                      await context.read<BookingController>().cancelBooking(b.id);
+                      if (context.mounted) {
+                        slSnack(context, 'Booking cancelled', icon: Icons.cancel_outlined);
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        slSnack(context, 'Failed to cancel booking', icon: Icons.error_outline);
+                      }
                     }
                   }),
                 ],
