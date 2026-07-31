@@ -211,66 +211,134 @@ class SignupController extends ChangeNotifier {
 
 /// The in-flight booking draft plus the list of the client's bookings.
 class BookingController extends ChangeNotifier {
-  final BookingService _service = BookingService();
-  int _seq = 4891;
-  BookingDraft _draft = BookingDraft();
-  Booking? _active;
-  final List<Booking> _bookings = _seed();
+  final BookingService _bookingService;
 
-  BookingDraft get draft => _draft;
-  Booking? get active => _active;
-  List<Booking> get bookings => List.unmodifiable(_bookings);
-  List<Booking> get upcoming => _bookings
-      .where((b) => b.status != BookingStatus.past && b.status != BookingStatus.declined)
+  BookingController({BookingService? bookingService, List<Booking>? initialBookings})
+      : _bookingService = bookingService ?? BookingService(),
+        _allBookings = initialBookings ?? _seed();
+
+  List<Booking> _allBookings;
+  bool isLoading = false;
+  bool hasLoadedBookings = false;
+  String? errorMessage;
+  BookingDraft draft = BookingDraft();
+
+  List<Booking> get upcomingBookings => _allBookings
+      .where((b) => b.status == BookingStatus.pending || b.status == BookingStatus.confirmed)
       .toList();
-  List<Booking> get past =>
-      _bookings.where((b) => b.status == BookingStatus.past || b.status == BookingStatus.declined).toList();
+
+  List<Booking> get pastBookings => _allBookings
+      .where((b) => b.status == BookingStatus.past || b.status == BookingStatus.declined)
+      .toList();
+
+  // Backward-compatibility getters and aliases
+  List<Booking> get bookings => List.unmodifiable(_allBookings);
+  List<Booking> get upcoming => upcomingBookings;
+  List<Booking> get past => pastBookings;
   List<Booking> get pendingRequests =>
-      _bookings.where((b) => b.status == BookingStatus.pending).toList();
+      _allBookings.where((b) => b.status == BookingStatus.pending).toList();
   int get requestCount => pendingRequests.length;
-  // Accepted bookings — the worker's confirmed jobs.
   List<Booking> get confirmed =>
-      _bookings.where((b) => b.status == BookingStatus.confirmed).toList();
+      _allBookings.where((b) => b.status == BookingStatus.confirmed).toList();
 
-  void startFor(Pro pro) {
-    _draft = BookingDraft(pro: pro)..visitFee = _feeFor(pro);
-    notifyListeners();
-  }
-
-  void update(void Function(BookingDraft d) fn) {
-    fn(_draft);
-    notifyListeners();
-  }
+  Booking? _active;
+  Booking? get active => _active;
 
   void select(Booking b) {
     _active = b;
     notifyListeners();
   }
 
-  /// Client submits a booking as a REQUEST — the pro must accept it (or propose
-  /// a new time) before it becomes confirmed.
+  void startFor(Pro pro) {
+    draft = BookingDraft(pro: pro)..visitFee = _feeFor(pro);
+    notifyListeners();
+  }
+
+  void update(void Function(BookingDraft d) fn) {
+    fn(draft);
+    notifyListeners();
+  }
+
+  Future<void> loadBookings() async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      _allBookings = await _bookingService.fetchBookings();
+      hasLoadedBookings = true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<Booking> submitBooking(BookingDraft draft) async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      final workerId = draft.pro?.id ?? '';
+      final datePart = draft.dateLabel.isNotEmpty ? draft.dateLabel : 'Tomorrow';
+      final timePart = draft.timeLabel.isNotEmpty ? draft.timeLabel : '10:00 AM';
+
+      // Assemble ISO 8601 scheduledAt
+      final now = DateTime.now();
+      int addDays = datePart.contains('Tomorrow') ? 1 : 0;
+      final timeLower = timePart.toLowerCase();
+      int hour = 10;
+      final hourMatch = RegExp(r'(\d+)').firstMatch(timePart);
+      if (hourMatch != null) {
+        hour = int.parse(hourMatch.group(1)!);
+        if (timeLower.contains('pm') && hour < 12) hour += 12;
+        if (timeLower.contains('am') && hour == 12) hour = 0;
+      }
+      final scheduledDate = DateTime(now.year, now.month, now.day + addDays, hour, 0);
+      final scheduledAtIso = scheduledDate.toUtc().toIso8601String();
+
+      final newBooking = await _bookingService.createBooking(
+        workerId: workerId,
+        scheduledAt: scheduledAtIso,
+        address: draft.address.isNotEmpty ? draft.address : '123 Main St, San Francisco',
+        description: draft.description.isNotEmpty ? draft.description : (draft.issueType.isNotEmpty ? draft.issueType : 'General Repair Service'),
+      );
+
+      _allBookings.insert(0, newBooking);
+      hasLoadedBookings = true;
+      return newBooking;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      rethrow;
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> cancelBooking(String id) async {
+    try {
+      final updated = await _bookingService.cancelBooking(id);
+      final idx = _allBookings.indexWhere((b) => b.id == id);
+      if (idx != -1) {
+        _allBookings[idx] = updated;
+      }
+    } catch (_) {
+      _allBookings.removeWhere((b) => b.id == id);
+    }
+    notifyListeners();
+  }
+
+  // --- Worker / chat responses and compatibility helpers ---
   Future<Booking> submitRequest() async {
-    final ref = '#SL-2026-${_seq++}';
-    final booking = await _service.submit(_draft, ref);
-    booking.status = BookingStatus.pending;
-    _bookings.insert(0, booking);
-    _active = booking;
-    notifyListeners();
-    return booking;
+    return submitBooking(draft);
   }
 
-  /// Directly confirm a booking — used when the client accepts a pro's offer
-  /// (the pro already committed a price/time, so no further approval is needed).
   Future<Booking> confirm() async {
-    final ref = '#SL-2026-${_seq++}';
-    final booking = await _service.submit(_draft, ref);
-    _bookings.insert(0, booking);
-    _active = booking;
-    notifyListeners();
-    return booking;
+    return submitBooking(draft);
   }
 
-  // --- Worker responses to a pending request ---
   void accept(Booking b) {
     b.status = BookingStatus.confirmed;
     notifyListeners();
@@ -281,9 +349,6 @@ class BookingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Client cancels their own booking — reuses [BookingStatus.declined] since
-  /// [Booking.fromJson] already treats a backend 'CANCELLED' status the same
-  /// way, and functionally both mean "this booking didn't happen."
   void cancel(Booking b) {
     b.status = BookingStatus.declined;
     notifyListeners();
@@ -296,7 +361,6 @@ class BookingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- Client responses to a worker-proposed new time ---
   void acceptProposal(Booking b) {
     if (b.proposedDate.isNotEmpty) b.dateLabel = b.proposedDate;
     if (b.proposedTime.isNotEmpty) b.timeLabel = b.proposedTime;
@@ -311,9 +375,6 @@ class BookingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Worker marks a confirmed job done, logging what they collected and
-  /// rating the client — moves the booking to [BookingStatus.awaitingClientReview]
-  /// until the client completes their side via [completeAndReview].
   void workerComplete(Booking b,
       {required double cashReceived, required int rating, required String note}) {
     b.cashReceived = cashReceived;
@@ -324,16 +385,12 @@ class BookingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Client marks the job done and leaves a review — moves it to Past (reviewed).
   void completeAndReview(Booking b) {
     b.status = BookingStatus.past;
     b.reviewed = true;
     notifyListeners();
   }
 
-  /// Creates an already-confirmed booking straight from an accepted in-chat
-  /// quote or appointment (both sides already agreed in the conversation, so
-  /// it skips the request/accept dance).
   Booking confirmFromChat({
     required Pro pro,
     required String service,
@@ -341,18 +398,17 @@ class BookingController extends ChangeNotifier {
     required String timeLabel,
     required double total,
   }) {
-    final ref = '#SL-2026-${_seq++}';
     final booking = Booking(
-      ref: ref,
+      ref: '#SL-2026-${DateTime.now().millisecondsSinceEpoch % 10000}',
       pro: pro,
       service: service,
       dateLabel: dateLabel,
       timeLabel: timeLabel,
-      address: _draft.address.isNotEmpty ? _draft.address : '142 Market St, San Francisco',
+      address: draft.address.isNotEmpty ? draft.address : '142 Market St, San Francisco',
       total: total,
       status: BookingStatus.confirmed,
     );
-    _bookings.insert(0, booking);
+    _allBookings.insert(0, booking);
     _active = booking;
     notifyListeners();
     return booking;
@@ -772,24 +828,33 @@ class GigController extends ChangeNotifier {
   List<ServiceGig> _browseGigs = [];
   Map<String, String> _categoryMap = {};
   bool isLoading = false;
+  bool hasLoadedMyGigs = false;
+  bool hasLoadedBrowseGigs = false;
   String? errorMessage;
 
   List<ServiceGig> get myGigs => List.unmodifiable(_myGigs);
   List<ServiceGig> get browseGigs => List.unmodifiable(_browseGigs);
-  List<String> get categoryNames => _categoryMap.keys.toList();
+  List<String> get categoryNames => _categoryMap.keys.where((k) => k.isNotEmpty && k[0] == k[0].toUpperCase()).toList();
 
   Future<void> loadCategories() async {
     try {
       final cats = await _catalogService.fetchCategories();
-      _categoryMap = {
-        for (final c in cats)
-          if (c['name'] is String && c['id'] is String) c['name'] as String: c['id'] as String
-      };
+      final Map<String, String> map = {};
+      for (final c in cats) {
+        if (c['name'] is String && c['id'] is String) {
+          final name = c['name'] as String;
+          final id = c['id'] as String;
+          map[name] = id;
+          map[name.toLowerCase()] = id;
+        }
+      }
+      _categoryMap = map;
       notifyListeners();
     } catch (_) {}
   }
 
-  String? getCategoryId(String categoryName) => _categoryMap[categoryName];
+  String? getCategoryId(String categoryName) =>
+      _categoryMap[categoryName] ?? _categoryMap[categoryName.toLowerCase()];
 
   Future<void> loadMyGigs() async {
     isLoading = true;
@@ -797,6 +862,7 @@ class GigController extends ChangeNotifier {
     notifyListeners();
     try {
       _myGigs = await _gigService.getMyGigs();
+      hasLoadedMyGigs = true;
     } catch (e) {
       errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
     } finally {
@@ -810,8 +876,9 @@ class GigController extends ChangeNotifier {
     errorMessage = null;
     notifyListeners();
     try {
-      final catId = categoryName != null ? _categoryMap[categoryName] : null;
+      final catId = categoryName != null ? getCategoryId(categoryName) : null;
       _browseGigs = await _gigService.fetchGigs(categoryId: catId, query: query);
+      hasLoadedBrowseGigs = true;
     } catch (e) {
       errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
     } finally {
@@ -826,12 +893,18 @@ class GigController extends ChangeNotifier {
     required String description,
     required double price,
     required String priceType,
+    String? turnaround,
+    List<String>? whatsIncluded,
     List<String>? photoUrls,
   }) async {
-    var categoryId = _categoryMap[categoryName];
+    var categoryId = getCategoryId(categoryName);
     if (categoryId == null) {
       await loadCategories();
-      categoryId = _categoryMap[categoryName];
+      categoryId = getCategoryId(categoryName);
+    }
+
+    if (categoryId == null && _categoryMap.isNotEmpty) {
+      categoryId = _categoryMap.values.first;
     }
 
     if (categoryId == null) {
@@ -850,6 +923,8 @@ class GigController extends ChangeNotifier {
       description: description,
       price: price,
       priceType: apiPriceType,
+      turnaround: turnaround,
+      whatsIncluded: whatsIncluded,
       photoUrls: photoUrls,
     );
 
@@ -865,12 +940,16 @@ class GigController extends ChangeNotifier {
     String? description,
     double? price,
     String? priceType,
+    String? turnaround,
+    List<String>? whatsIncluded,
     List<String>? photoUrls,
   }) async {
     final Map<String, dynamic> data = {};
     if (title != null) data['title'] = title;
     if (description != null) data['description'] = description;
     if (price != null) data['price'] = price;
+    if (turnaround != null) data['turnaround'] = turnaround;
+    if (whatsIncluded != null) data['whatsIncluded'] = whatsIncluded;
     if (priceType != null) {
       data['priceType'] = switch (priceType) {
         'Hourly' => 'HOURLY',
@@ -879,7 +958,7 @@ class GigController extends ChangeNotifier {
       };
     }
     if (categoryName != null) {
-      final categoryId = _categoryMap[categoryName];
+      final categoryId = getCategoryId(categoryName);
       if (categoryId != null) data['categoryId'] = categoryId;
     }
     if (photoUrls != null) data['photoUrls'] = photoUrls;

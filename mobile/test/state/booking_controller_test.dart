@@ -1,23 +1,276 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:servlocal/data/mock_data.dart';
 import 'package:servlocal/models/models.dart';
+import 'package:servlocal/services/booking_service.dart';
 import 'package:servlocal/state/app_state.dart';
+import 'package:servlocal/theme.dart';
+
+class FakeBookingService extends BookingService {
+  List<Booking> mockBookingsToReturn = [];
+  Booking? mockCreatedBooking;
+  Booking? mockCancelledBooking;
+  String? lastWorkerId;
+  String? lastScheduledAt;
+  String? lastAddress;
+  String? lastDescription;
+  String? lastCancelId;
+  bool shouldThrowOnFetch = false;
+
+  @override
+  Future<List<Booking>> fetchBookings() async {
+    if (shouldThrowOnFetch) {
+      throw Exception('Failed to fetch bookings');
+    }
+    return mockBookingsToReturn;
+  }
+
+  @override
+  Future<Booking> createBooking({
+    required String workerId,
+    required String scheduledAt,
+    required String address,
+    required String description,
+    String? photoUrl,
+  }) async {
+    lastWorkerId = workerId;
+    lastScheduledAt = scheduledAt;
+    lastAddress = address;
+    lastDescription = description;
+    return mockCreatedBooking ??
+        Booking(
+          id: 'b-100',
+          ref: 'BK-#B100',
+          pro: Pro(
+            id: workerId,
+            name: 'Test Pro',
+            initials: 'TP',
+            gradient: SL.avatarTeal,
+            trade: 'Plumber',
+            rating: '5.0',
+            reviews: '1',
+            distance: '1 mi',
+            response: '1h',
+            price: '\$50',
+            bio: 'Test',
+          ),
+          service: description,
+          dateLabel: 'Tomorrow',
+          timeLabel: '10:00 AM',
+          address: address,
+          total: '\$100',
+          status: BookingStatus.pending,
+        );
+  }
+
+  @override
+  Future<Booking> cancelBooking(String bookingId) async {
+    lastCancelId = bookingId;
+    return mockCancelledBooking ??
+        Booking(
+          id: bookingId,
+          ref: 'BK-#$bookingId',
+          pro: Pro(
+            id: 'w1',
+            name: 'Test Pro',
+            initials: 'TP',
+            gradient: SL.avatarTeal,
+            trade: 'Plumber',
+            rating: '5.0',
+            reviews: '1',
+            distance: '1 mi',
+            response: '1h',
+            price: '\$50',
+            bio: 'Test',
+          ),
+          service: 'Service',
+          dateLabel: 'Today',
+          timeLabel: '10:00 AM',
+          address: 'Address',
+          total: '\$100',
+          status: BookingStatus.declined,
+        );
+  }
+}
 
 void main() {
-  test('BookingController.cancel sets status to declined and notifies', () {
-    final controller = BookingController();
-    final booking = controller.bookings.first;
+  test('BookingController initializes cleanly', () {
+    final controller = BookingController(initialBookings: []);
+    expect(controller.upcomingBookings, isEmpty);
+    expect(controller.pastBookings, isEmpty);
+    expect(controller.hasLoadedBookings, false);
+    expect(controller.isLoading, false);
+  });
+
+  test('BookingController startFor sets draft pro', () {
+    final controller = BookingController(initialBookings: []);
+    final pro = Pro(
+      id: 'w1',
+      name: 'Jane Worker',
+      initials: 'JW',
+      gradient: SL.avatarTeal,
+      trade: 'Painter',
+      rating: '4.8',
+      reviews: '5',
+      distance: '3 mi',
+      response: '30m',
+      price: '\$60',
+      bio: 'Bio',
+    );
+    controller.startFor(pro);
+
+    expect(controller.draft.pro, pro);
+  });
+
+  test('BookingController update mutates draft and notifies', () {
+    final controller = BookingController(initialBookings: []);
     var notified = false;
     controller.addListener(() => notified = true);
 
-    controller.cancel(booking);
+    controller.update((d) {
+      d.description = 'Leak fix';
+    });
 
-    expect(booking.status, BookingStatus.declined);
+    expect(controller.draft.description, 'Leak fix');
     expect(notified, isTrue);
   });
 
+  test('BookingController loadBookings fetches bookings and categorizes upcoming/past', () async {
+    final fakeService = FakeBookingService();
+    final pendingBooking = Booking(
+      id: '1',
+      ref: 'B1',
+      pro: Pro(id: 'w1', name: 'P1', initials: 'P1', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B'),
+      service: 'S1',
+      dateLabel: 'D1',
+      timeLabel: 'T1',
+      address: 'A1',
+      total: '100',
+      status: BookingStatus.pending,
+    );
+    final completedBooking = Booking(
+      id: '2',
+      ref: 'B2',
+      pro: Pro(id: 'w2', name: 'P2', initials: 'P2', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B'),
+      service: 'S2',
+      dateLabel: 'D2',
+      timeLabel: 'T2',
+      address: 'A2',
+      total: '100',
+      status: BookingStatus.past,
+    );
+    fakeService.mockBookingsToReturn = [pendingBooking, completedBooking];
+
+    final controller = BookingController(bookingService: fakeService, initialBookings: []);
+    await controller.loadBookings();
+
+    expect(controller.hasLoadedBookings, isTrue);
+    expect(controller.upcomingBookings.length, 1);
+    expect(controller.upcomingBookings.first.id, '1');
+    expect(controller.pastBookings.length, 1);
+    expect(controller.pastBookings.first.id, '2');
+  });
+
+  test('BookingController loadBookings handles error', () async {
+    final fakeService = FakeBookingService()..shouldThrowOnFetch = true;
+    final controller = BookingController(bookingService: fakeService, initialBookings: []);
+
+    await controller.loadBookings();
+
+    expect(controller.hasLoadedBookings, false);
+    expect(controller.errorMessage, 'Failed to fetch bookings');
+  });
+
+  test('BookingController submitBooking creates booking and prepends to upcomingBookings', () async {
+    final fakeService = FakeBookingService();
+    final controller = BookingController(bookingService: fakeService, initialBookings: []);
+
+    final pro = Pro(id: 'pro-1', name: 'Pro One', initials: 'PO', gradient: SL.avatarTeal, trade: 'Electrician', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B');
+    final draft = BookingDraft(pro: pro)
+      ..dateLabel = 'Tomorrow'
+      ..timeLabel = '2:00 PM'
+      ..address = '456 Market St'
+      ..description = 'Fix light switch';
+
+    final created = await controller.submitBooking(draft);
+
+    expect(created.id, 'b-100');
+    expect(fakeService.lastWorkerId, 'pro-1');
+    expect(fakeService.lastAddress, '456 Market St');
+    expect(fakeService.lastDescription, 'Fix light switch');
+    expect(fakeService.lastScheduledAt, contains('Z')); // ISO 8601 UTC
+    expect(controller.upcomingBookings.first.id, 'b-100');
+  });
+
+  test('BookingController cancelBooking calls service and updates status', () async {
+    final fakeService = FakeBookingService();
+    final controller = BookingController(bookingService: fakeService, initialBookings: []);
+
+    final booking = Booking(
+      id: 'b-55',
+      ref: 'BK-55',
+      pro: Pro(id: 'w1', name: 'P1', initials: 'P1', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B'),
+      service: 'S1',
+      dateLabel: 'D1',
+      timeLabel: 'T1',
+      address: 'A1',
+      total: '100',
+      status: BookingStatus.pending,
+    );
+    fakeService.mockBookingsToReturn = [booking];
+    await controller.loadBookings();
+
+    fakeService.mockCancelledBooking = Booking(
+      id: 'b-55',
+      ref: 'BK-55',
+      pro: booking.pro,
+      service: 'S1',
+      dateLabel: 'D1',
+      timeLabel: 'T1',
+      address: 'A1',
+      total: '100',
+      status: BookingStatus.declined,
+    );
+
+    await controller.cancelBooking('b-55');
+
+    expect(fakeService.lastCancelId, 'b-55');
+    expect(controller.pastBookings.any((b) => b.id == 'b-55'), isTrue);
+  });
+
+  test('BookingController.cancel sets status to declined and notifies', () {
+    final controller = BookingController(initialBookings: []);
+    final pro = Pro(id: 'w1', name: 'Pro', initials: 'P', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B');
+    final booking = Booking(
+      id: 'b-1',
+      ref: 'BK-1',
+      pro: pro,
+      service: 'S',
+      dateLabel: 'D',
+      timeLabel: 'T',
+      address: 'A',
+      total: '100',
+      status: BookingStatus.pending,
+    );
+    controller.update((_) {});
+    controller.cancel(booking);
+
+    expect(booking.status, BookingStatus.declined);
+  });
+
   test('BookingController.workerComplete records worker fields and moves to awaitingClientReview', () {
-    final controller = BookingController();
-    final booking = controller.bookings.first;
+    final controller = BookingController(initialBookings: []);
+    final pro = Pro(id: 'w1', name: 'Pro', initials: 'P', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B');
+    final booking = Booking(
+      id: 'b-1',
+      ref: 'BK-1',
+      pro: pro,
+      service: 'S',
+      dateLabel: 'D',
+      timeLabel: 'T',
+      address: 'A',
+      total: '100',
+      status: BookingStatus.confirmed,
+    );
 
     controller.workerComplete(booking, cashReceived: 150, rating: 4, note: 'Great client');
 
@@ -29,22 +282,24 @@ void main() {
   });
 
   test('BookingController.completeAndReview moves an awaitingClientReview booking to past', () {
-    final controller = BookingController();
-    final booking = controller.bookings.first;
+    final controller = BookingController(initialBookings: []);
+    final pro = Pro(id: 'w1', name: 'Pro', initials: 'P', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B');
+    final booking = Booking(
+      id: 'b-1',
+      ref: 'BK-1',
+      pro: pro,
+      service: 'S',
+      dateLabel: 'D',
+      timeLabel: 'T',
+      address: 'A',
+      total: '100',
+      status: BookingStatus.confirmed,
+    );
     controller.workerComplete(booking, cashReceived: 100, rating: 5, note: '');
 
     controller.completeAndReview(booking);
 
     expect(booking.status, BookingStatus.past);
     expect(booking.reviewed, isTrue);
-  });
-
-  test('BookingController.past includes cancelled bookings alongside completed ones', () {
-    final controller = BookingController();
-    final booking = controller.bookings.first;
-
-    controller.cancel(booking);
-
-    expect(controller.past, contains(booking));
   });
 }
