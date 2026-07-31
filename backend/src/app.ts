@@ -13,6 +13,7 @@ import { chatRouter } from './routes/chat.routes';
 import { jobPostsRouter } from './routes/jobPosts.routes';
 import { offersRouter } from './routes/offers.routes';
 import { appointmentsRouter } from './routes/appointments.routes';
+import { gigsRouter } from './routes/gigs.routes';
 import { asyncHandler } from './middleware/asyncHandler';
 
 export function createApp(): Express {
@@ -55,6 +56,7 @@ export function createApp(): Express {
   app.use('/api/job-posts', jobPostsRouter);
   app.use('/api/offers', offersRouter);
   app.use('/api/appointments', appointmentsRouter);
+  app.use('/api/gigs', gigsRouter);
 
   // Terminal error handler -- must be registered last, with all four
   // parameters, so Express recognizes it as error-handling middleware.
