@@ -78,6 +78,12 @@ enum AppointmentRequestStatus {
   CONFIRMED
 }
 
+enum GigPriceType {
+  FIXED
+  HOURLY
+  STARTING_AT
+}
+
 model Client {
   id            String   @id @default(uuid())
   email         String   @unique
@@ -129,6 +135,7 @@ model Worker {
   reviewsReceived  Review[]   @relation("WorkerReviewsReceived")
   jobOffers        JobOffer[]
   invoices         Invoice[]
+  gigs             Gig[]
 
   @@map("workers")
 }
@@ -168,6 +175,7 @@ model Category {
 
   workers  Worker[]
   jobPosts JobPost[]
+  gigs     Gig[]
 
   @@map("categories")
 }
@@ -327,4 +335,27 @@ model AppointmentRequest {
   messages Message[]
 
   @@map("appointment_requests")
+}
+
+model Gig {
+  id                       String       @id @default(uuid())
+  workerId                 String
+  worker                   Worker       @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  categoryId               String
+  category                 Category     @relation(fields: [categoryId], references: [id])
+  title                    String
+  description              String
+  price                    Decimal      @db.Decimal(10, 2)
+  priceType                GigPriceType @default(FIXED)
+  estimatedDurationMinutes Int?
+  photoUrls                String[]
+  active                   Boolean      @default(true)
+  viewsCount               Int          @default(0)
+  bookingsCount            Int          @default(0)
+  createdAt                DateTime     @default(now())
+  updatedAt                DateTime     @updatedAt
+
+  @@index([workerId])
+  @@index([categoryId, active])
+  @@map("gigs")
 }
