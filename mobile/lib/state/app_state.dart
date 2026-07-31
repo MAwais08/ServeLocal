@@ -7,6 +7,7 @@ import '../data/mock_data.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../services/gig_service.dart';
 import '../services/mock_services.dart' hide AuthService;
 
 /// Current signed-in user + selected role. Backs the auth toggle and the
@@ -758,3 +759,123 @@ class CalendarController extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+class GigController extends ChangeNotifier {
+  final GigService _gigService;
+  final CatalogService _catalogService;
+
+  GigController({GigService? gigService, CatalogService? catalogService})
+      : _gigService = gigService ?? GigService(),
+        _catalogService = catalogService ?? CatalogService();
+
+  List<ServiceGig> _myGigs = [];
+  List<ServiceGig> _browseGigs = [];
+  Map<String, String> _categoryMap = {};
+  bool isLoading = false;
+  String? errorMessage;
+
+  List<ServiceGig> get myGigs => List.unmodifiable(_myGigs);
+  List<ServiceGig> get browseGigs => List.unmodifiable(_browseGigs);
+  List<String> get categoryNames => _categoryMap.keys.toList();
+
+  Future<void> loadCategories() async {
+    try {
+      final cats = await _catalogService.fetchCategories();
+      _categoryMap = {
+        for (final c in cats)
+          if (c['name'] is String && c['id'] is String) c['name'] as String: c['id'] as String
+      };
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  String? getCategoryId(String categoryName) => _categoryMap[categoryName];
+
+  Future<void> loadMyGigs() async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      _myGigs = await _gigService.getMyGigs();
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadBrowseGigs({String? categoryName, String? query}) async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      final catId = categoryName != null ? _categoryMap[categoryName] : null;
+      _browseGigs = await _gigService.fetchGigs(categoryId: catId, query: query);
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<ServiceGig> createGig({
+    required String categoryName,
+    required String title,
+    required String description,
+    required double price,
+    required String priceType,
+    List<String>? photoUrls,
+  }) async {
+    var categoryId = _categoryMap[categoryName];
+    if (categoryId == null) {
+      await loadCategories();
+      categoryId = _categoryMap[categoryName];
+    }
+
+    if (categoryId == null) {
+      throw ApiException(statusCode: 400, message: 'Invalid category selected');
+    }
+
+    final apiPriceType = switch (priceType) {
+      'Hourly' => 'HOURLY',
+      'Visit Fee' => 'STARTING_AT',
+      _ => 'FIXED',
+    };
+
+    final newGig = await _gigService.createGig(
+      categoryId: categoryId,
+      title: title,
+      description: description,
+      price: price,
+      priceType: apiPriceType,
+      photoUrls: photoUrls,
+    );
+
+    _myGigs.insert(0, newGig);
+    notifyListeners();
+    return newGig;
+  }
+
+  Future<void> toggleGigActive(ServiceGig gig) async {
+    final updated = await _gigService.updateGig(gig.id, {'active': !gig.isActive});
+    final idx = _myGigs.indexWhere((g) => g.id == gig.id);
+    if (idx != -1) {
+      _myGigs[idx] = updated;
+      notifyListeners();
+    }
+  }
+
+  Future<void> deleteGig(String id) async {
+    await _gigService.deleteGig(id);
+    _myGigs.removeWhere((g) => g.id == id);
+    notifyListeners();
+  }
+
+  Future<String> uploadPhoto(Uint8List bytes) async {
+    final filename = 'gig_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    return await _gigService.uploadPhoto(bytes, filename);
+  }
+}
+

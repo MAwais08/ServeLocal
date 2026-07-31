@@ -43,6 +43,7 @@ class ServLocalApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => VerificationController()),
         ChangeNotifierProvider(create: (_) => PaymentController()),
         ChangeNotifierProvider(create: (_) => CalendarController()),
+        ChangeNotifierProvider(create: (_) => GigController()),
       ],
       child: Builder(
         builder: (context) {
