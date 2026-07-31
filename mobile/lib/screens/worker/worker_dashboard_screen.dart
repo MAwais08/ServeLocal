@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/mock_data.dart';
+import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';

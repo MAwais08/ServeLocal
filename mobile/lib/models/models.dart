@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../data/mock_data.dart';
+import '../theme.dart';
 
 enum UserRole { client, pro }
 
@@ -102,75 +103,101 @@ class BookingDraft {
   String get serviceLabel => issueType.isEmpty ? 'Service visit' : issueType;
 }
 
+extension StringTotalExt on String {
+  String toStringAsFixed(int fractionDigits) {
+    final clean = replaceAll(RegExp(r'[^\d.]'), '');
+    final val = double.tryParse(clean);
+    if (val != null) return val.toStringAsFixed(fractionDigits);
+    return this;
+  }
+}
+
+String _initials(String name) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  if (parts.isEmpty) return 'SP';
+  if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+  return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
+}
+
 class Booking {
   Booking({
+    this.id = '',
     required this.ref,
     required this.pro,
     required this.service,
     required this.dateLabel,
     required this.timeLabel,
     required this.address,
-    required this.total,
+    required dynamic total,
     this.status = BookingStatus.confirmed,
     this.description = '',
     this.clientName = 'Jenna Torres',
     this.clientInitials = 'JT',
-  });
+    this.cashReceived,
+  }) : total = total is String
+            ? (total.startsWith(r'$') ? total : '\$$total')
+            : '\$${(total as num).toStringAsFixed(0)}';
 
   factory Booking.fromJson(Map<String, dynamic> json) {
-    final statusStr = (json['status'] as String? ?? 'CONFIRMED').toUpperCase();
-    BookingStatus status;
-    switch (statusStr) {
-      case 'PENDING':
-        status = BookingStatus.pending;
-        break;
-      case 'PROPOSED':
-        status = BookingStatus.proposed;
-        break;
-      case 'DECLINED':
-      case 'CANCELLED':
-        status = BookingStatus.declined;
-        break;
-      case 'COMPLETED':
-      case 'PAST':
-        status = BookingStatus.past;
-        break;
-      case 'CONFIRMED':
-      default:
-        status = BookingStatus.confirmed;
-        break;
+    final workerObj = json['worker'] as Map<String, dynamic>?;
+    final rawStatus = json['status']?.toString().toUpperCase() ?? 'PENDING';
+    final status = switch (rawStatus) {
+      'ACCEPTED' => BookingStatus.confirmed,
+      'COMPLETED' => BookingStatus.past,
+      'DECLINED' => BookingStatus.declined,
+      'CANCELLED' => BookingStatus.declined,
+      _ => BookingStatus.pending,
+    };
+
+    DateTime scheduledDate = DateTime.now();
+    if (json['scheduledAt'] is String) {
+      try {
+        scheduledDate = DateTime.parse(json['scheduledAt'] as String).toLocal();
+      } catch (_) {}
     }
 
-    final proData = json['pro'] is Map<String, dynamic> ? json['pro'] as Map<String, dynamic> : <String, dynamic>{};
-    final clientData = json['client'] is Map<String, dynamic> ? json['client'] as Map<String, dynamic> : <String, dynamic>{};
-    final clientName = clientData['name'] as String? ?? 'Client';
-    final parts = clientName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    final clientInitials = parts.isEmpty
-        ? 'C'
-        : (parts.length == 1
-            ? parts.first.substring(0, 1).toUpperCase()
-            : (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase());
+    final dateStr = '${scheduledDate.month}/${scheduledDate.day}/${scheduledDate.year}';
+    final hour = scheduledDate.hour > 12 ? scheduledDate.hour - 12 : (scheduledDate.hour == 0 ? 12 : scheduledDate.hour);
+    final period = scheduledDate.hour >= 12 ? 'PM' : 'AM';
+    final minuteStr = scheduledDate.minute.toString().padLeft(2, '0');
+    final timeStr = '$hour:$minuteStr $period';
+
+    final amount = json['finalAmount'] ?? workerObj?['visitFee'] ?? '0';
 
     return Booking(
-      ref: json['ref'] as String? ?? json['id'] as String? ?? '#SL-2026-0000',
-      pro: Pro.fromJson(proData),
-      service: json['service'] as String? ?? 'Service',
-      dateLabel: json['dateLabel'] as String? ?? 'TBD',
-      timeLabel: json['timeLabel'] as String? ?? 'TBD',
-      address: json['address'] as String? ?? 'San Francisco',
-      total: (json['total'] as num?)?.toDouble() ?? 0.0,
+      id: json['id'] as String? ?? '',
+      ref: 'BK-#${(json['id'] as String? ?? '000000').substring(0, 6).toUpperCase()}',
+      pro: Pro(
+        id: json['workerId'] as String? ?? '',
+        name: workerObj?['fullName'] as String? ?? 'Service Professional',
+        initials: _initials(workerObj?['fullName'] as String? ?? 'SP'),
+        gradient: SL.avatarTeal,
+        trade: workerObj?['trade'] as String? ?? 'General Pro',
+        rating: '4.9',
+        reviews: '12 reviews',
+        distance: '2.5 mi',
+        response: '< 2 hrs',
+        price: '\$${workerObj?['visitFee'] ?? '50'}',
+        bio: 'Licensed Master Professional',
+        phone: workerObj?['phone'] as String?,
+      ),
+      service: json['description'] as String? ?? 'Local Service',
+      dateLabel: dateStr,
+      timeLabel: timeStr,
+      address: json['address'] as String? ?? '',
+      total: '\$$amount',
       status: status,
       description: json['description'] as String? ?? '',
-      clientName: clientName,
-      clientInitials: clientInitials,
+      cashReceived: json['finalAmount'] != null ? double.tryParse(json['finalAmount'].toString()) : null,
     );
   }
 
+  final String id;
   final String ref;
   final Pro pro;
   final String service;
   final String address;
-  final double total;
+  final String total;
   final String description;
   final String clientName;
   final String clientInitials;
@@ -325,11 +352,20 @@ class ServiceGig {
         'STARTING_AT' => 'Visit Fee',
         _ => 'Flat Rate',
       },
-      turnaround: json['estimatedDurationMinutes'] != null
-          ? '< ${json['estimatedDurationMinutes']} mins'
-          : '< 2 hrs',
+      turnaround: json['turnaround'] as String? ??
+          (json['estimatedDurationMinutes'] != null
+              ? '< ${json['estimatedDurationMinutes']} mins'
+              : '< 2 hrs'),
       description: json['description'] as String? ?? '',
-      whatsIncluded: const [],
+      whatsIncluded: ((json['whatsIncluded'] as List?)?.cast<String>() ?? const [])
+              .where((s) => s.trim().isNotEmpty)
+              .isNotEmpty
+          ? (json['whatsIncluded'] as List).cast<String>().where((s) => s.trim().isNotEmpty).toList()
+          : const [
+              'Complete diagnostic & inspection',
+              'Standard labor & fittings included',
+              '90-Day Workmanship Guarantee',
+            ],
       isActive: json['active'] as bool? ?? true,
       workerName: workerObj?['fullName'] as String? ?? 'Service Worker',
       workerAvatar: _initials(workerObj?['fullName'] as String? ?? 'SW'),

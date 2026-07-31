@@ -7,55 +7,57 @@ class BookingService {
 
   BookingService({ApiClient? api}) : _api = api ?? ApiClient();
 
-  Future<Booking> submit(BookingDraft draft, String ref) async {
-    try {
-      final res = await _api.post('/bookings', {
-        'workerId': draft.pro?.name ?? '',
-        'service': draft.serviceLabel,
-        'dateLabel': draft.dateLabel,
-        'timeLabel': draft.timeLabel,
-        'address': draft.address,
-        'total': draft.total,
-        'description': draft.description,
-      });
-
-      if (res is Map<String, dynamic> && res.containsKey('booking')) {
-        return Booking.fromJson(res['booking'] as Map<String, dynamic>);
-      }
-    } catch (_) {
-      // Fallback for offline / dummy mode testing per AGENTS.md rule #1
-    }
-
-    return Booking(
-      ref: ref,
-      pro: draft.pro ?? MockData.marcus,
-      service: draft.serviceLabel,
-      dateLabel: draft.dateLabel,
-      timeLabel: draft.timeLabel,
-      address: draft.address,
-      total: draft.total,
-      status: BookingStatus.pending,
-      description: draft.description,
-    );
+  Future<Booking> createBooking({
+    required String workerId,
+    required String scheduledAt,
+    required String address,
+    required String description,
+    String? photoUrl,
+  }) async {
+    final res = await _api.post('/bookings', {
+      'workerId': workerId,
+      'scheduledAt': scheduledAt,
+      'address': address,
+      'description': description,
+      if (photoUrl != null && photoUrl.isNotEmpty) 'photoUrl': photoUrl,
+    });
+    return Booking.fromJson(res as Map<String, dynamic>);
   }
 
   Future<List<Booking>> fetchBookings() async {
-    try {
-      final res = await _api.get('/bookings');
-      if (res is List) {
-        return res.map((e) => Booking.fromJson(e as Map<String, dynamic>)).toList();
-      }
-    } catch (_) {
-      // Fallback for offline / dummy mode
+    final res = await _api.get('/bookings');
+    if (res is List) {
+      return res.map((e) => Booking.fromJson(e as Map<String, dynamic>)).toList();
     }
     return [];
   }
 
-  Future<void> cancelBooking(String bookingId) async {
+  Future<Booking> cancelBooking(String bookingId) async {
+    final res = await _api.post('/bookings/$bookingId/cancel', {});
+    return Booking.fromJson(res as Map<String, dynamic>);
+  }
+
+  Future<Booking> submit(BookingDraft draft, String ref) async {
     try {
-      await _api.post('/bookings/$bookingId/cancel', {});
+      return await createBooking(
+        workerId: draft.pro?.id.isNotEmpty == true ? draft.pro!.id : draft.pro?.name ?? '',
+        scheduledAt: DateTime.now().toIso8601String(),
+        address: draft.address,
+        description: draft.serviceLabel,
+      );
     } catch (_) {
-      // Offline fallback
+      // Fallback for offline / dummy mode testing per AGENTS.md rule #1
+      return Booking(
+        ref: ref,
+        pro: draft.pro ?? MockData.marcus,
+        service: draft.serviceLabel,
+        dateLabel: draft.dateLabel,
+        timeLabel: draft.timeLabel,
+        address: draft.address,
+        total: '\$${draft.total.toStringAsFixed(0)}',
+        status: BookingStatus.pending,
+        description: draft.description,
+      );
     }
   }
 }

@@ -312,7 +312,9 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                           ],
                         ),
                       ),
-                      Text('+\$${(completed[i].cashReceived ?? completed[i].total).toStringAsFixed(0)}',
+                      Text(completed[i].cashReceived != null
+                              ? '+\$${completed[i].cashReceived!.toStringAsFixed(0)}'
+                              : '+\$${completed[i].total.toStringAsFixed(0)}',
                           style: SL.sora(14, weight: FontWeight.w800, color: SL.green)),
                     ],
                   ),

@@ -12,6 +12,7 @@ class ServiceCategory {
 
 class Pro {
   const Pro({
+    this.id = '',
     required this.name,
     required this.initials,
     required this.gradient,
@@ -23,11 +24,12 @@ class Pro {
     required this.price,
     this.priceLabel = 'visit fee',
     required this.bio,
+    this.phone,
   });
 
   factory Pro.fromJson(Map<String, dynamic> json) {
     final user = json['user'] as Map<String, dynamic>? ?? {};
-    final name = user['name'] as String? ?? json['name'] as String? ?? 'Service Pro';
+    final name = user['fullName'] as String? ?? user['name'] as String? ?? json['fullName'] as String? ?? json['name'] as String? ?? 'Service Pro';
     final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     final initials = parts.isEmpty
         ? 'P'
@@ -39,9 +41,10 @@ class Pro {
     final ratingVal = json['rating'];
     final ratingStr = ratingVal != null ? ratingVal.toString() : '5.0';
     final reviewCount = json['reviewCount'] as int? ?? 0;
-    final hourlyRate = json['hourlyRate'] ?? 75;
+    final hourlyRate = json['hourlyRate'] ?? json['visitFee'] ?? 75;
 
     return Pro(
+      id: json['id'] as String? ?? '',
       name: name,
       initials: initials,
       gradient: SL.avatarTeal,
@@ -53,9 +56,11 @@ class Pro {
       price: '\$$hourlyRate',
       priceLabel: 'visit fee',
       bio: json['bio'] as String? ?? 'Licensed & verified local pro.',
+      phone: json['phone'] as String? ?? user['phone'] as String?,
     );
   }
 
+  final String id;
   final String name;
   final String initials;
   final Gradient gradient;
@@ -67,6 +72,7 @@ class Pro {
   final String price;
   final String priceLabel;
   final String bio;
+  final String? phone;
 }
 
 class ChatThread {
