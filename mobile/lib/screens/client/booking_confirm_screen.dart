@@ -23,17 +23,22 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
   Future<void> _confirm() async {
     if (_busy) return;
     setState(() => _busy = true);
+    final controller = context.read<BookingController>();
     try {
-      await context.read<BookingController>().submitRequest();
+      final newBooking = await controller.submitBooking(controller.draft);
       if (!mounted) return;
-      slSnack(context, 'Booking request sent successfully!');
-      Navigator.pushNamed(context, Routes.bookingConfirmed);
+      slSnack(context, 'Booking confirmed with ${newBooking.pro.name}!');
+      Navigator.pushNamedAndRemoveUntil(
+          context, Routes.myBookings, (route) => route.isFirst);
     } catch (e) {
       if (mounted) {
-        slSnack(context, 'Error submitting booking request', icon: Icons.error_outline);
+        setState(() => _busy = false);
+        slSnack(
+          context,
+          'Failed to submit booking: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}',
+          icon: Icons.error_outline,
+        );
       }
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
   }
 

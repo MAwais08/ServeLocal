@@ -94,8 +94,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   List<ServiceGig> get _gigsResults {
-    final browseGigs = context.watch<GigController>().browseGigs;
-    var list = browseGigs.isNotEmpty ? browseGigs : MockData.mockGigs;
+    final gigCtrl = context.watch<GigController>();
+    var list = gigCtrl.hasLoadedBrowseGigs ? gigCtrl.browseGigs : (gigCtrl.browseGigs.isNotEmpty ? gigCtrl.browseGigs : MockData.mockGigs);
     final q = _search.text.trim().toLowerCase();
     if (q.isNotEmpty) {
       list = list.where((g) =>
@@ -1168,6 +1168,7 @@ class _GigCard extends StatelessWidget {
                   onTap: () {
                     final bookingCtl = context.read<BookingController>();
                     bookingCtl.startFor(Pro(
+                      id: gig.workerId,
                       name: gig.workerName,
                       initials: gig.workerAvatar,
                       gradient: SL.avatarTeal,
@@ -1179,7 +1180,10 @@ class _GigCard extends StatelessWidget {
                       price: gig.price,
                       bio: gig.workerBio,
                     ));
-                    bookingCtl.update((d) { d.issueType = gig.title; });
+                    bookingCtl.update((d) {
+                      d.issueType = gig.title;
+                      d.description = gig.description;
+                    });
                     Navigator.pushNamed(context, Routes.bookingTime);
                   },
                   child: Container(

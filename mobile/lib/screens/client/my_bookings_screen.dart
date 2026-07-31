@@ -26,6 +26,15 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   BookingTab _tab = BookingTab.upcoming;
 
   @override
+  void initState() {
+    super.initState();
+    // Load real bookings from the API on first mount.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<BookingController>().loadBookings();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final controller = context.watch<BookingController>();
     final upcoming = controller.upcoming;
@@ -450,20 +459,33 @@ class _MyBookingsListState extends State<MyBookingsList> {
               ],
             )
           else
-            Row(
+            Column(
               children: [
-                Expanded(
-                  child: _cardBtn('View Details', filled: true, onTap: () {
-                    controller.select(b);
-                    Navigator.pushNamed(context, Routes.bookingDetail);
+                Row(
+                  children: [
+                    Expanded(
+                      child: _cardBtn('View Details', filled: true, onTap: () {
+                        controller.select(b);
+                        Navigator.pushNamed(context, Routes.bookingDetail);
+                      }),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _cardBtn('Message Pro', filled: false,
+                          onTap: () => Navigator.pushNamed(context, Routes.chat,
+                              arguments: {'partner': b.pro.name})),
+                    ),
+                  ],
+                ),
+                if (b.status == BookingStatus.pending) ...[
+                  const SizedBox(height: 8),
+                  _cardBtn('Cancel Booking', filled: false, danger: true, onTap: () async {
+                    await context.read<BookingController>().cancelBooking(b.id);
+                    if (context.mounted) {
+                      slSnack(context, 'Booking cancelled', icon: Icons.cancel_outlined);
+                    }
                   }),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _cardBtn('Message Pro', filled: false,
-                      onTap: () => Navigator.pushNamed(context, Routes.chat,
-                          arguments: {'partner': b.pro.name})),
-                ),
+                ],
               ],
             ),
         ],
