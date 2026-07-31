@@ -164,9 +164,12 @@ class Booking {
 
     final amount = json['finalAmount'] ?? workerObj?['visitFee'] ?? '0';
 
+    final rawId = json['id'] as String? ?? '';
+    final idSegment = rawId.length >= 6 ? rawId.substring(0, 6) : rawId.padRight(6, '0');
+
     return Booking(
       id: json['id'] as String? ?? '',
-      ref: 'BK-#${(json['id'] as String? ?? '000000').substring(0, 6).toUpperCase()}',
+      ref: 'BK-#${idSegment.toUpperCase()}',
       pro: Pro(
         id: json['workerId'] as String? ?? '',
         name: workerObj?['fullName'] as String? ?? 'Service Professional',

@@ -25,11 +25,17 @@ class BookingService {
   }
 
   Future<List<Booking>> fetchBookings() async {
-    final res = await _api.get('/bookings');
-    if (res is List) {
-      return res.map((e) => Booking.fromJson(e as Map<String, dynamic>)).toList();
+    final results = await Future.wait([
+      _api.get('/bookings/mine'),
+      _api.get('/bookings/mine?status=past'),
+    ]);
+    final List<Booking> all = [];
+    for (final res in results) {
+      if (res is Map<String, dynamic> && res['bookings'] is List) {
+        all.addAll((res['bookings'] as List).map((e) => Booking.fromJson(e as Map<String, dynamic>)));
+      }
     }
-    return [];
+    return all;
   }
 
   Future<Booking> cancelBooking(String bookingId) async {
