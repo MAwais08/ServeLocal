@@ -282,11 +282,12 @@ class ServiceGig {
     required this.workerAvatar,
     this.workerRating = 4.9,
     this.reviewCount = 127,
-    this.workerId = 'pro-1',
+    this.workerId = '',
     this.workerBio = 'Licensed Master Professional with 10+ years experience in emergency local repairs.',
     this.viewsCount = 142,
     this.bookingsCount = 28,
     this.photos = const [],
+    this.photoUrls = const [],
   });
 
   final String id;
@@ -307,6 +308,47 @@ class ServiceGig {
   int viewsCount;
   int bookingsCount;
   List<Uint8List> photos;
+  List<String> photoUrls;
+
+  factory ServiceGig.fromJson(Map<String, dynamic> json) {
+    final catObj = json['category'] as Map<String, dynamic>?;
+    final workerObj = json['worker'] as Map<String, dynamic>?;
+    final rawPriceType = json['priceType'] as String? ?? 'FIXED';
+
+    return ServiceGig(
+      id: json['id'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      category: catObj?['name'] as String? ?? 'General',
+      price: '\$${json['price'] ?? '0'}',
+      priceType: switch (rawPriceType) {
+        'HOURLY' => 'Hourly',
+        'STARTING_AT' => 'Visit Fee',
+        _ => 'Flat Rate',
+      },
+      turnaround: json['estimatedDurationMinutes'] != null
+          ? '< ${json['estimatedDurationMinutes']} mins'
+          : '< 2 hrs',
+      description: json['description'] as String? ?? '',
+      whatsIncluded: const [],
+      isActive: json['active'] as bool? ?? true,
+      workerName: workerObj?['fullName'] as String? ?? 'Service Worker',
+      workerAvatar: _initials(workerObj?['fullName'] as String? ?? 'SW'),
+      workerRating: 4.9,
+      reviewCount: 12,
+      workerId: json['workerId'] as String? ?? '',
+      workerBio: workerObj?['trade'] as String? ?? 'Verified Service Pro',
+      viewsCount: json['viewsCount'] as int? ?? 0,
+      bookingsCount: json['bookingsCount'] as int? ?? 0,
+      photos: const [],
+      photoUrls: (json['photoUrls'] as List<dynamic>?)?.cast<String>() ?? [],
+    );
+  }
+
+  static String _initials(String name) {
+    final parts = name.trim().split(' ');
+    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    return name.isNotEmpty ? name[0].toUpperCase() : 'W';
+  }
 }
 
 /// The kinds of content that can appear in a chat thread — a plain text
