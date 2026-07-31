@@ -68,131 +68,194 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             SLHeader(
               title: 'Job details',
               subtitle: 'Step 2 of 3 · Where & what',
-              bottom: Row(
-                children: [
-                  for (var i = 1; i <= 3; i++) ...[
-                    if (i > 1) const SizedBox(width: 6),
-                    Expanded(
-                      child: Container(
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: i <= 2 ? Colors.white : Colors.white.withValues(alpha: .25),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+              bottom: const _BookingProgress(step: 2),
             ),
             Expanded(
               child: Form(
                 key: _formKey,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 22, 22, 26),
+                  padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
                   children: [
-                    const SLFieldLabel('Service address'),
-                    SLTextField(
-                      controller: _address,
-                      icon: Icons.location_on_outlined,
-                      hint: 'Where should the pro come?',
-                      validator: (v) => Validators.required(v, 'Address'),
+                    // Location Address Section
+                    SLCard(
+                      padding: const EdgeInsets.all(16),
+                      radius: 18,
+                      shadow: SL.cardShadow,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.location_on_rounded, size: 18, color: SL.teal),
+                              const SizedBox(width: 8),
+                              Text('Service Address', style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          SLTextField(
+                            controller: _address,
+                            icon: Icons.my_location_rounded,
+                            hint: 'Enter location address for service...',
+                            validator: (v) => Validators.required(v, 'Address'),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 16),
-                    const SLFieldLabel('Add a photo of the problem'),
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 8,
-                      children: [
-                        for (final photo in _photos)
-                          SizedBox(
-                            width: 82,
-                            height: 82,
-                            child: Stack(
-                              children: [
-                                Positioned(
-                                  left: 0,
-                                  bottom: 0,
-                                  child: ClipRRect(
+
+                    // Problem Photos Upload Section
+                    SLCard(
+                      padding: const EdgeInsets.all(16),
+                      radius: 18,
+                      shadow: SL.cardShadow,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.add_a_photo_rounded, size: 18, color: SL.teal),
+                              const SizedBox(width: 8),
+                              Text('Problem Photos (Optional)', style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final photo in _photos)
+                                SizedBox(
+                                  width: 82,
+                                  height: 82,
+                                  child: Stack(
+                                    children: [
+                                      Positioned(
+                                        left: 0,
+                                        bottom: 0,
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(13),
+                                          child: Image.memory(photo, width: 76, height: 76, fit: BoxFit.cover),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        top: 0,
+                                        right: 0,
+                                        child: GestureDetector(
+                                          onTap: () => setState(() => _photos.remove(photo)),
+                                          child: Container(
+                                            width: 22,
+                                            height: 22,
+                                            decoration:
+                                                const BoxDecoration(color: SL.navy, shape: BoxShape.circle),
+                                            child: const Icon(Icons.close_rounded, size: 13, color: Colors.white),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              GestureDetector(
+                                onTap: () async {
+                                  final bytes = await pickImageBytes(context);
+                                  if (bytes != null) setState(() => _photos.add(bytes));
+                                },
+                                child: Container(
+                                  width: 76,
+                                  height: 76,
+                                  decoration: BoxDecoration(
+                                    color: SL.bgSubtle,
                                     borderRadius: BorderRadius.circular(13),
-                                    child: Image.memory(photo, width: 76, height: 76, fit: BoxFit.cover),
+                                    border: Border.all(color: SL.border, width: 1.6),
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.add_rounded, size: 20, color: SL.teal),
+                                      const SizedBox(width: 2),
+                                      Text('Add Photo',
+                                          style: SL.sora(10.5, weight: FontWeight.w800, color: SL.tealDeep)),
+                                    ],
                                   ),
                                 ),
-                                Positioned(
-                                  top: 0,
-                                  right: 0,
-                                  child: GestureDetector(
-                                    onTap: () => setState(() => _photos.remove(photo)),
-                                    child: Container(
-                                      width: 20,
-                                      height: 20,
-                                      decoration:
-                                          const BoxDecoration(color: SL.navy, shape: BoxShape.circle),
-                                      child: const Icon(Icons.close_rounded, size: 12, color: Colors.white),
-                                    ),
-                                  ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Issue Category Selection Chips Section
+                    SLCard(
+                      padding: const EdgeInsets.all(16),
+                      radius: 18,
+                      shadow: SL.cardShadow,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.build_circle_rounded, size: 18, color: SL.teal),
+                              const SizedBox(width: 8),
+                              Text("What's the issue?", style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (var i = 0; i < _issues.length; i++)
+                                SLPill(
+                                  _issues[i],
+                                  selected: i == _issue,
+                                  onTap: () => setState(() => _issue = i),
                                 ),
-                              ],
-                            ),
+                            ],
                           ),
-                        GestureDetector(
-                          onTap: () async {
-                            final bytes = await pickImageBytes(context);
-                            if (bytes != null) setState(() => _photos.add(bytes));
-                          },
-                          child: Container(
-                            width: 76,
-                            height: 76,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(13),
-                              border: Border.all(color: const Color(0xFFB9C6CD), width: 1.8),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.add_rounded, size: 18, color: SL.hint),
-                                const SizedBox(height: 3),
-                                Text('Add photo',
-                                    style: SL.manrope(10, weight: FontWeight.w700, color: SL.hint)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 16),
-                    const SLFieldLabel("What's the issue?"),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (var i = 0; i < _issues.length; i++)
-                          SLPill(_issues[i],
-                              selected: i == _issue, onTap: () => setState(() => _issue = i)),
-                      ],
+
+                    // Describe Issue Text Area Section
+                    SLCard(
+                      padding: const EdgeInsets.all(16),
+                      radius: 18,
+                      shadow: SL.cardShadow,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.edit_note_rounded, size: 20, color: SL.teal),
+                              const SizedBox(width: 8),
+                              Text('Describe the issue', style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          SLTextField(
+                            controller: _description,
+                            hint: 'Describe what needs doing so the pro can prepare the right tools…',
+                            maxLines: 4,
+                            validator: (v) => Validators.minLength(v, 10, 'Description'),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 16),
-                    const SLFieldLabel('Describe the issue'),
-                    SLTextField(
-                      controller: _description,
-                      hint: 'Tell the pro what needs doing…',
-                      maxLines: 4,
-                      validator: (v) => Validators.minLength(v, 10, 'Description'),
+
+                    // Privacy Assurance Banner
+                    SLBanner(
+                      'Your address is kept private and only shared after the pro accepts your request.',
+                      bold: '🔒 Address Privacy Protected.',
+                      icon: Icons.shield_outlined,
+                      green: true,
                     ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        const Icon(Icons.lock_outline_rounded, size: 14, color: SL.muted),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text('Your address is only shared after the pro confirms',
-                              style: SL.manrope(12, color: SL.muted)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    SLPrimaryButton('Review booking →', onTap: _review),
+                    const SizedBox(height: 22),
+
+                    // Review Booking Button
+                    SLPrimaryButton('Review Booking →', onTap: _review),
                   ],
                 ),
               ),
@@ -200,6 +263,32 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Shared 3-segment progress bar for the booking flow.
+class _BookingProgress extends StatelessWidget {
+  const _BookingProgress({required this.step});
+  final int step;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 1; i <= 3; i++) ...[
+          if (i > 1) const SizedBox(width: 6),
+          Expanded(
+            child: Container(
+              height: 4,
+              decoration: BoxDecoration(
+                color: i <= step ? Colors.white : Colors.white.withValues(alpha: .25),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

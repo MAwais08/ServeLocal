@@ -21,11 +21,20 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
   bool _busy = false;
 
   Future<void> _confirm() async {
+    if (_busy) return;
     setState(() => _busy = true);
-    await context.read<BookingController>().submitRequest();
-    if (!mounted) return;
-    setState(() => _busy = false);
-    Navigator.pushNamed(context, Routes.bookingConfirmed);
+    try {
+      await context.read<BookingController>().submitRequest();
+      if (!mounted) return;
+      slSnack(context, 'Booking request sent successfully!');
+      Navigator.pushNamed(context, Routes.bookingConfirmed);
+    } catch (e) {
+      if (mounted) {
+        slSnack(context, 'Error submitting booking request', icon: Icons.error_outline);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   String _money(double v) => '\$${v.toStringAsFixed(0)}';
@@ -34,6 +43,7 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
   Widget build(BuildContext context) {
     final draft = context.watch<BookingController>().draft;
     final pro = draft.pro ?? MockData.marcus;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -50,7 +60,9 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                       child: Container(
                         height: 4,
                         decoration: BoxDecoration(
-                            color: Colors.white, borderRadius: BorderRadius.circular(99)),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
                       ),
                     ),
                   ],
@@ -59,7 +71,7 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 22, 22, 26),
+                padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
                 children: [
                   SLCard(
                     padding: const EdgeInsets.all(14),
@@ -70,12 +82,12 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(pro.name, style: SL.manrope(14.5, weight: FontWeight.w800)),
+                            Text(pro.name, style: SL.sora(14.5, weight: FontWeight.w800, color: SL.ink)),
                             Row(
                               children: [
                                 Text('${pro.trade} · ', style: SL.manrope(12, color: SL.muted)),
-                                const Icon(Icons.star_rounded, size: 12, color: SL.gold),
-                                Text(pro.rating, style: SL.manrope(12, color: SL.muted)),
+                                const Icon(Icons.star_rounded, size: 13, color: SL.amber),
+                                Text(' ${pro.rating}', style: SL.manrope(12, weight: FontWeight.w700, color: SL.ink)),
                               ],
                             ),
                           ],
@@ -120,7 +132,7 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                             children: [
                               Expanded(
                                 child: Text('Estimated total',
-                                    style: SL.manrope(13.5, weight: FontWeight.w800)),
+                                    style: SL.sora(13.5, weight: FontWeight.w800, color: SL.ink)),
                               ),
                               Text(_money(draft.total),
                                   style: SL.sora(16, weight: FontWeight.w800, color: SL.teal)),

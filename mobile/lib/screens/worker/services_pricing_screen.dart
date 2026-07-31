@@ -684,21 +684,22 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Header Row: Avatar, Client Name, Ref Code & Status Badge
           Row(
             children: [
               SLAvatar(
                 booking.clientInitials,
-                size: 38,
+                size: 44,
                 gradient: SL.avatarTeal,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(booking.clientName, style: SL.sora(14.5, weight: FontWeight.w800, color: SL.ink)),
                     const SizedBox(height: 2),
-                    Text(booking.ref, style: SL.manrope(11.5, color: SL.muted)),
+                    Text(booking.ref, style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w600)),
                   ],
                 ),
               ),
@@ -722,11 +723,14 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
             ],
           ),
           const SizedBox(height: 12),
+
+          // Appointment & Location Surface Box
           Container(
+            width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: SL.bgSubtle,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(13),
               border: Border.all(color: SL.border),
             ),
             child: Column(
@@ -747,15 +751,15 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    const Icon(Icons.access_time_rounded, size: 13, color: SL.muted),
+                    const Icon(Icons.access_time_rounded, size: 14, color: SL.teal),
                     const SizedBox(width: 6),
-                    Text(booking.dateLabel, style: SL.manrope(12, weight: FontWeight.w700, color: SL.body)),
+                    Text(booking.dateLabel, style: SL.sora(12.5, weight: FontWeight.w700, color: SL.ink)),
                   ],
                 ),
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(Icons.location_on_outlined, size: 13, color: SL.muted),
+                    const Icon(Icons.location_on_outlined, size: 14, color: SL.muted),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(booking.address,
@@ -763,67 +767,64 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(Icons.payments_outlined, size: 14, color: SL.tealDeep),
+                    const SizedBox(width: 6),
+                    Text.rich(
+                      TextSpan(children: [
+                        TextSpan(
+                            text: '\$${booking.total.toStringAsFixed(0)}',
+                            style: SL.sora(13, weight: FontWeight.w800, color: SL.tealDeep)),
+                        TextSpan(
+                            text: ' cash to receive on arrival',
+                            style: SL.manrope(11.5, color: SL.muted)),
+                      ]),
+                    ),
+                  ],
+                ),
                 if (booking.description.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text('"${booking.description}"', style: SL.manrope(12, color: SL.muted)),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: SL.border),
+                    ),
+                    child: Text('"${booking.description}"',
+                        style: SL.manrope(12, color: SL.body, height: 1.4)),
+                  ),
                 ],
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: '\$${booking.total.toStringAsFixed(0)}', style: SL.sora(17, weight: FontWeight.w800, color: SL.teal)),
-                  TextSpan(text: ' cash on arrival', style: SL.manrope(11.5, color: SL.muted)),
-                ]),
-              ),
-              const Spacer(),
-              // CHAT WITH CLIENT BUTTON
-              GestureDetector(
-                onTap: () => Navigator.pushNamed(context, Routes.chat,
-                    arguments: {'partner': booking.clientName}),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE0F2F1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.chat_bubble_outline_rounded, size: 14, color: SL.tealDeep),
-                      const SizedBox(width: 5),
-                      Text('Chat', style: SL.sora(12, weight: FontWeight.w700, color: SL.tealDeep)),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
 
-          // RESCHEDULE / CHANGE TIME PROPOSAL & ACCEPT/DECLINE ACTION BUTTONS
+          // Interactive Action Buttons Bar
           Row(
             children: [
-              // RESCHEDULE / CHANGE SCHEDULE BUTTON
+              // CHAT WITH CLIENT BUTTON
               Expanded(
+                flex: 5,
                 child: GestureDetector(
-                  onTap: () => _openRescheduleSheet(booking),
+                  onTap: () => Navigator.pushNamed(context, Routes.chat,
+                      arguments: {'partner': booking.clientName}),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: SL.bgSubtle,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: SL.border),
+                      color: const Color(0xFFE0F2F1),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.edit_calendar_rounded, size: 14, color: SL.ink),
-                        const SizedBox(width: 5),
-                        Text('Change Schedule', style: SL.sora(11.5, weight: FontWeight.w700, color: SL.ink)),
+                        const Icon(Icons.chat_bubble_outline_rounded, size: 14, color: SL.tealDeep),
+                        const SizedBox(width: 6),
+                        Text('Chat', style: SL.sora(12.5, weight: FontWeight.w800, color: SL.tealDeep)),
                       ],
                     ),
                   ),
@@ -831,7 +832,36 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
               ),
               const SizedBox(width: 8),
 
-              if (isPending) ...[
+              // CHANGE SCHEDULE BUTTON
+              Expanded(
+                flex: 6,
+                child: GestureDetector(
+                  onTap: () => _openRescheduleSheet(booking),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: SL.border, width: 1.4),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.edit_calendar_rounded, size: 14, color: SL.ink),
+                        const SizedBox(width: 5),
+                        Text('Reschedule', style: SL.sora(12, weight: FontWeight.w800, color: SL.ink)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (isPending) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
                 Expanded(
                   child: GestureDetector(
                     onTap: () {
@@ -856,14 +886,14 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                       slSnack(context, 'Booking request accepted!');
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      padding: const EdgeInsets.symmetric(vertical: 11),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: SL.teal,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
                         boxShadow: SL.cardShadow,
                       ),
-                      child: Text('Accept', style: SL.sora(12, weight: FontWeight.w800, color: Colors.white)),
+                      child: Text('Accept Request', style: SL.sora(12.5, weight: FontWeight.w800, color: Colors.white)),
                     ),
                   ),
                 ),
@@ -874,61 +904,60 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                     slSnack(context, 'Booking request declined');
                   },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                     decoration: BoxDecoration(
                       color: SL.redBg,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: SL.redBorder),
                     ),
-                    child: Text('Decline', style: SL.sora(12, weight: FontWeight.w700, color: SL.redDark)),
-                  ),
-                ),
-              ] else if (isConfirmed) ...[
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        final idx = _bookingRequests.indexWhere((b) => b.ref == booking.ref);
-                        if (idx != -1) {
-                          _bookingRequests[idx] = Booking(
-                            ref: booking.ref,
-                            pro: booking.pro,
-                            service: booking.service,
-                            dateLabel: booking.dateLabel,
-                            timeLabel: booking.timeLabel,
-                            address: booking.address,
-                            total: booking.total,
-                            status: BookingStatus.past,
-                            description: booking.description,
-                            clientName: booking.clientName,
-                            clientInitials: booking.clientInitials,
-                          );
-                        }
-                      });
-                      slSnack(context, 'Job marked as completed!');
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 9),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE8F5E9),
-                        border: Border.all(color: const Color(0xFF81C784)),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.check_circle_outline_rounded, size: 15, color: Color(0xFF2E7D32)),
-                          const SizedBox(width: 4),
-                          Text('Mark Completed', style: SL.sora(12, weight: FontWeight.w800, color: const Color(0xFF2E7D32))),
-                        ],
-                      ),
-                    ),
+                    child: Text('Decline', style: SL.sora(12.5, weight: FontWeight.w700, color: SL.redDark)),
                   ),
                 ),
               ],
-            ],
-          ),
+            ),
+          ] else if (isConfirmed) ...[
+            const SizedBox(height: 10),
+            GestureDetector(
+              onTap: () {
+                setState(() {
+                  final idx = _bookingRequests.indexWhere((b) => b.ref == booking.ref);
+                  if (idx != -1) {
+                    _bookingRequests[idx] = Booking(
+                      ref: booking.ref,
+                      pro: booking.pro,
+                      service: booking.service,
+                      dateLabel: booking.dateLabel,
+                      timeLabel: booking.timeLabel,
+                      address: booking.address,
+                      total: booking.total,
+                      status: BookingStatus.past,
+                      description: booking.description,
+                      clientName: booking.clientName,
+                      clientInitials: booking.clientInitials,
+                    );
+                  }
+                });
+                slSnack(context, 'Job marked as completed!');
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F5E9),
+                  border: Border.all(color: const Color(0xFF81C784)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.check_circle_outline_rounded, size: 16, color: Color(0xFF2E7D32)),
+                    const SizedBox(width: 6),
+                    Text('Mark Job Completed', style: SL.sora(12.5, weight: FontWeight.w800, color: const Color(0xFF2E7D32))),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

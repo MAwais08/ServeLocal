@@ -40,6 +40,8 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
   Widget build(BuildContext context) {
     final pro = context.read<BookingController>().draft.pro;
     final name = pro?.name ?? 'your pro';
+    final firstName = name.split(' ').first;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -52,83 +54,128 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 22, 22, 26),
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
                 children: [
-                  Text('Select a date', style: SL.manrope(13, weight: FontWeight.w800)),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      for (var i = 0; i < _dates.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () => setState(() => _date = i),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 150),
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              decoration: BoxDecoration(
-                                color: _date == i ? SL.teal : Colors.white,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                    color: _date == i ? SL.teal : SL.border, width: 1.4),
-                                boxShadow: _date == i ? SL.ctaShadow : null,
+                  // Select Date Section
+                  SLCard(
+                    padding: const EdgeInsets.all(16),
+                    radius: 18,
+                    shadow: SL.cardShadow,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.calendar_month_rounded, size: 18, color: SL.teal),
+                            const SizedBox(width: 8),
+                            Text('Select a Date', style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            for (var i = 0; i < _dates.length; i++) ...[
+                              if (i > 0) const SizedBox(width: 8),
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () => setState(() => _date = i),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 180),
+                                    padding: const EdgeInsets.symmetric(vertical: 13),
+                                    decoration: BoxDecoration(
+                                      color: _date == i ? SL.teal : SL.bgSubtle,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                          color: _date == i ? SL.teal : SL.border, width: 1.6),
+                                      boxShadow: _date == i ? SL.ctaShadow : null,
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        Text(_dates[i].$1,
+                                            style: SL.manrope(11,
+                                                weight: FontWeight.w700,
+                                                color: _date == i
+                                                    ? Colors.white.withValues(alpha: .85)
+                                                    : SL.hint)),
+                                        const SizedBox(height: 3),
+                                        Text(_dates[i].$2,
+                                            style: SL.sora(17,
+                                                weight: FontWeight.w800,
+                                                color: _date == i ? Colors.white : SL.ink)),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
-                              child: Column(
-                                children: [
-                                  Text(_dates[i].$1,
-                                      style: SL.manrope(11,
-                                          weight: FontWeight.w700,
-                                          color: _date == i
-                                              ? Colors.white.withValues(alpha: .8)
-                                              : SL.hint)),
-                                  const SizedBox(height: 3),
-                                  Text(_dates[i].$2,
-                                      style: SL.sora(17,
-                                          color: _date == i ? Colors.white : SL.ink)),
-                                ],
-                              ),
-                            ),
-                          ),
+                            ],
+                          ],
                         ),
                       ],
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 22),
-                  Text('Available time slots', style: SL.manrope(13, weight: FontWeight.w800)),
-                  const SizedBox(height: 10),
-                  GridView.count(
-                    crossAxisCount: 3,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 9,
-                    crossAxisSpacing: 9,
-                    childAspectRatio: 2.5,
-                    children: [
-                      for (var i = 0; i < _slots.length; i++)
-                        GestureDetector(
-                          onTap: () => setState(() => _slot = i),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: _slot == i ? SL.teal : Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                  color: _slot == i ? SL.teal : SL.border, width: 1.4),
-                            ),
-                            child: Text(_slots[i],
-                                style: SL.manrope(12.5,
-                                    weight: FontWeight.w700,
-                                    color: _slot == i ? Colors.white : SL.label)),
-                          ),
+                  const SizedBox(height: 16),
+
+                  // Select Time Slot Section
+                  SLCard(
+                    padding: const EdgeInsets.all(16),
+                    radius: 18,
+                    shadow: SL.cardShadow,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.access_time_filled_rounded, size: 18, color: SL.teal),
+                            const SizedBox(width: 8),
+                            Text('Available Time Slots', style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                          ],
                         ),
-                    ],
+                        const SizedBox(height: 14),
+                        GridView.count(
+                          crossAxisCount: 3,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          mainAxisSpacing: 9,
+                          crossAxisSpacing: 9,
+                          childAspectRatio: 2.4,
+                          children: [
+                            for (var i = 0; i < _slots.length; i++)
+                              GestureDetector(
+                                onTap: () => setState(() => _slot = i),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: _slot == i ? SL.teal : Colors.white,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                        color: _slot == i ? SL.teal : SL.border, width: 1.5),
+                                    boxShadow: _slot == i ? SL.cardShadow : null,
+                                  ),
+                                  child: Text(_slots[i],
+                                      style: SL.sora(12,
+                                          weight: FontWeight.w800,
+                                          color: _slot == i ? Colors.white : SL.label)),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Pro Fast Response Banner
+                  SLBanner(
+                    '$firstName typically confirms booking requests in under 30 minutes.',
+                    bold: '⚡ Fast response time.',
+                    icon: Icons.bolt_rounded,
+                    green: true,
                   ),
                   const SizedBox(height: 22),
-                  SLBanner('$name typically responds in under 30 min',
-                      icon: Icons.schedule_rounded),
-                  const SizedBox(height: 22),
-                  SLPrimaryButton('Continue →', onTap: _continue),
+
+                  // Primary Continue Button
+                  SLPrimaryButton('Continue to Details →', onTap: _continue),
                 ],
               ),
             ),

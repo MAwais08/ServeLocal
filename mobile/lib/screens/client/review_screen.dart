@@ -59,6 +59,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final firstName = pro.name.split(' ').first;
     final jobLabel = booking?.service ?? 'Kitchen sink repair';
     final dateLabel = booking?.dateLabel ?? 'May 26';
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -67,10 +68,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
             SLHeader(title: 'Leave a review', subtitle: '$jobLabel · $dateLabel'),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 22, 22, 26),
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
                 children: [
+                  // Pro Info Header Card
                   SLCard(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(16),
+                    radius: 18,
+                    shadow: SL.cardShadow,
                     child: Row(
                       children: [
                         SLAvatar(pro.initials, gradient: pro.gradient, size: 46),
@@ -78,61 +82,112 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(pro.name, style: SL.manrope(14.5, weight: FontWeight.w800)),
+                            Text(pro.name, style: SL.sora(14.5, weight: FontWeight.w800, color: SL.ink)),
                             Text('${pro.trade}${booking != null ? ' · ${booking.ref}' : ''}',
-                                style: SL.manrope(12, color: SL.muted)),
+                                style: SL.manrope(12, color: SL.muted, weight: FontWeight.w600)),
                           ],
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 22),
-                  Center(child: Text('How was $firstName?', style: SL.sora(16))),
-                  const SizedBox(height: 12),
-                  Center(
-                    child: SLStars(filled: _stars, size: 36, onTap: (n) => setState(() => _stars = n)),
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: Text(_stars == 0 ? 'Tap to rate' : _labels[_stars - 1],
-                        style: SL.manrope(13, weight: FontWeight.w800, color: SL.teal)),
-                  ),
-                  const SizedBox(height: 20),
-                  Text('What stood out?', style: SL.manrope(13, weight: FontWeight.w800)),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (var i = 0; i < _chips.length; i++)
-                        SLPill(
-                          _selectedChips.contains(i) ? '✓ ${_chips[i]}' : _chips[i],
-                          selected: _selectedChips.contains(i),
-                          onTap: () => setState(() {
-                            _selectedChips.contains(i)
-                                ? _selectedChips.remove(i)
-                                : _selectedChips.add(i);
-                          }),
+                  const SizedBox(height: 16),
+
+                  // Star Rating Surface Card
+                  SLCard(
+                    padding: const EdgeInsets.all(20),
+                    radius: 18,
+                    shadow: SL.cardShadow,
+                    child: Column(
+                      children: [
+                        Text('How was your experience with $firstName?',
+                            textAlign: TextAlign.center,
+                            style: SL.sora(14.5, weight: FontWeight.w800, color: SL.ink)),
+                        const SizedBox(height: 16),
+                        SLStars(filled: _stars, size: 36, onTap: (n) => setState(() => _stars = n)),
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE0F2F1),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            _stars == 0 ? 'Tap stars to rate' : _labels[_stars - 1],
+                            style: SL.sora(12.5, weight: FontWeight.w800, color: SL.tealDeep),
+                          ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  const SLFieldLabel('Write a review'),
-                  SLTextField(
-                    controller: _review,
-                    hint: 'Share the details of your experience — what went well, would you rehire?…',
-                    maxLines: 4,
-                  ),
-                  const SizedBox(height: 5),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Text('${_review.text.length} / 500', style: SL.manrope(11, color: SL.hint)),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
+
+                  // What Stood Out Highlight Chips
+                  SLCard(
+                    padding: const EdgeInsets.all(16),
+                    radius: 18,
+                    shadow: SL.cardShadow,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('What stood out most?', style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (var i = 0; i < _chips.length; i++)
+                              SLPill(
+                                _selectedChips.contains(i) ? '✓ ${_chips[i]}' : _chips[i],
+                                selected: _selectedChips.contains(i),
+                                onTap: () => setState(() {
+                                  _selectedChips.contains(i)
+                                      ? _selectedChips.remove(i)
+                                      : _selectedChips.add(i);
+                                }),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Written Review Section
+                  SLCard(
+                    padding: const EdgeInsets.all(16),
+                    radius: 18,
+                    shadow: SL.cardShadow,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.rate_review_rounded, size: 18, color: SL.teal),
+                            const SizedBox(width: 8),
+                            Text('Write a Review', style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        SLTextField(
+                          controller: _review,
+                          hint: 'Share details about your experience — what went well, would you rehire $firstName?…',
+                          maxLines: 4,
+                        ),
+                        const SizedBox(height: 6),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Text('${_review.text.length} / 500', style: SL.manrope(11, color: SL.hint)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Submit CTA
                   SLPrimaryButton('Submit Review', onTap: _submit),
                   const SizedBox(height: 12),
                   Center(
-                    child: Text('Your review helps other clients make great choices',
+                    child: Text('Your review helps other clients make confident choices',
                         style: SL.manrope(12, color: SL.hint)),
                   ),
                 ],

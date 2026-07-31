@@ -20,6 +20,8 @@ class ApiException implements Exception {
 
 class ApiClient {
   static String get defaultBaseUrl {
+    const override = String.fromEnvironment('API_BASE_URL');
+    if (override.isNotEmpty) return override;
     if (kIsWeb) return 'http://localhost:5000/api';
     if (Platform.isAndroid) return 'http://10.0.2.2:5000/api';
     return 'http://localhost:5000/api';
@@ -133,11 +135,9 @@ class ApiClient {
   static String formatE164(String phone) {
     final digits = phone.replaceAll(RegExp(r'\D'), '');
     if (phone.startsWith('+')) return phone;
-    if (digits.length == 10) return '+92$digits';
-    if (digits.length == 11 && digits.startsWith('0')) return '+92${digits.substring(1)}';
+    if (digits.length == 10) return '+1$digits';
     if (digits.length == 11 && digits.startsWith('1')) return '+$digits';
-    if (digits.length == 12 && digits.startsWith('92')) return '+$digits';
-    return '+92$digits';
+    return '+1$digits';
   }
 
   dynamic _handleResponse(http.Response response) {

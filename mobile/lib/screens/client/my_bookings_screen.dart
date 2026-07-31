@@ -11,6 +11,7 @@ import '../../widgets/common.dart';
 import '../../widgets/nav_bars.dart';
 
 enum BookingTab { upcoming, past }
+enum UpcomingFilter { all, confirmed, pending, proposed }
 
 /// P — My Bookings (interactive tabs). Hosts [MyBookingsList] with its own
 /// header/tab-pills and bottom nav for the standalone route.
@@ -29,6 +30,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     final controller = context.watch<BookingController>();
     final upcoming = controller.upcoming;
     final past = controller.past;
+    final totalPastCount = past.length + MockData.pastBookings.length;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -39,18 +41,33 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
               children: [
                 SLHeader(
                   title: 'My bookings',
+                  subtitle: 'Track active appointments & service history',
                   showBack: Navigator.canPop(context),
-                  bottom: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
+                  bottom: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .18),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white.withValues(alpha: .25)),
+                    ),
                     child: Row(
                       children: [
-                        SLHeaderPill('Upcoming (${upcoming.length})',
-                            selected: _tab == BookingTab.upcoming,
-                            onTap: () => setState(() => _tab = BookingTab.upcoming)),
-                        const SizedBox(width: 8),
-                        SLHeaderPill('Past (${past.length + MockData.pastBookings.length})',
-                            selected: _tab == BookingTab.past,
-                            onTap: () => setState(() => _tab = BookingTab.past)),
+                        Expanded(
+                          child: _segmentedTabButton(
+                            title: 'Upcoming',
+                            badge: '${upcoming.length}',
+                            isSelected: _tab == BookingTab.upcoming,
+                            onTap: () => setState(() => _tab = BookingTab.upcoming),
+                          ),
+                        ),
+                        Expanded(
+                          child: _segmentedTabButton(
+                            title: 'Past History',
+                            badge: '$totalPastCount',
+                            isSelected: _tab == BookingTab.past,
+                            onTap: () => setState(() => _tab = BookingTab.past),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -67,13 +84,56 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       ),
     );
   }
+
+  Widget _segmentedTabButton({
+    required String title,
+    required String badge,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(11),
+          boxShadow: isSelected
+              ? const [BoxShadow(color: Color(0x1F000000), blurRadius: 6, offset: Offset(0, 2))]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              title,
+              style: SL.sora(12.5,
+                  weight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected ? SL.ink : Colors.white),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: isSelected ? SL.teal.withValues(alpha: .12) : Colors.white.withValues(alpha: .25),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Text(
+                badge,
+                style: SL.manrope(10.5,
+                    weight: FontWeight.w800,
+                    color: isSelected ? SL.tealDeep : Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// The Upcoming / Past booking-list content for a given [tab]
-/// — shared by [MyBookingsScreen]'s standalone route and ExploreScreen's
-/// "My Bookings" tab, so there is exactly one implementation of these lists,
-/// not two. Each host supplies its own header/tab-pills/nav chrome and just
-/// tells this widget which [tab] is selected.
 class MyBookingsList extends StatefulWidget {
   const MyBookingsList({super.key, required this.tab});
   final BookingTab tab;
@@ -84,12 +144,12 @@ class MyBookingsList extends StatefulWidget {
 
 class _MyBookingsListState extends State<MyBookingsList> {
   bool _loading = true;
+  UpcomingFilter _selectedFilter = UpcomingFilter.all;
 
   @override
   void initState() {
     super.initState();
-    // Brief simulated fetch so the skeleton loaders are visible on first open.
-    Future<void>.delayed(const Duration(milliseconds: 550), () {
+    Future<void>.delayed(const Duration(milliseconds: 400), () {
       if (mounted) setState(() => _loading = false);
     });
   }
@@ -99,7 +159,7 @@ class _MyBookingsListState extends State<MyBookingsList> {
     final controller = context.watch<BookingController>();
     if (_loading) return _skeletons();
     return switch (widget.tab) {
-      BookingTab.upcoming => _upcomingList(context, controller.upcoming),
+      BookingTab.upcoming => _upcomingView(context, controller.upcoming),
       BookingTab.past => _pastList(context, controller.past),
     };
   }
@@ -117,7 +177,7 @@ class _MyBookingsListState extends State<MyBookingsList> {
     );
   }
 
-  Widget _upcomingList(BuildContext context, List<Booking> upcoming) {
+  Widget _upcomingView(BuildContext context, List<Booking> upcoming) {
     if (upcoming.isEmpty) {
       return SLEmptyState(
         icon: Icons.event_available_outlined,
@@ -130,69 +190,209 @@ class _MyBookingsListState extends State<MyBookingsList> {
         ),
       );
     }
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(22, 18, 22, 110),
-      itemCount: upcoming.length,
-      separatorBuilder: (_, index) => const SizedBox(height: 12),
-      itemBuilder: (context, i) => _upcomingCard(context, upcoming[i]),
+
+    // Apply filter
+    List<Booking> filtered = List.from(upcoming);
+    if (_selectedFilter == UpcomingFilter.confirmed) {
+      filtered = filtered.where((b) => b.status == BookingStatus.confirmed).toList();
+    } else if (_selectedFilter == UpcomingFilter.pending) {
+      filtered = filtered.where((b) => b.status == BookingStatus.pending).toList();
+    } else if (_selectedFilter == UpcomingFilter.proposed) {
+      filtered = filtered.where((b) => b.status == BookingStatus.proposed).toList();
+    }
+
+    final confirmedCount = upcoming.where((b) => b.status == BookingStatus.confirmed).length;
+    final pendingCount = upcoming.where((b) => b.status == BookingStatus.pending).length;
+    final proposedCount = upcoming.where((b) => b.status == BookingStatus.proposed).length;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(22, 14, 22, 110),
+      children: [
+        // Status Filter Chips
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _filterChip('All (${upcoming.length})', UpcomingFilter.all),
+              const SizedBox(width: 8),
+              _filterChip('Confirmed ($confirmedCount)', UpcomingFilter.confirmed),
+              const SizedBox(width: 8),
+              _filterChip('Pending ($pendingCount)', UpcomingFilter.pending),
+              if (proposedCount > 0) ...[
+                const SizedBox(width: 8),
+                _filterChip('Reschedule Proposed ($proposedCount)', UpcomingFilter.proposed),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        if (filtered.isEmpty)
+          SLCard(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              children: [
+                const Icon(Icons.event_note_outlined, size: 36, color: SL.muted),
+                const SizedBox(height: 8),
+                Text('No bookings in this filter', style: SL.sora(14, weight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text('Try selecting "All" to view all your scheduled bookings.',
+                    style: SL.manrope(12, color: SL.muted), textAlign: TextAlign.center),
+              ],
+            ),
+          )
+        else
+          for (int i = 0; i < filtered.length; i++) ...[
+            _upcomingCard(context, filtered[i]),
+            const SizedBox(height: 14),
+          ],
+      ],
+    );
+  }
+
+  Widget _filterChip(String label, UpcomingFilter filter) {
+    final isSelected = _selectedFilter == filter;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedFilter = filter),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? SL.teal : SL.bgSubtle,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: isSelected ? SL.teal : SL.border),
+          boxShadow: isSelected ? SL.cardShadow : null,
+        ),
+        child: Text(
+          label,
+          style: SL.manrope(12,
+              weight: isSelected ? FontWeight.w800 : FontWeight.w600,
+              color: isSelected ? Colors.white : SL.ink),
+        ),
+      ),
     );
   }
 
   Widget _upcomingCard(BuildContext context, Booking b) {
     final controller = context.read<BookingController>();
     final firstName = b.pro.name.split(' ').first;
+
     return SLCard(
       radius: 18,
       shadow: SL.cardShadowLg,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Header Row: Pro Avatar, Pro Name, Service Subtitle & Status Badge
           Row(
             children: [
               SLAvatar(b.pro.initials, gradient: b.pro.gradient, size: 44),
-              const SizedBox(width: 11),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(b.pro.name, style: SL.manrope(14, weight: FontWeight.w800)),
-                    Text(b.service, style: SL.manrope(12, color: SL.muted)),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(b.pro.name,
+                              style: SL.sora(14.5, weight: FontWeight.w800, color: SL.ink),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(b.service,
+                        style: SL.manrope(12, color: SL.muted, weight: FontWeight.w600),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               _statusBadge(b.status),
             ],
           ),
-          const SizedBox(height: 11),
+          const SizedBox(height: 12),
+
+          // Appointment & Location Surface Box
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-            decoration: BoxDecoration(color: SL.bgSubtle, borderRadius: BorderRadius.circular(12)),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: SL.bgSubtle,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: SL.border),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${b.dateLabel} · ${b.timeLabel}',
-                    style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.label)),
-                const SizedBox(height: 4),
-                Text(b.address, style: SL.manrope(12.5, color: SL.body)),
+                Row(
+                  children: [
+                    const Icon(Icons.access_time_rounded, size: 14, color: SL.teal),
+                    const SizedBox(width: 6),
+                    Text('${b.dateLabel} · ${b.timeLabel}',
+                        style: SL.sora(12.5, weight: FontWeight.w700, color: SL.ink)),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.location_on_outlined, size: 14, color: SL.muted),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(b.address,
+                          style: SL.manrope(12, color: SL.body),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.payments_outlined, size: 14, color: SL.tealDeep),
+                    const SizedBox(width: 6),
+                    Text.rich(
+                      TextSpan(children: [
+                        TextSpan(
+                            text: '\$${b.total.toStringAsFixed(0)}',
+                            style: SL.sora(13, weight: FontWeight.w800, color: SL.tealDeep)),
+                        TextSpan(
+                            text: ' cash to worker on arrival',
+                            style: SL.manrope(11.5, color: SL.muted)),
+                      ]),
+                    ),
+                  ],
+                ),
                 if (b.status == BookingStatus.pending) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      const Icon(Icons.schedule_rounded, size: 12, color: SL.amber),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text("Awaiting $firstName's confirmation",
-                            overflow: TextOverflow.ellipsis,
-                            style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.amber)),
-                      ),
-                    ],
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF3E0),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.hourglass_top_rounded, size: 13, color: Color(0xFFE65100)),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text("Awaiting $firstName's confirmation",
+                              overflow: TextOverflow.ellipsis,
+                              style: SL.manrope(11.5, weight: FontWeight.w800, color: const Color(0xFFE65100))),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ],
             ),
           ),
           const SizedBox(height: 12),
+
+          // Interactive Proposal State or Standard Action Buttons
           if (b.status == BookingStatus.proposed)
             _proposal(context, b, controller, firstName)
           else if (b.status == BookingStatus.awaitingClientReview)
@@ -207,12 +407,22 @@ class _MyBookingsListState extends State<MyBookingsList> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     alignment: Alignment.center,
-                    decoration:
-                        BoxDecoration(color: SL.teal, borderRadius: BorderRadius.circular(11)),
-                    child: Text('✓ Complete & Review', style: SL.sora(13, color: Colors.white)),
+                    decoration: BoxDecoration(
+                      color: SL.teal,
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: SL.cardShadow,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.check_circle_outline_rounded, size: 16, color: Colors.white),
+                        const SizedBox(width: 6),
+                        Text('Complete & Review', style: SL.sora(13, weight: FontWeight.w800, color: Colors.white)),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 9),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
@@ -221,7 +431,7 @@ class _MyBookingsListState extends State<MyBookingsList> {
                         Navigator.pushNamed(context, Routes.bookingDetail);
                       }),
                     ),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: _cardBtn('Message', filled: false,
                           onTap: () => Navigator.pushNamed(context, Routes.chat,
@@ -240,9 +450,9 @@ class _MyBookingsListState extends State<MyBookingsList> {
                     Navigator.pushNamed(context, Routes.bookingDetail);
                   }),
                 ),
-                const SizedBox(width: 9),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: _cardBtn('Message', filled: false,
+                  child: _cardBtn('Message Pro', filled: false,
                       onTap: () => Navigator.pushNamed(context, Routes.chat,
                           arguments: {'partner': b.pro.name})),
                 ),
@@ -259,20 +469,33 @@ class _MyBookingsListState extends State<MyBookingsList> {
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: SL.teal.withValues(alpha: .07),
+            color: const Color(0xFFE0F2F1),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: SL.teal.withValues(alpha: .25)),
+            border: Border.all(color: SL.teal.withValues(alpha: .3)),
           ),
-          child: Text.rich(
-            TextSpan(children: [
-              TextSpan(text: '$firstName suggested a new time: '),
-              TextSpan(
-                  text: '${b.proposedDate} · ${b.proposedTime}',
-                  style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.tealText)),
-            ]),
-            style: SL.manrope(12, color: SL.body, height: 1.5),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.edit_calendar_rounded, size: 16, color: SL.tealDeep),
+                  const SizedBox(width: 6),
+                  Text('Reschedule Proposal', style: SL.sora(12.5, weight: FontWeight.w800, color: SL.tealDeep)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: '$firstName suggested a new time: '),
+                  TextSpan(
+                      text: '${b.proposedDate} · ${b.proposedTime}',
+                      style: SL.sora(12.5, weight: FontWeight.w800, color: SL.ink)),
+                ]),
+                style: SL.manrope(12, color: SL.body, height: 1.45),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 10),
@@ -284,7 +507,7 @@ class _MyBookingsListState extends State<MyBookingsList> {
                 slSnack(context, 'Booking confirmed for ${b.timeLabel}');
               }),
             ),
-            const SizedBox(width: 9),
+            const SizedBox(width: 8),
             Expanded(
               child: _cardBtn('Decline', filled: false, danger: true, onTap: () {
                 controller.declineProposal(b);
@@ -308,7 +531,7 @@ class _MyBookingsListState extends State<MyBookingsList> {
 
   Widget _cardBtn(String label,
       {required bool filled, bool danger = false, required VoidCallback onTap}) {
-    final fg = danger ? SL.redDark : (filled ? Colors.white : SL.label);
+    final fg = danger ? SL.redDark : (filled ? Colors.white : SL.ink);
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -317,9 +540,10 @@ class _MyBookingsListState extends State<MyBookingsList> {
         decoration: BoxDecoration(
           color: filled ? SL.teal : Colors.white,
           border: filled ? null : Border.all(color: danger ? SL.redBorder : SL.border, width: 1.4),
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: filled ? SL.cardShadow : null,
         ),
-        child: Text(label, style: SL.sora(13, color: fg)),
+        child: Text(label, style: SL.sora(12.5, weight: FontWeight.w800, color: fg)),
       ),
     );
   }
@@ -327,18 +551,21 @@ class _MyBookingsListState extends State<MyBookingsList> {
   Widget _reviewedCard(BuildContext context, Booking b) {
     return SLCard(
       radius: 18,
+      shadow: SL.cardShadowLg,
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               SLAvatar(b.pro.initials, gradient: b.pro.gradient, size: 44),
-              const SizedBox(width: 11),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(b.pro.name, style: SL.manrope(14, weight: FontWeight.w800)),
+                    Text(b.pro.name, style: SL.sora(14.5, weight: FontWeight.w800, color: SL.ink)),
+                    const SizedBox(height: 2),
                     Text('${b.service} · ${b.dateLabel}', style: SL.manrope(12, color: SL.muted)),
                   ],
                 ),
@@ -346,14 +573,14 @@ class _MyBookingsListState extends State<MyBookingsList> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('\$${b.total.toStringAsFixed(0)}', style: SL.sora(14, weight: FontWeight.w800)),
+                  Text('\$${b.total.toStringAsFixed(0)}', style: SL.sora(16, weight: FontWeight.w800, color: SL.teal)),
                   Text('cash paid',
-                      style: SL.manrope(10.5, weight: FontWeight.w700, color: SL.green)),
+                      style: SL.manrope(10.5, weight: FontWeight.w800, color: SL.green)),
                 ],
               ),
             ],
           ),
-          const SizedBox(height: 11),
+          const SizedBox(height: 12),
           if (b.status == BookingStatus.declined)
             Row(
               children: [
@@ -368,17 +595,17 @@ class _MyBookingsListState extends State<MyBookingsList> {
           else if (b.reviewed)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: SL.teal.withValues(alpha: .07),
+                color: const Color(0xFFE0F2F1),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle_rounded, size: 14, color: SL.teal),
+                  const Icon(Icons.check_circle_rounded, size: 15, color: SL.tealDeep),
                   const SizedBox(width: 6),
                   Text('Completed & reviewed',
-                      style: SL.manrope(12, weight: FontWeight.w700, color: SL.tealText)),
+                      style: SL.sora(12, weight: FontWeight.w800, color: SL.tealDeep)),
                 ],
               ),
             )
@@ -392,29 +619,31 @@ class _MyBookingsListState extends State<MyBookingsList> {
     );
   }
 
-
   Widget _pastList(BuildContext context, List<Booking> past) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 18, 22, 110),
+      padding: const EdgeInsets.fromLTRB(22, 14, 22, 110),
       children: [
         for (final b in past) ...[
           _reviewedCard(context, b),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
         ],
         for (final booking in MockData.pastBookings) ...[
           SLCard(
             radius: 18,
+            shadow: SL.cardShadowLg,
+            padding: const EdgeInsets.all(16),
             child: Column(
               children: [
                 Row(
                   children: [
                     SLAvatar(booking.initials, gradient: booking.gradient, size: 44),
-                    const SizedBox(width: 11),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(booking.name, style: SL.manrope(14, weight: FontWeight.w800)),
+                          Text(booking.name, style: SL.sora(14.5, weight: FontWeight.w800, color: SL.ink)),
+                          const SizedBox(height: 2),
                           Text(booking.job, style: SL.manrope(12, color: SL.muted)),
                         ],
                       ),
@@ -422,14 +651,14 @@ class _MyBookingsListState extends State<MyBookingsList> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(booking.amount, style: SL.sora(14, weight: FontWeight.w800)),
+                        Text(booking.amount, style: SL.sora(16, weight: FontWeight.w800, color: SL.teal)),
                         Text('cash paid',
-                            style: SL.manrope(10.5, weight: FontWeight.w700, color: SL.green)),
+                            style: SL.manrope(10.5, weight: FontWeight.w800, color: SL.green)),
                       ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Row(
                   children: [
                     Expanded(
@@ -442,28 +671,30 @@ class _MyBookingsListState extends State<MyBookingsList> {
                           Navigator.pushNamed(context, Routes.bookingTime);
                         },
                         child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            border: Border.all(color: SL.teal, width: 1.4),
-                            borderRadius: BorderRadius.circular(11),
+                            color: SL.teal,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: SL.cardShadow,
                           ),
-                          child: Text('Book Again', style: SL.sora(12.5, color: SL.teal)),
+                          child: Text('Book Again', style: SL.sora(12.5, weight: FontWeight.w800, color: Colors.white)),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 9),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: GestureDetector(
                         onTap: () => Navigator.pushNamed(context, Routes.review),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
+                            color: Colors.white,
                             border: Border.all(color: SL.border, width: 1.4),
-                            borderRadius: BorderRadius.circular(11),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Text('Leave Review', style: SL.sora(12.5, color: SL.label)),
+                          child: Text('Leave Review', style: SL.sora(12.5, weight: FontWeight.w800, color: SL.ink)),
                         ),
                       ),
                     ),
@@ -472,7 +703,7 @@ class _MyBookingsListState extends State<MyBookingsList> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
         ],
       ],
     );
