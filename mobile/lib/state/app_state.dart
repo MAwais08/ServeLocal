@@ -858,6 +858,41 @@ class GigController extends ChangeNotifier {
     return newGig;
   }
 
+  Future<ServiceGig> updateGig({
+    required String id,
+    String? categoryName,
+    String? title,
+    String? description,
+    double? price,
+    String? priceType,
+    List<String>? photoUrls,
+  }) async {
+    final Map<String, dynamic> data = {};
+    if (title != null) data['title'] = title;
+    if (description != null) data['description'] = description;
+    if (price != null) data['price'] = price;
+    if (priceType != null) {
+      data['priceType'] = switch (priceType) {
+        'Hourly' => 'HOURLY',
+        'Visit Fee' => 'STARTING_AT',
+        _ => 'FIXED',
+      };
+    }
+    if (categoryName != null) {
+      final categoryId = _categoryMap[categoryName];
+      if (categoryId != null) data['categoryId'] = categoryId;
+    }
+    if (photoUrls != null) data['photoUrls'] = photoUrls;
+
+    final updated = await _gigService.updateGig(id, data);
+    final idx = _myGigs.indexWhere((g) => g.id == id);
+    if (idx != -1) {
+      _myGigs[idx] = updated;
+      notifyListeners();
+    }
+    return updated;
+  }
+
   Future<void> toggleGigActive(ServiceGig gig) async {
     final updated = await _gigService.updateGig(gig.id, {'active': !gig.isActive});
     final idx = _myGigs.indexWhere((g) => g.id == gig.id);

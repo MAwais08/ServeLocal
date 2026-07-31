@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../../data/mock_data.dart';
 import '../../models/models.dart';
 import '../../routes.dart';
+import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/nav_bars.dart';
@@ -31,6 +33,11 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<GigController>().loadMyGigs();
+      }
+    });
     _myGigs = List.from(MockData.mockGigs);
     _bookingRequests = [
       Booking(
@@ -77,7 +84,9 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final activeCount = _myGigs.where((g) => g.isActive).length;
+    final liveGigs = context.watch<GigController>().myGigs;
+    final myGigs = liveGigs.isNotEmpty ? liveGigs : _myGigs;
+    final activeCount = myGigs.where((g) => g.isActive).length;
     final pendingCount = _bookingRequests.where((b) => b.status == BookingStatus.pending).length;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -93,7 +102,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                 // Main Tab Content
                 Expanded(
                   child: _currentTab == WorkerGigsTab.listedGigs
-                      ? _buildListedGigsTab(activeCount)
+                      ? _buildListedGigsTab(myGigs, activeCount)
                       : _buildBookingRequestsTab(),
                 ),
               ],
@@ -268,9 +277,9 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
   }
 
   // --- TAB 1: LISTED GIGS TAB ---
-  Widget _buildListedGigsTab(int activeCount) {
-    final totalViews = _myGigs.fold(0, (sum, g) => sum + g.viewsCount);
-    final totalBookings = _myGigs.fold(0, (sum, g) => sum + g.bookingsCount);
+  Widget _buildListedGigsTab(List<ServiceGig> myGigs, int activeCount) {
+    final totalViews = myGigs.fold(0, (sum, g) => sum + g.viewsCount);
+    final totalBookings = myGigs.fold(0, (sum, g) => sum + g.bookingsCount);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 14, 22, 110),
@@ -283,12 +292,12 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
         Row(
           children: [
             const Expanded(child: SLSectionLabel('Your Listed Service Gigs')),
-            Text('${_myGigs.length} gigs active', style: SL.manrope(12, color: SL.muted)),
+            Text('${myGigs.length} gigs active', style: SL.manrope(12, color: SL.muted)),
           ],
         ),
         const SizedBox(height: 12),
 
-        if (_myGigs.isEmpty)
+        if (myGigs.isEmpty)
           SLCard(
             padding: const EdgeInsets.all(28),
             child: Column(
@@ -303,8 +312,8 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
             ),
           )
         else
-          for (int i = 0; i < _myGigs.length; i++) ...[
-            _buildWorkerGigCard(_myGigs[i], i),
+          for (int i = 0; i < myGigs.length; i++) ...[
+            _buildWorkerGigCard(myGigs[i], i),
             const SizedBox(height: 16),
           ],
       ],

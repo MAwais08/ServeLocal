@@ -65,6 +65,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
   bool _initialized = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<GigController>().loadBrowseGigs();
+      }
+    });
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_initialized) {
@@ -84,7 +94,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   List<ServiceGig> get _gigsResults {
-    var list = MockData.mockGigs;
+    final browseGigs = context.watch<GigController>().browseGigs;
+    var list = browseGigs.isNotEmpty ? browseGigs : MockData.mockGigs;
     final q = _search.text.trim().toLowerCase();
     if (q.isNotEmpty) {
       list = list.where((g) =>
@@ -945,9 +956,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                if (_results.isNotEmpty)
+                if (_gigsResults.isNotEmpty || _results.isNotEmpty)
                   SLPrimaryButton(
-                    'Show ${_results.length} Professional${_results.length == 1 ? '' : 's'}',
+                    'Show ${_exploreTab == ExploreTab.gigs ? _gigsResults.length : _results.length} Result${(_exploreTab == ExploreTab.gigs ? _gigsResults.length : _results.length) == 1 ? '' : 's'}',
                     onTap: () => Navigator.pop(ctx),
                   )
                 else

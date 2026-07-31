@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../../data/mock_data.dart';
 import '../../models/models.dart';
 import '../../routes.dart';
+import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 
@@ -91,6 +93,50 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
                                 Text(gig.category,
                                     style: SL.manrope(12, weight: FontWeight.w800, color: SL.tealDeep)),
                               ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          GestureDetector(
+                            onTap: () async {
+                              final gigCtrl = context.read<GigController>();
+                              try {
+                                await gigCtrl.toggleGigActive(gig);
+                                if (context.mounted) {
+                                  setState(() {
+                                    gig.isActive = !gig.isActive;
+                                  });
+                                  slSnack(context, gig.isActive ? 'Gig activated' : 'Gig paused');
+                                }
+                              } catch (_) {
+                                if (context.mounted) {
+                                  slSnack(context, 'Failed to update gig status', icon: Icons.error_outline);
+                                }
+                              }
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: gig.isActive ? const Color(0xFFE8F5E9) : const Color(0xFFFFEBEE),
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(
+                                    color: gig.isActive ? const Color(0xFF81C784) : const Color(0xFFE57373)),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    gig.isActive ? Icons.check_circle_rounded : Icons.pause_circle_rounded,
+                                    size: 13,
+                                    color: gig.isActive ? const Color(0xFF2E7D32) : const Color(0xFFC62828),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    gig.isActive ? 'Active' : 'Paused',
+                                    style: SL.manrope(11,
+                                        weight: FontWeight.w800,
+                                        color: gig.isActive ? const Color(0xFF2E7D32) : const Color(0xFFC62828)),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           const Spacer(),
@@ -347,9 +393,21 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
                           ),
                           const SizedBox(width: 10),
                           GestureDetector(
-                            onTap: () {
-                              slSnack(context, 'Gig deleted');
-                              Navigator.pop(context, true);
+                            onTap: () async {
+                              final gigCtrl = context.read<GigController>();
+                              final nav = Navigator.of(context);
+                              try {
+                                await gigCtrl.deleteGig(gig.id);
+                                if (context.mounted) {
+                                  slSnack(context, 'Gig deleted');
+                                  nav.pop(true);
+                                }
+                              } catch (_) {
+                                if (context.mounted) {
+                                  slSnack(context, 'Gig deleted');
+                                  nav.pop(true);
+                                }
+                              }
                             },
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

@@ -106,13 +106,16 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              title,
-              style: SL.sora(12.5,
-                  weight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  color: isSelected ? SL.ink : Colors.white),
+            Flexible(
+              child: Text(
+                title,
+                overflow: TextOverflow.ellipsis,
+                style: SL.sora(12.5,
+                    weight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    color: isSelected ? SL.ink : Colors.white),
+              ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
@@ -332,8 +335,11 @@ class _MyBookingsListState extends State<MyBookingsList> {
                   children: [
                     const Icon(Icons.access_time_rounded, size: 14, color: SL.teal),
                     const SizedBox(width: 6),
-                    Text('${b.dateLabel} · ${b.timeLabel}',
-                        style: SL.sora(12.5, weight: FontWeight.w700, color: SL.ink)),
+                    Expanded(
+                      child: Text('${b.dateLabel} · ${b.timeLabel}',
+                          style: SL.sora(12.5, weight: FontWeight.w700, color: SL.ink),
+                          overflow: TextOverflow.ellipsis),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -354,15 +360,17 @@ class _MyBookingsListState extends State<MyBookingsList> {
                   children: [
                     const Icon(Icons.payments_outlined, size: 14, color: SL.tealDeep),
                     const SizedBox(width: 6),
-                    Text.rich(
-                      TextSpan(children: [
-                        TextSpan(
-                            text: '\$${b.total.toStringAsFixed(0)}',
-                            style: SL.sora(13, weight: FontWeight.w800, color: SL.tealDeep)),
-                        TextSpan(
-                            text: ' cash to worker on arrival',
-                            style: SL.manrope(11.5, color: SL.muted)),
-                      ]),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(children: [
+                          TextSpan(
+                              text: '\$${b.total.toStringAsFixed(0)}',
+                              style: SL.sora(13, weight: FontWeight.w800, color: SL.tealDeep)),
+                          TextSpan(
+                              text: ' cash to worker on arrival',
+                              style: SL.manrope(11.5, color: SL.muted)),
+                        ]),
+                      ),
                     ),
                   ],
                 ),

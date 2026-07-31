@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -20,11 +21,18 @@ class BookingDetailsScreen extends StatefulWidget {
 }
 
 class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
-  static const _issues = ['Leak Repair', 'Drain Cleaning', 'Water Heater', 'Pipe Install', 'Emergency'];
+  static const _issueSuggestions = [
+    'Leak Repair',
+    'Drain Cleaning',
+    'Water Heater',
+    'Pipe Install',
+    'Emergency Repair',
+  ];
+
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _address;
-  late final TextEditingController _description;
-  int _issue = 0;
+  late final TextEditingController _addressCtl;
+  late final TextEditingController _issueCtl;
+  late final TextEditingController _descriptionCtl;
   late final List<Uint8List> _photos;
 
   @override
@@ -32,8 +40,11 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     super.initState();
     final draft = context.read<BookingController>().draft;
     _photos = draft.photos;
-    _address = TextEditingController(text: draft.address);
-    _description = TextEditingController(
+    _addressCtl = TextEditingController(
+        text: draft.address.isEmpty ? '142 Market St, San Francisco' : draft.address);
+    _issueCtl = TextEditingController(
+        text: draft.issueType.isEmpty ? 'Leak Repair' : draft.issueType);
+    _descriptionCtl = TextEditingController(
       text: draft.description.isEmpty
           ? 'Leaky pipe under the kitchen sink — dripping constantly into the cabinet. Started yesterday. Need it fixed ASAP before it warps the wood.'
           : draft.description,
@@ -42,17 +53,18 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
 
   @override
   void dispose() {
-    _address.dispose();
-    _description.dispose();
+    _addressCtl.dispose();
+    _issueCtl.dispose();
+    _descriptionCtl.dispose();
     super.dispose();
   }
 
   void _review() {
     if (!_formKey.currentState!.validate()) return;
     context.read<BookingController>().update((d) {
-      d.address = _address.text.trim();
-      d.issueType = _issues[_issue];
-      d.description = _description.text.trim();
+      d.address = _addressCtl.text.trim();
+      d.issueType = _issueCtl.text.trim().isEmpty ? 'General Service' : _issueCtl.text.trim();
+      d.description = _descriptionCtl.text.trim();
     });
     FocusScope.of(context).unfocus();
     Navigator.pushNamed(context, Routes.bookingConfirm);
@@ -60,6 +72,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final savedAddresses = context.watch<AddressController>().addresses;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -74,9 +88,9 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
               child: Form(
                 key: _formKey,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
+                  padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
                   children: [
-                    // Location Address Section
+                    // SECTION 1: SERVICE ADDRESS (Matches Signup & Saved Addresses format)
                     SLCard(
                       padding: const EdgeInsets.all(16),
                       radius: 18,
@@ -88,14 +102,63 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                             children: [
                               const Icon(Icons.location_on_rounded, size: 18, color: SL.teal),
                               const SizedBox(width: 8),
-                              Text('Service Address', style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                              Text('Service Address',
+                                  style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
                             ],
                           ),
+                          if (savedAddresses.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Text('Quick Select Saved Address:',
+                                style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.muted)),
+                            const SizedBox(height: 6),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: savedAddresses.map((a) {
+                                  final isSelected = _addressCtl.text.contains(a.line) ||
+                                      _addressCtl.text == a.line;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: GestureDetector(
+                                      onTap: () => setState(() => _addressCtl.text = a.line),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: isSelected ? const Color(0xFFE0F2F1) : SL.bgSubtle,
+                                          borderRadius: BorderRadius.circular(99),
+                                          border: Border.all(
+                                            color: isSelected ? SL.teal : SL.border,
+                                            width: isSelected ? 1.4 : 1,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              a.kind == AddressKind.home
+                                                  ? Icons.home_rounded
+                                                  : Icons.work_rounded,
+                                              size: 13,
+                                              color: isSelected ? SL.tealDeep : SL.muted,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(a.label,
+                                                style: SL.sora(11.5,
+                                                    weight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                                    color: isSelected ? SL.tealDeep : SL.ink)),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 12),
                           SLTextField(
-                            controller: _address,
+                            controller: _addressCtl,
                             icon: Icons.my_location_rounded,
-                            hint: 'Enter location address for service...',
+                            hint: 'Enter service address (e.g. 142 Market St, SF)',
                             validator: (v) => Validators.required(v, 'Address'),
                           ),
                         ],
@@ -103,7 +166,77 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Problem Photos Upload Section
+                    // SECTION 2: WHAT'S THE ISSUE (Custom Input Field + Quick Hint Suggestions)
+                    SLCard(
+                      padding: const EdgeInsets.all(16),
+                      radius: 18,
+                      shadow: SL.cardShadow,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.build_circle_rounded, size: 18, color: SL.teal),
+                              const SizedBox(width: 8),
+                              Text("What's the issue?",
+                                  style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text('Type custom issue below or select a common suggestion hint:',
+                              style: SL.manrope(11.5, color: SL.muted)),
+                          const SizedBox(height: 12),
+
+                          // Custom Issue Input Field
+                          SLTextField(
+                            controller: _issueCtl,
+                            icon: Icons.construction_rounded,
+                            hint: 'Type issue title (e.g. Leaky faucet, Water heater fault)...',
+                            validator: (v) => Validators.required(v, 'Issue title'),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Common Suggestion Chips (Hint Fill)
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: _issueSuggestions.map((suggestion) {
+                              final isSelected = _issueCtl.text.trim() == suggestion;
+                              return GestureDetector(
+                                onTap: () => setState(() => _issueCtl.text = suggestion),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: isSelected ? const Color(0xFFE0F2F1) : SL.bgSubtle,
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(
+                                      color: isSelected ? SL.teal : SL.border,
+                                      width: isSelected ? 1.4 : 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (isSelected) ...[
+                                        const Icon(Icons.check_circle_rounded, size: 13, color: SL.tealDeep),
+                                        const SizedBox(width: 4),
+                                      ],
+                                      Text(suggestion,
+                                          style: SL.sora(11.5,
+                                              weight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                              color: isSelected ? SL.tealDeep : SL.body)),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // SECTION 3: PROBLEM PHOTOS (Optional)
                     SLCard(
                       padding: const EdgeInsets.all(16),
                       radius: 18,
@@ -115,7 +248,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                             children: [
                               const Icon(Icons.add_a_photo_rounded, size: 18, color: SL.teal),
                               const SizedBox(width: 8),
-                              Text('Problem Photos (Optional)', style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                              Text('Problem Photos (Optional)',
+                                  style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
                             ],
                           ),
                           const SizedBox(height: 12),
@@ -185,40 +319,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Issue Category Selection Chips Section
-                    SLCard(
-                      padding: const EdgeInsets.all(16),
-                      radius: 18,
-                      shadow: SL.cardShadow,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.build_circle_rounded, size: 18, color: SL.teal),
-                              const SizedBox(width: 8),
-                              Text("What's the issue?", style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (var i = 0; i < _issues.length; i++)
-                                SLPill(
-                                  _issues[i],
-                                  selected: i == _issue,
-                                  onTap: () => setState(() => _issue = i),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Describe Issue Text Area Section
+                    // SECTION 4: DESCRIBE THE ISSUE
                     SLCard(
                       padding: const EdgeInsets.all(16),
                       radius: 18,
@@ -235,7 +336,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                           ),
                           const SizedBox(height: 12),
                           SLTextField(
-                            controller: _description,
+                            controller: _descriptionCtl,
                             hint: 'Describe what needs doing so the pro can prepare the right tools…',
                             maxLines: 4,
                             validator: (v) => Validators.minLength(v, 10, 'Description'),
