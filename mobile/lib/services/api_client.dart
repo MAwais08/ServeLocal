@@ -19,6 +19,14 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
+  static String? _sharedToken;
+
+  static void setSharedToken(String? t) {
+    _sharedToken = t;
+  }
+
+  static String? get sharedToken => _sharedToken;
+
   static String get defaultBaseUrl {
     const override = String.fromEnvironment('API_BASE_URL');
     if (override.isNotEmpty) return override;
@@ -28,16 +36,24 @@ class ApiClient {
   }
 
   String baseUrl;
-  String? token;
+  String? _token;
 
-  ApiClient({String? baseUrl, this.token})
+  String? get token => _token ?? _sharedToken;
+
+  ApiClient({String? baseUrl, String? token})
       : baseUrl = baseUrl ??
             const String.fromEnvironment('API_BASE_URL', defaultValue: '')
                 .replaceAll(RegExp(r'/$'), '')
-                .ifEmpty(defaultBaseUrl);
+                .ifEmpty(defaultBaseUrl),
+        _token = token {
+    if (token != null) {
+      _sharedToken = token;
+    }
+  }
 
   void setToken(String? newToken) {
-    token = newToken;
+    _token = newToken;
+    _sharedToken = newToken;
   }
 
   Map<String, String> get _headers => {

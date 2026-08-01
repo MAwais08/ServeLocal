@@ -12,6 +12,8 @@ const createGigSchema = z.object({
   price: z.number().positive(),
   priceType: z.enum(['FIXED', 'HOURLY', 'STARTING_AT']).default('FIXED'),
   estimatedDurationMinutes: z.number().int().positive().optional(),
+  turnaround: z.string().optional(),
+  whatsIncluded: z.array(z.string()).optional(),
   photoUrls: z.array(z.string().url()).optional(),
 });
 
@@ -22,6 +24,8 @@ const updateGigSchema = z.object({
   price: z.number().positive().optional(),
   priceType: z.enum(['FIXED', 'HOURLY', 'STARTING_AT']).optional(),
   estimatedDurationMinutes: z.number().int().positive().nullable().optional(),
+  turnaround: z.string().nullable().optional(),
+  whatsIncluded: z.array(z.string()).optional(),
   photoUrls: z.array(z.string().url()).optional(),
   active: z.boolean().optional(),
 });

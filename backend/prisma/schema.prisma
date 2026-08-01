@@ -348,6 +348,8 @@ model Gig {
   price                    Decimal      @db.Decimal(10, 2)
   priceType                GigPriceType @default(FIXED)
   estimatedDurationMinutes Int?
+  turnaround               String?
+  whatsIncluded            String[]     @default([])
   photoUrls                String[]
   active                   Boolean      @default(true)
   viewsCount               Int          @default(0)

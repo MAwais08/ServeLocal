@@ -9,7 +9,7 @@ import '../../utils/image_pick.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sl_text_field.dart';
 
-/// Worker — Create or Edit Service Gig Dedicated Screen.
+/// Worker — Create or Edit Service Gig Dedicated Screen with Modern UI.
 class CreateGigScreen extends StatefulWidget {
   const CreateGigScreen({super.key});
 
@@ -28,10 +28,9 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
   String _turnaround = '< 2 hrs';
   List<String> _points = [];
   List<Uint8List> _photos = [];
-  List<String> _photoUrls = [];
-  bool _initialized = false;
+  final List<String> _photoUrls = [];
   bool _isSaving = false;
-  bool _isUploadingPhoto = false;
+  bool _initialized = false;
   ServiceGig? _existingGig;
 
   static const List<String> _categories = [
@@ -44,14 +43,30 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
     'Carpentry',
   ];
 
-  static const List<String> _priceTypes = ['Flat Rate', 'Visit Fee', 'Hourly'];
+  static const List<({String type, IconData icon, String description})> _priceTypeDetails = [
+    (
+      type: 'Flat Rate',
+      icon: Icons.sell_rounded,
+      description: 'Fixed total price for the entire job',
+    ),
+    (
+      type: 'Visit Fee',
+      icon: Icons.directions_car_rounded,
+      description: 'Base fee for travel & diagnostic inspection',
+    ),
+    (
+      type: 'Hourly',
+      icon: Icons.schedule_rounded,
+      description: 'Billed per hour of active service labor',
+    ),
+  ];
+
   static const List<String> _turnarounds = ['< 2 hrs', 'Same Day', '1-2 Days'];
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_initialized) {
-      context.read<GigController>().loadCategories();
       final args = ModalRoute.of(context)?.settings.arguments;
       if (args is ServiceGig) {
         _existingGig = args;
@@ -60,9 +75,8 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
         _turnaround = args.turnaround;
         _points = List.from(args.whatsIncluded);
         _photos = List.from(args.photos);
-        _photoUrls = List.from(args.photoUrls);
         _titleCtl = TextEditingController(text: args.title);
-        _priceCtl = TextEditingController(text: args.price.replaceAll(RegExp(r'[^0-9.]'), ''));
+        _priceCtl = TextEditingController(text: args.price.replaceAll(RegExp(r'[^0-9]'), ''));
         _descCtl = TextEditingController(text: args.description);
       } else {
         _titleCtl = TextEditingController();
@@ -98,6 +112,96 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
     }
   }
 
+  void _openRateTypePicker() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      backgroundColor: Colors.white,
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4.5,
+                    decoration: BoxDecoration(
+                      color: SL.border,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text('Select Rate Type', style: SL.sora(17, weight: FontWeight.w800, color: SL.ink)),
+                const SizedBox(height: 4),
+                Text('Choose how clients will be charged for this service',
+                    style: SL.manrope(12.5, color: SL.muted)),
+                const SizedBox(height: 18),
+                for (final pt in _priceTypeDetails) ...[
+                  GestureDetector(
+                    onTap: () {
+                      setState(() => _priceType = pt.type);
+                      Navigator.pop(ctx);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      padding: const EdgeInsets.all(14),
+                      margin: const EdgeInsets.only(bottom: 10),
+                      decoration: BoxDecoration(
+                        color: _priceType == pt.type ? const Color(0xFFE0F2F1) : SL.bgSubtle,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: _priceType == pt.type ? SL.teal : SL.border,
+                          width: _priceType == pt.type ? 1.6 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: _priceType == pt.type ? Colors.white : const Color(0xFFE0F2F1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(pt.icon,
+                                size: 18, color: _priceType == pt.type ? SL.tealDeep : SL.teal),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(pt.type,
+                                    style: SL.sora(13.5,
+                                        weight: FontWeight.w800,
+                                        color: _priceType == pt.type ? SL.tealDeep : SL.ink)),
+                                const SizedBox(height: 2),
+                                Text(pt.description,
+                                    style: SL.manrope(12, color: SL.muted, height: 1.3)),
+                              ],
+                            ),
+                          ),
+                          if (_priceType == pt.type)
+                            const Icon(Icons.check_circle_rounded, size: 20, color: SL.tealDeep),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _save() async {
     if (_isSaving) return;
 
@@ -123,6 +227,8 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
           categoryName: _category,
           price: priceNum,
           priceType: _priceType,
+          turnaround: _turnaround,
+          whatsIncluded: List.from(_points),
           description: desc.isEmpty ? 'Professional $_category service.' : desc,
           photoUrls: _photoUrls,
         );
@@ -147,6 +253,8 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
           description: desc.isEmpty ? 'Professional $_category service delivered with high quality.' : desc,
           price: priceNum,
           priceType: _priceType,
+          turnaround: _turnaround,
+          whatsIncluded: List.from(_points),
           photoUrls: _photoUrls,
         );
         newGig.whatsIncluded = List.from(_points);
@@ -169,6 +277,10 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
   @override
   Widget build(BuildContext context) {
     final isEditing = _existingGig != null;
+    final activeTypeDetail = _priceTypeDetails.firstWhere(
+      (d) => d.type == _priceType,
+      orElse: () => _priceTypeDetails.first,
+    );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -203,10 +315,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
-                            children: (context.watch<GigController>().categoryNames.isNotEmpty
-                                    ? context.watch<GigController>().categoryNames
-                                    : _categories)
-                                .map((cat) {
+                            children: _categories.map((cat) {
                               final isSelected = _category == cat;
                               return Padding(
                                 padding: const EdgeInsets.only(right: 8),
@@ -253,7 +362,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // CARD 2: PRICING & TURNAROUND
+                  // CARD 2: PRICING & TURNAROUND WITH MODERN DROPDOWN
                   SLCard(
                     padding: const EdgeInsets.all(16),
                     radius: 18,
@@ -296,34 +405,46 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                                   Text('Rate Type',
                                       style: SL.sora(13.5, weight: FontWeight.w800, color: SL.ink)),
                                   const SizedBox(height: 8),
-                                  DropdownButtonFormField<String>(
-                                    initialValue: _priceType,
-                                    decoration: InputDecoration(
-                                      filled: true,
-                                      fillColor: Colors.white,
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                                      border: OutlineInputBorder(
+
+                                  // MODERN CUSTOM DROPDOWN SELECTOR
+                                  GestureDetector(
+                                    onTap: _openRateTypePicker,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
                                         borderRadius: BorderRadius.circular(12),
-                                        borderSide: const BorderSide(color: SL.border, width: 1.4),
+                                        border: Border.all(color: SL.border, width: 1.4),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withValues(alpha: .03),
+                                            blurRadius: 6,
+                                            offset: const Offset(0, 2),
+                                          ),
+                                        ],
                                       ),
-                                      enabledBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        borderSide: const BorderSide(color: SL.border, width: 1.4),
-                                      ),
-                                      focusedBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        borderSide: const BorderSide(color: SL.teal, width: 1.8),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Expanded(
+                                            child: Row(
+                                              children: [
+                                                Icon(activeTypeDetail.icon, size: 15, color: SL.teal),
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                  child: Text(
+                                                    _priceType,
+                                                    style: SL.sora(12.5, weight: FontWeight.w800, color: SL.ink),
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const Icon(Icons.keyboard_arrow_down_rounded, size: 19, color: SL.teal),
+                                        ],
                                       ),
                                     ),
-                                    items: _priceTypes
-                                        .map((pt) => DropdownMenuItem(
-                                              value: pt,
-                                              child: Text(pt, style: SL.sora(12, weight: FontWeight.w700, color: SL.ink)),
-                                            ))
-                                        .toList(),
-                                    onChanged: (v) {
-                                      if (v != null) setState(() => _priceType = v);
-                                    },
                                   ),
                                 ],
                               ),
@@ -518,28 +639,8 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                               ),
                             GestureDetector(
                               onTap: () async {
-                                final gigCtrl = context.read<GigController>();
                                 final bytes = await pickImageBytes(context);
-                                if (bytes != null) {
-                                  if (!mounted) return;
-                                  setState(() {
-                                    _photos.add(bytes);
-                                    _isUploadingPhoto = true;
-                                  });
-                                  try {
-                                    final url = await gigCtrl.uploadPhoto(bytes);
-                                    if (mounted) {
-                                      setState(() {
-                                        _photoUrls.add(url);
-                                        _isUploadingPhoto = false;
-                                      });
-                                    }
-                                  } catch (_) {
-                                    if (mounted) {
-                                      setState(() => _isUploadingPhoto = false);
-                                    }
-                                  }
-                                }
+                                if (bytes != null) setState(() => _photos.add(bytes));
                               },
                               child: Container(
                                 width: 70,
@@ -552,18 +653,10 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    if (_isUploadingPhoto)
-                                      const SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(strokeWidth: 2, color: SL.teal),
-                                      )
-                                    else ...[
-                                      const Icon(Icons.add_a_photo_rounded, size: 20, color: SL.teal),
-                                      const SizedBox(height: 3),
-                                      Text('Add Photo',
-                                          style: SL.sora(10, weight: FontWeight.w800, color: SL.tealDeep)),
-                                    ],
+                                    const Icon(Icons.add_a_photo_rounded, size: 20, color: SL.teal),
+                                    const SizedBox(height: 3),
+                                    Text('Add Photo',
+                                        style: SL.sora(10, weight: FontWeight.w800, color: SL.tealDeep)),
                                   ],
                                 ),
                               ),
@@ -577,10 +670,8 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
 
                   // PUBLISH / SAVE CTA BUTTON
                   SLPrimaryButton(
-                    _isSaving
-                        ? 'Saving...'
-                        : (isEditing ? '💾 Save Gig Changes' : '🚀 Publish Service Gig'),
-                    onTap: _isSaving ? null : _save,
+                    isEditing ? 'Save Gig Changes' : 'Publish Service Gig',
+                    onTap: _save,
                   ),
                 ],
               ),

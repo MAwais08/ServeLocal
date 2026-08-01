@@ -84,8 +84,8 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final liveGigs = context.watch<GigController>().myGigs;
-    final myGigs = liveGigs.isNotEmpty ? liveGigs : _myGigs;
+    final gigCtrl = context.watch<GigController>();
+    final myGigs = gigCtrl.hasLoadedMyGigs ? gigCtrl.myGigs : (gigCtrl.myGigs.isNotEmpty ? gigCtrl.myGigs : _myGigs);
     final activeCount = myGigs.where((g) => g.isActive).length;
     final pendingCount = _bookingRequests.where((b) => b.status == BookingStatus.pending).length;
 

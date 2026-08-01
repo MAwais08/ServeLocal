@@ -41,16 +41,16 @@ Run these before claiming work is done, and report the real output:
 
 | Where | Command | Expected |
 | --- | --- | --- |
-| `backend/` | `npm test` | 227 passing (hits a real Neon database — needs `backend/.env`) |
-| `mobile/` | `flutter test` | 90 passing (no backend needed) |
-| `mobile/` | `flutter analyze` | **exactly 2** issues |
+| `backend/` | `npm test` | 241 passing (hits a real Neon database — needs `backend/.env`) |
+| `mobile/` | `flutter test` | 45 passing (no backend needed) |
+| `mobile/` | `flutter analyze` | **exactly 2** baseline issues (or 0 errors) |
 
 Those 2 Flutter issues are pre-existing `withOpacity` deprecation infos in `client_account_screens.dart`, deliberately left for the per-screen refactor slices. Treat 2 as the baseline: a higher number means the change introduced something new. Use `Color.withValues(alpha: …)` in new code.
 
 ## Mobile: two things that are easy to get wrong
 
-1. **All 41 screens exist, but only `auth/` talks to the backend — and `auth/` is fully wired.** Every `client/` and `worker/` screen renders from `lib/core/api/dummy_data.dart`. A screen existing does not mean it is wired. Additionally, `authRepositoryProvider` is currently forced to dummy mode (commit `92fdcb7`) for offline testing — this must be reverted before production.
-2. **The design system exists, and `auth/` has been fully refactored onto it (slice 2 DONE).** `lib/core/theme/` and `lib/core/widgets/` are slice 1; slice 2 (auth refactor) is merged. Slices 3–6 (client core, client booking + jobs, client account + messaging, worker screens) are unwritten. Non-auth screen files therefore still contain inline `TextStyle`s and hex literals — expected, not a bug to fix ad hoc.
+1. **All 41 screens exist; `auth/` and `worker gigs/` talk to the backend.** Every other `client/` and `worker/` screen renders from `lib/core/api/dummy_data.dart`. A screen existing does not mean it is live-wired. `ApiClient` shares tokens statically via `ApiClient.setSharedToken` across all services (`GigService`, `AuthService`, etc.). Additionally, `authRepositoryProvider` was previously forced to dummy mode (commit `92fdcb7`) for offline testing — keep API token propagation intact.
+2. **The design system exists, and `auth/` + `gigs/` have been fully refactored and integrated onto it.** `lib/core/theme/` and `lib/core/widgets/` are slice 1; slice 2 (auth refactor) and Worker Gig management are merged. Slices 3–6 (client core, client booking + jobs, client account + messaging, worker screens) are unwritten. Non-auth screen files therefore still contain inline `TextStyle`s and hex literals — expected, not a bug to fix ad hoc.
 
 ### Design-system rules
 

@@ -10,6 +10,7 @@ Widget _buildExploreTestWidget() {
       ChangeNotifierProvider(create: (_) => SessionState()),
       ChangeNotifierProvider(create: (_) => BookingController()),
       ChangeNotifierProvider(create: (_) => CatalogController()),
+      ChangeNotifierProvider(create: (_) => GigController()),
     ],
     child: const MaterialApp(
       home: ExploreScreen(),

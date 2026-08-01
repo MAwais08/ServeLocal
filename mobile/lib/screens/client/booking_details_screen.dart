@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../routes.dart';
+import '../../services/location_service.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../utils/image_pick.dart';
@@ -34,6 +35,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   late final TextEditingController _issueCtl;
   late final TextEditingController _descriptionCtl;
   late final List<Uint8List> _photos;
+  bool _locating = false;
 
   @override
   void initState() {
@@ -57,6 +59,24 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     _issueCtl.dispose();
     _descriptionCtl.dispose();
     super.dispose();
+  }
+
+  Future<void> _getLiveLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      final loc = await LocationService.getCurrentLocation();
+      if (loc != null && mounted) {
+        setState(() => _addressCtl.text = loc);
+        slSnack(context, 'Location updated: $loc', icon: Icons.my_location_rounded);
+      }
+    } catch (_) {
+      if (mounted) {
+        slSnack(context, 'Could not fetch location', icon: Icons.location_off_rounded);
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
   }
 
   void _review() {
@@ -90,7 +110,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
                   children: [
-                    // SECTION 1: SERVICE ADDRESS (Matches Signup & Saved Addresses format)
+                    // SECTION 1: SERVICE ADDRESS (Matches Signup & Saved Addresses format + Live Location GPS)
                     SLCard(
                       padding: const EdgeInsets.all(16),
                       radius: 18,
@@ -99,15 +119,47 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Icon(Icons.location_on_rounded, size: 18, color: SL.teal),
-                              const SizedBox(width: 8),
-                              Text('Service Address',
-                                  style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                              Row(
+                                children: [
+                                  const Icon(Icons.location_on_rounded, size: 18, color: SL.teal),
+                                  const SizedBox(width: 8),
+                                  Text('Service Address',
+                                      style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                                ],
+                              ),
+                              // Live GPS Location button (Matches Signup & Preferences)
+                              GestureDetector(
+                                onTap: _getLiveLocation,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE0F2F1),
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(color: const Color(0xFF80CBC4)),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      _locating
+                                          ? const SizedBox(
+                                              width: 12,
+                                              height: 12,
+                                              child: CircularProgressIndicator(
+                                                  strokeWidth: 2, color: SL.tealDeep),
+                                            )
+                                          : const Icon(Icons.my_location_rounded, size: 13, color: SL.tealDeep),
+                                      const SizedBox(width: 5),
+                                      Text(_locating ? 'Locating…' : 'Use live location',
+                                          style: SL.sora(11, weight: FontWeight.w800, color: SL.tealDeep)),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                           if (savedAddresses.isNotEmpty) ...[
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 12),
                             Text('Quick Select Saved Address:',
                                 style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.muted)),
                             const SizedBox(height: 6),
@@ -157,7 +209,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                           const SizedBox(height: 12),
                           SLTextField(
                             controller: _addressCtl,
-                            icon: Icons.my_location_rounded,
+                            icon: Icons.location_on_outlined,
                             hint: 'Enter service address (e.g. 142 Market St, SF)',
                             validator: (v) => Validators.required(v, 'Address'),
                           ),
@@ -349,7 +401,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                     // Privacy Assurance Banner
                     SLBanner(
                       'Your address is kept private and only shared after the pro accepts your request.',
-                      bold: '🔒 Address Privacy Protected.',
+                      bold: 'Address Privacy Protected.',
                       icon: Icons.shield_outlined,
                       green: true,
                     ),

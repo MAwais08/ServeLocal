@@ -40,6 +40,8 @@ class GigService {
     required double price,
     String priceType = 'FIXED',
     int? estimatedDurationMinutes,
+    String? turnaround,
+    List<String>? whatsIncluded,
     List<String>? photoUrls,
   }) async {
     final res = await _api.post('/gigs', {
@@ -49,6 +51,8 @@ class GigService {
       'price': price,
       'priceType': priceType,
       if (estimatedDurationMinutes != null) 'estimatedDurationMinutes': estimatedDurationMinutes,
+      if (turnaround != null) 'turnaround': turnaround,
+      if (whatsIncluded != null && whatsIncluded.isNotEmpty) 'whatsIncluded': whatsIncluded,
       if (photoUrls != null && photoUrls.isNotEmpty) 'photoUrls': photoUrls,
     });
     return ServiceGig.fromJson(res as Map<String, dynamic>);

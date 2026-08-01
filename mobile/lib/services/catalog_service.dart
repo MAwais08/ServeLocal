@@ -45,10 +45,21 @@ class CatalogService {
 
   Future<List<Map<String, dynamic>>> fetchCategories() async {
     final res = await _api.get('/categories');
-    if (res is List) {
-      return res.cast<Map<String, dynamic>>();
+    final List<Map<String, dynamic>> results = [];
+    if (res is Map<String, dynamic> && res['groups'] is List) {
+      for (final group in res['groups'] as List) {
+        if (group is Map<String, dynamic> && group['categories'] is List) {
+          for (final cat in group['categories'] as List) {
+            if (cat is Map<String, dynamic>) {
+              results.add(cat);
+            }
+          }
+        }
+      }
+    } else if (res is List) {
+      results.addAll(res.cast<Map<String, dynamic>>());
     }
-    return [];
+    return results;
   }
 
   Future<List<Pro>> fetchFavourites() async {
