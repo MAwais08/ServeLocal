@@ -134,6 +134,7 @@ class Booking {
     this.clientName = 'Client',
     this.clientInitials = 'C',
     this.cashReceived,
+    this.scheduledAt,
   }) : total = total is String
             ? (total.startsWith(r'$') ? total : '\$$total')
             : '\$${(total as num).toStringAsFixed(0)}';
@@ -149,12 +150,13 @@ class Booking {
       _ => BookingStatus.pending,
     };
 
-    DateTime scheduledDate = DateTime.now();
+    DateTime? parsedScheduledAt;
     if (json['scheduledAt'] is String) {
       try {
-        scheduledDate = DateTime.parse(json['scheduledAt'] as String).toLocal();
+        parsedScheduledAt = DateTime.parse(json['scheduledAt'] as String).toLocal();
       } catch (_) {}
     }
+    final scheduledDate = parsedScheduledAt ?? DateTime.now();
 
     final dateStr = '${scheduledDate.month}/${scheduledDate.day}/${scheduledDate.year}';
     final hour = scheduledDate.hour > 12 ? scheduledDate.hour - 12 : (scheduledDate.hour == 0 ? 12 : scheduledDate.hour);
@@ -219,6 +221,7 @@ class Booking {
       clientName: cName,
       clientInitials: cInitials,
       cashReceived: json['finalAmount'] != null ? double.tryParse(json['finalAmount'].toString()) : null,
+      scheduledAt: parsedScheduledAt,
     );
     b.proposedDate = pDate;
     b.proposedTime = pTime;
@@ -246,6 +249,7 @@ class Booking {
   int? workerRatingOfClient;
   String? workerReviewNote;
   double? cashReceived; // what the worker actually logged as collected
+  final DateTime? scheduledAt; // when the appointment is scheduled for; null if unknown
 
   bool get hasProposal => proposedDate.isNotEmpty || proposedTime.isNotEmpty;
 }
