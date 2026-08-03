@@ -6,19 +6,20 @@ import 'package:servlocal/theme.dart';
 void main() {
   group('Booking.fromJson', () {
     test('parses scheduledAt into a real DateTime', () {
+      const utcIso = '2026-08-10T14:00:00.000Z';
+      final expectedLocal = DateTime.parse(utcIso).toLocal();
+
       final booking = Booking.fromJson({
         'id': 'abc123',
         'status': 'ACCEPTED',
-        'scheduledAt': '2026-08-10T14:00:00.000Z',
+        'scheduledAt': utcIso,
         'description': 'Kitchen deep clean',
         'address': '142 Market St',
         'finalAmount': '95',
       });
 
       expect(booking.scheduledAt, isNotNull);
-      expect(booking.scheduledAt!.year, 2026);
-      expect(booking.scheduledAt!.month, 8);
-      expect(booking.scheduledAt!.day, 10);
+      expect(booking.scheduledAt, expectedLocal);
     });
 
     test('leaves scheduledAt null when the payload has no scheduledAt', () {
