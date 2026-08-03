@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
 import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
@@ -27,7 +26,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
   BookingFilterStatus _selectedBookingFilter = BookingFilterStatus.all;
   String? _filteredGigTitle;
 
-  late List<ServiceGig> _myGigs;
+  final List<ServiceGig> _myGigs = [];
 
   @override
   void initState() {
@@ -38,14 +37,13 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
         context.read<BookingController>().loadBookings();
       }
     });
-    _myGigs = List.from(MockData.mockGigs);
   }
 
   @override
   Widget build(BuildContext context) {
     final gigCtrl = context.watch<GigController>();
     final bookingCtl = context.watch<BookingController>();
-    final myGigs = gigCtrl.hasLoadedMyGigs ? gigCtrl.myGigs : (gigCtrl.myGigs.isNotEmpty ? gigCtrl.myGigs : _myGigs);
+    final myGigs = gigCtrl.myGigs;
     final activeCount = myGigs.where((g) => g.isActive).length;
 
     final allBookings = bookingCtl.bookings;
@@ -240,6 +238,18 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
 
   // --- TAB 1: LISTED GIGS TAB ---
   Widget _buildListedGigsTab(List<ServiceGig> myGigs, int activeCount, List<Booking> allBookings) {
+    final gigCtrl = context.watch<GigController>();
+    if (gigCtrl.isLoading || (!gigCtrl.hasLoadedMyGigs && myGigs.isEmpty)) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(22, 14, 22, 110),
+        children: const [
+          SLSkeletonCard(),
+          SizedBox(height: 12),
+          SLSkeletonCard(),
+        ],
+      );
+    }
+
     final totalViews = myGigs.fold(0, (sum, g) => sum + g.viewsCount);
     final totalBookings = myGigs.fold(0, (sum, g) => sum + g.bookingsCount);
 
@@ -532,7 +542,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
 
     // Apply Status Filter
     if (_selectedBookingFilter == BookingFilterStatus.pending) {
-      filteredList = filteredList.where((b) => b.status == BookingStatus.pending).toList();
+      filteredList = filteredList.where((b) => b.status == BookingStatus.pending || b.status == BookingStatus.proposed).toList();
     } else if (_selectedBookingFilter == BookingFilterStatus.confirmed) {
       filteredList = filteredList.where((b) => b.status == BookingStatus.confirmed).toList();
     } else if (_selectedBookingFilter == BookingFilterStatus.completed) {
@@ -541,7 +551,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
       filteredList = filteredList.where((b) => b.status == BookingStatus.declined).toList();
     }
 
-    final pendingTotal = allBookings.where((b) => b.status == BookingStatus.pending).length;
+    final pendingTotal = allBookings.where((b) => b.status == BookingStatus.pending || b.status == BookingStatus.proposed).length;
     final confirmedTotal = allBookings.where((b) => b.status == BookingStatus.confirmed).length;
     final completedTotal = allBookings.where((b) => b.status == BookingStatus.past).length;
     final cancelledTotal = allBookings.where((b) => b.status == BookingStatus.declined).length;
@@ -658,6 +668,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
 
   Widget _bookingRequestCard(Booking booking) {
     final isPending = booking.status == BookingStatus.pending;
+    final isProposed = booking.status == BookingStatus.proposed;
     final isConfirmed = booking.status == BookingStatus.confirmed;
     final isDeclined = booking.status == BookingStatus.declined;
 
@@ -690,26 +701,32 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isPending
-                      ? const Color(0xFFFFF3E0)
-                      : (isConfirmed
-                          ? const Color(0xFFE8F5E9)
-                          : (isDeclined ? const Color(0xFFFFEBEE) : SL.bgSubtle)),
+                  color: isProposed
+                      ? const Color(0xFFE0F2F1)
+                      : (isPending
+                          ? const Color(0xFFFFF3E0)
+                          : (isConfirmed
+                              ? const Color(0xFFE8F5E9)
+                              : (isDeclined ? const Color(0xFFFFEBEE) : SL.bgSubtle))),
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text(
-                  isPending
-                      ? 'PENDING ACCEPTANCE'
-                      : (isConfirmed
-                          ? 'CONFIRMED'
-                          : (isDeclined ? 'CANCELLED' : 'COMPLETED')),
+                  isProposed
+                      ? 'RESCHEDULE PROPOSED'
+                      : (isPending
+                          ? 'PENDING ACCEPTANCE'
+                          : (isConfirmed
+                              ? 'CONFIRMED'
+                              : (isDeclined ? 'CANCELLED' : 'COMPLETED'))),
                   style: SL.manrope(11,
                       weight: FontWeight.w800,
-                      color: isPending
-                          ? const Color(0xFFE65100)
-                          : (isConfirmed
-                              ? const Color(0xFF2E7D32)
-                              : (isDeclined ? SL.redDark : SL.body))),
+                      color: isProposed
+                          ? SL.tealDeep
+                          : (isPending
+                              ? const Color(0xFFE65100)
+                              : (isConfirmed
+                                  ? const Color(0xFF2E7D32)
+                                  : (isDeclined ? SL.redDark : SL.body)))),
                 ),
               ),
             ],
@@ -800,7 +817,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
             children: [
               // CHAT WITH CLIENT BUTTON
               Expanded(
-                flex: 5,
+                flex: (isPending || isProposed) ? 5 : 10,
                 child: GestureDetector(
                   onTap: () => Navigator.pushNamed(context, Routes.chat,
                       arguments: {'partner': booking.clientName}),
@@ -822,32 +839,33 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-
-              // CHANGE SCHEDULE BUTTON
-              Expanded(
-                flex: 6,
-                child: GestureDetector(
-                  onTap: () => _openRescheduleSheet(booking),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: SL.border, width: 1.4),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.edit_calendar_rounded, size: 14, color: SL.ink),
-                        const SizedBox(width: 5),
-                        Text('Reschedule', style: SL.sora(12, weight: FontWeight.w800, color: SL.ink)),
-                      ],
+              if (isPending || isProposed) ...[
+                const SizedBox(width: 8),
+                // CHANGE SCHEDULE BUTTON (Only available before confirmation!)
+                Expanded(
+                  flex: 6,
+                  child: GestureDetector(
+                    onTap: () => _openRescheduleSheet(booking),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: SL.border, width: 1.4),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.edit_calendar_rounded, size: 14, color: SL.ink),
+                          const SizedBox(width: 5),
+                          Text('Reschedule', style: SL.sora(12, weight: FontWeight.w800, color: SL.ink)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
           if (isPending) ...[

@@ -70,6 +70,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<GigController>().loadBrowseGigs();
+        context.read<BookingController>().loadBookings();
       }
     });
   }
@@ -95,7 +96,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   List<ServiceGig> get _gigsResults {
     final gigCtrl = context.watch<GigController>();
-    var list = gigCtrl.hasLoadedBrowseGigs ? gigCtrl.browseGigs : (gigCtrl.browseGigs.isNotEmpty ? gigCtrl.browseGigs : MockData.mockGigs);
+    var list = gigCtrl.hasLoadedBrowseGigs
+        ? gigCtrl.browseGigs
+        : (gigCtrl.isLoading
+            ? <ServiceGig>[]
+            : (gigCtrl.browseGigs.isNotEmpty ? gigCtrl.browseGigs : MockData.mockGigs));
     list = list.where((g) => g.isActive).toList();
     final q = _search.text.trim().toLowerCase();
     if (q.isNotEmpty) {
@@ -203,6 +208,24 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return 4;
   }
 
+  Widget _gigsSkeletons() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(22, 10, 22, 110),
+      children: [
+        for (int i = 0; i < 3; i++) ...[
+          Container(
+            height: 120,
+            decoration: BoxDecoration(
+              color: SL.bgSubtle,
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
 
@@ -217,30 +240,32 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 if (_exploreTab == ExploreTab.gigs) _sortRow(),
                 Expanded(
                   child: _exploreTab == ExploreTab.gigs
-                      ? (_gigsResults.isEmpty
-                          ? _empty()
-                          : ListView(
-                              padding: const EdgeInsets.fromLTRB(22, 10, 22, 110),
-                              children: [
-                                Text.rich(
-                                  TextSpan(children: [
-                                    TextSpan(
-                                        text: '${_gigsResults.length} service gig${_gigsResults.length == 1 ? '' : 's'}',
-                                        style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.ink)),
-                                    const TextSpan(text: ' available near you'),
-                                  ]),
-                                  style: SL.manrope(12.5, color: SL.muted),
-                                ),
-                                const SizedBox(height: 10),
-                                for (final gig in _gigsResults) ...[
-                                  _GigCard(
-                                    gig: gig,
-                                    onTapDetail: () => showGigDetailSheet(context, gig),
-                                  ),
-                                  const SizedBox(height: 14),
-                                ],
-                              ],
-                            ))
+                      ? (context.watch<GigController>().isLoading && !context.watch<GigController>().hasLoadedBrowseGigs
+                          ? _gigsSkeletons()
+                          : (_gigsResults.isEmpty
+                              ? _empty()
+                              : ListView(
+                                  padding: const EdgeInsets.fromLTRB(22, 10, 22, 110),
+                                  children: [
+                                    Text.rich(
+                                      TextSpan(children: [
+                                        TextSpan(
+                                            text: '${_gigsResults.length} service gig${_gigsResults.length == 1 ? '' : 's'}',
+                                            style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.ink)),
+                                        const TextSpan(text: ' available near you'),
+                                      ]),
+                                      style: SL.manrope(12.5, color: SL.muted),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    for (final gig in _gigsResults) ...[
+                                      _GigCard(
+                                        gig: gig,
+                                        onTapDetail: () => showGigDetailSheet(context, gig),
+                                      ),
+                                      const SizedBox(height: 14),
+                                    ],
+                                  ],
+                                )))
                       : MyBookingsList(tab: _bookingsTab),
                 ),
               ],

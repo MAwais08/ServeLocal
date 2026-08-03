@@ -185,7 +185,9 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                   ],
                 ),
               ),
-              const SLStatusBadge.requested(),
+              b.status == BookingStatus.proposed
+                  ? const SLStatusBadge.proposed()
+                  : const SLStatusBadge.requested(),
             ],
           ),
           const SizedBox(height: 10),

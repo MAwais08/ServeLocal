@@ -91,7 +91,7 @@ class ProProfileScreen extends StatelessWidget {
                                     SLStatCell(pro.rating, 'Rating', valueColor: SL.teal),
                                     SLStatCell(pro.reviews, 'Reviews'),
                                     SLStatCell(
-                                        '${MockData.mockGigs.where((g) => g.workerName == pro.name).fold(0, (s, g) => s + g.bookingsCount)}',
+                                        '${context.watch<GigController>().browseGigs.where((g) => g.workerName == pro.name).fold(0, (s, g) => s + g.bookingsCount)}',
                                         'Jobs done',
                                         divider: false),
                                   ],

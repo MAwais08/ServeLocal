@@ -154,21 +154,27 @@ class MyBookingsList extends StatefulWidget {
 }
 
 class _MyBookingsListState extends State<MyBookingsList> {
-  bool _loading = true;
   UpcomingFilter _selectedFilter = UpcomingFilter.all;
 
   @override
   void initState() {
     super.initState();
-    Future<void>.delayed(const Duration(milliseconds: 400), () {
-      if (mounted) setState(() => _loading = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        final ctrl = context.read<BookingController>();
+        if (!ctrl.hasLoadedBookings && !ctrl.isLoading) {
+          ctrl.loadBookings();
+        }
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<BookingController>();
-    if (_loading) return _skeletons();
+    if (controller.isLoading || (!controller.hasLoadedBookings && controller.bookings.isEmpty)) {
+      return _skeletons();
+    }
     return switch (widget.tab) {
       BookingTab.upcoming => _upcomingView(context, controller.upcoming),
       BookingTab.past => _pastList(context, controller.past),
@@ -547,9 +553,9 @@ class _MyBookingsListState extends State<MyBookingsList> {
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: _cardBtn('Decline', filled: false, danger: true, onTap: () {
+              child: _cardBtn('Cancel Booking', filled: false, danger: true, onTap: () {
                 controller.declineProposal(b);
-                slSnack(context, 'Proposed time declined', icon: Icons.cancel_outlined);
+                slSnack(context, 'Booking cancelled', icon: Icons.cancel_outlined);
               }),
             ),
           ],

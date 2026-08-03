@@ -166,19 +166,99 @@ class BookingDetailScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  GestureDetector(
-                    onTap: () => _confirmCancel(context, booking),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      alignment: Alignment.center,
+                  if (booking?.status == BookingStatus.proposed) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        border: Border.all(color: SL.redBorder, width: 1.4),
-                        borderRadius: BorderRadius.circular(12),
+                        color: const Color(0xFFE0F2F1),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: SL.teal.withValues(alpha: .3)),
                       ),
-                      child: Text('Cancel Booking', style: SL.sora(13, color: SL.redDark)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.edit_calendar_rounded, size: 18, color: SL.tealDeep),
+                              const SizedBox(width: 8),
+                              Text('Reschedule Requested', style: SL.sora(14, weight: FontWeight.w800, color: SL.tealDeep)),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text.rich(
+                            TextSpan(children: [
+                              TextSpan(text: '${pro.name.split(' ').first} suggested a new time: '),
+                              TextSpan(
+                                  text: '${booking?.proposedDate} · ${booking?.proposedTime}',
+                                  style: SL.sora(13, weight: FontWeight.w800, color: SL.ink)),
+                            ]),
+                            style: SL.manrope(12.5, color: SL.body, height: 1.45),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () {
+                                    if (booking != null) {
+                                      context.read<BookingController>().acceptProposal(booking);
+                                      slSnack(context, 'Booking confirmed for ${booking.timeLabel}');
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 11),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: SL.teal,
+                                      borderRadius: BorderRadius.circular(12),
+                                      boxShadow: SL.cardShadow,
+                                    ),
+                                    child: Text('Accept New Time', style: SL.sora(12.5, weight: FontWeight.w800, color: Colors.white)),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () {
+                                    if (booking != null) {
+                                      context.read<BookingController>().declineProposal(booking);
+                                      slSnack(context, 'Booking cancelled', icon: Icons.cancel_outlined);
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 11),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      border: Border.all(color: SL.redBorder, width: 1.4),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text('Cancel Booking', style: SL.sora(12.5, weight: FontWeight.w800, color: SL.redDark)),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                  ] else ...[
+                    GestureDetector(
+                      onTap: () => _confirmCancel(context, booking),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border: Border.all(color: SL.redBorder, width: 1.4),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text('Cancel Booking', style: SL.sora(13, color: SL.redDark)),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 13),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,

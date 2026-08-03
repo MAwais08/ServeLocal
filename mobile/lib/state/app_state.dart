@@ -235,7 +235,10 @@ class BookingController extends ChangeNotifier {
   BookingDraft draft = BookingDraft();
 
   List<Booking> get upcomingBookings => _allBookings
-      .where((b) => b.status == BookingStatus.pending || b.status == BookingStatus.confirmed)
+      .where((b) =>
+          b.status == BookingStatus.pending ||
+          b.status == BookingStatus.confirmed ||
+          b.status == BookingStatus.proposed)
       .toList();
 
   List<Booking> get pastBookings => _allBookings
@@ -246,8 +249,9 @@ class BookingController extends ChangeNotifier {
   List<Booking> get bookings => List.unmodifiable(_allBookings);
   List<Booking> get upcoming => upcomingBookings;
   List<Booking> get past => pastBookings;
-  List<Booking> get pendingRequests =>
-      _allBookings.where((b) => b.status == BookingStatus.pending).toList();
+  List<Booking> get pendingRequests => _allBookings
+      .where((b) => b.status == BookingStatus.pending || b.status == BookingStatus.proposed)
+      .toList();
   int get requestCount => pendingRequests.length;
   List<Booking> get confirmed =>
       _allBookings.where((b) => b.status == BookingStatus.confirmed).toList();
@@ -299,6 +303,14 @@ class BookingController extends ChangeNotifier {
       isLoading = false;
       notifyListeners();
     }
+  }
+
+  void reset() {
+    _allBookings = [];
+    hasLoadedBookings = false;
+    isLoading = false;
+    errorMessage = null;
+    notifyListeners();
   }
 
   Future<Booking> submitBooking(BookingDraft draft, {String? clientName}) async {
@@ -511,16 +523,47 @@ class BookingController extends ChangeNotifier {
     if (b.id.isNotEmpty) acceptBooking(b.id);
   }
 
+  bool _isLocalId(String id) {
+    final s = id.toLowerCase();
+    return s.isEmpty || s.startsWith('b-') || s.startsWith('bk-');
+  }
+
   void decline(Booking b) {
     b.status = BookingStatus.declined;
     notifyListeners();
-    if (b.id.isNotEmpty) declineBooking(b.id);
+    if (!_isLocalId(b.id)) declineBooking(b.id);
   }
 
   void cancel(Booking b) {
     b.status = BookingStatus.declined;
     notifyListeners();
-    if (b.id.isNotEmpty) cancelBooking(b.id);
+    if (!_isLocalId(b.id)) cancelBooking(b.id);
+  }
+
+  Future<void> proposeRescheduleApi(String id, String proposedAtIso) async {
+    try {
+      final updated = await _bookingService.proposeReschedule(id, proposedAtIso);
+      final idx = _allBookings.indexWhere((b) => b.id == id);
+      if (idx != -1) {
+        _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
+      }
+    } catch (_) {
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  Future<void> acceptRescheduleApi(String id) async {
+    try {
+      final updated = await _bookingService.acceptReschedule(id);
+      final idx = _allBookings.indexWhere((b) => b.id == id);
+      if (idx != -1) {
+        _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
+      }
+    } catch (_) {
+    } finally {
+      notifyListeners();
+    }
   }
 
   void propose(Booking b, String date, String time) {
@@ -528,6 +571,20 @@ class BookingController extends ChangeNotifier {
     b.proposedTime = time;
     b.status = BookingStatus.proposed;
     notifyListeners();
+    if (b.id.isNotEmpty) {
+      final now = DateTime.now();
+      int addDays = 1;
+      if (date.toLowerCase().contains('today')) addDays = 0;
+      final hourMatch = RegExp(r'(\d+)').firstMatch(time);
+      int hour = 10;
+      if (hourMatch != null) {
+        hour = int.parse(hourMatch.group(1)!);
+        if (time.toLowerCase().contains('pm') && hour < 12) hour += 12;
+        if (time.toLowerCase().contains('am') && hour == 12) hour = 0;
+      }
+      final proposedDt = DateTime(now.year, now.month, now.day + addDays, hour, 0).toUtc().toIso8601String();
+      proposeRescheduleApi(b.id, proposedDt);
+    }
   }
 
   void acceptProposal(Booking b) {
@@ -537,11 +594,17 @@ class BookingController extends ChangeNotifier {
     b.proposedTime = '';
     b.status = BookingStatus.confirmed;
     notifyListeners();
+    if (b.id.isNotEmpty) {
+      acceptRescheduleApi(b.id);
+    }
   }
 
   void declineProposal(Booking b) {
     b.status = BookingStatus.declined;
     notifyListeners();
+    if (b.id.isNotEmpty) {
+      cancelBooking(b.id);
+    }
   }
 
   void workerComplete(Booking b,
@@ -997,6 +1060,16 @@ class GigController extends ChangeNotifier {
 
   String? getCategoryId(String categoryName) =>
       _categoryMap[categoryName] ?? _categoryMap[categoryName.toLowerCase()];
+
+  void reset() {
+    _myGigs = [];
+    _browseGigs = [];
+    hasLoadedMyGigs = false;
+    hasLoadedBrowseGigs = false;
+    isLoading = false;
+    errorMessage = null;
+    notifyListeners();
+  }
 
   Future<void> loadMyGigs() async {
     isLoading = true;

@@ -308,3 +308,87 @@ export async function completeBooking(req: AuthenticatedRequest, res: Response):
 
   res.status(200).json(updated);
 }
+
+const rescheduleSchema = z.object({
+  proposedAt: z.string(),
+});
+
+export async function rescheduleBooking(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const parseResult = rescheduleSchema.safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(400).json({ error: parseResult.error.flatten().fieldErrors });
+    return;
+  }
+
+  const { proposedAt } = parseResult.data;
+  const { id } = req.params;
+  const booking = await prisma.booking.findUnique({ where: { id } });
+
+  if (!booking) {
+    res.status(404).json({ error: 'Booking not found' });
+    return;
+  }
+
+  if (booking.workerId !== userId) {
+    res.status(403).json({ error: 'Only the assigned worker can propose a reschedule' });
+    return;
+  }
+
+  if (booking.status !== 'PENDING') {
+    res.status(409).json({ error: `Cannot reschedule a booking with status ${booking.status}` });
+    return;
+  }
+
+  const updated = await prisma.booking.update({
+    where: { id },
+    data: { proposedAt: new Date(proposedAt) },
+    include: { worker: true, client: true },
+  });
+
+  res.status(200).json(updated);
+}
+
+export async function acceptRescheduleBooking(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const { id } = req.params;
+  const booking = await prisma.booking.findUnique({ where: { id } });
+
+  if (!booking) {
+    res.status(404).json({ error: 'Booking not found' });
+    return;
+  }
+
+  if (booking.clientId !== userId) {
+    res.status(403).json({ error: 'Only the client can accept a reschedule proposal' });
+    return;
+  }
+
+  if (booking.status !== 'PENDING' || !booking.proposedAt) {
+    res.status(409).json({ error: 'No active reschedule proposal found on this booking' });
+    return;
+  }
+
+  const updated = await prisma.booking.update({
+    where: { id },
+    data: {
+      scheduledAt: booking.proposedAt,
+      proposedAt: null,
+      status: 'ACCEPTED',
+    },
+    include: { worker: true, client: true },
+  });
+
+  res.status(200).json(updated);
+}
+

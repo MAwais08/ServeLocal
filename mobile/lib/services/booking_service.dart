@@ -77,6 +77,18 @@ class BookingService {
     return Booking.fromJson(res as Map<String, dynamic>);
   }
 
+  Future<Booking> proposeReschedule(String bookingId, String proposedAtIso) async {
+    final res = await _api.post('/bookings/$bookingId/reschedule', {
+      'proposedAt': proposedAtIso,
+    });
+    return Booking.fromJson(res as Map<String, dynamic>);
+  }
+
+  Future<Booking> acceptReschedule(String bookingId) async {
+    final res = await _api.post('/bookings/$bookingId/accept-reschedule', {});
+    return Booking.fromJson(res as Map<String, dynamic>);
+  }
+
   Future<Booking> submit(BookingDraft draft, String ref, {String? clientName, String? clientInitials}) async {
     try {
       final created = await createBooking(

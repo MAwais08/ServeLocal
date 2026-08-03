@@ -176,7 +176,23 @@ class Booking {
     final cName = clientObj?['fullName'] as String? ?? json['clientName'] as String? ?? 'Client';
     final cInitials = _initials(cName);
 
-    return Booking(
+    String pDate = '';
+    String pTime = '';
+    BookingStatus finalStatus = status;
+
+    if (json['proposedAt'] is String && status == BookingStatus.pending) {
+      try {
+        final pdt = DateTime.parse(json['proposedAt'] as String).toLocal();
+        pDate = '${pdt.month}/${pdt.day}/${pdt.year}';
+        final pHour = pdt.hour > 12 ? pdt.hour - 12 : (pdt.hour == 0 ? 12 : pdt.hour);
+        final pPeriod = pdt.hour >= 12 ? 'PM' : 'AM';
+        final pMin = pdt.minute.toString().padLeft(2, '0');
+        pTime = '$pHour:$pMin $pPeriod';
+        finalStatus = BookingStatus.proposed;
+      } catch (_) {}
+    }
+
+    final b = Booking(
       id: json['id'] as String? ?? '',
       ref: 'BK-#${idSegment.toUpperCase()}',
       pro: Pro(
@@ -198,12 +214,15 @@ class Booking {
       timeLabel: timeStr,
       address: json['address'] as String? ?? '',
       total: '\$$amount',
-      status: status,
+      status: finalStatus,
       description: json['description'] as String? ?? '',
       clientName: cName,
       clientInitials: cInitials,
       cashReceived: json['finalAmount'] != null ? double.tryParse(json['finalAmount'].toString()) : null,
     );
+    b.proposedDate = pDate;
+    b.proposedTime = pTime;
+    return b;
   }
 
   final String id;
