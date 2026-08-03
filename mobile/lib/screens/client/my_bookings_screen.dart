@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
 import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
@@ -39,7 +38,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     final controller = context.watch<BookingController>();
     final upcoming = controller.upcoming;
     final past = controller.past;
-    final totalPastCount = past.length + MockData.pastBookings.length;
+    final totalPastCount = past.length;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -396,7 +395,10 @@ class _MyBookingsListState extends State<MyBookingsList> {
                         const Icon(Icons.hourglass_top_rounded, size: 13, color: Color(0xFFE65100)),
                         const SizedBox(width: 6),
                         Expanded(
-                          child: Text("Awaiting $firstName's confirmation",
+                          child: Text(
+                              firstName.toLowerCase().contains('service') || firstName.trim().isEmpty
+                                  ? "Awaiting worker's confirmation"
+                                  : "Awaiting $firstName's confirmation",
                               overflow: TextOverflow.ellipsis,
                               style: SL.manrope(11.5, weight: FontWeight.w800, color: const Color(0xFFE65100))),
                         ),
@@ -609,9 +611,14 @@ class _MyBookingsListState extends State<MyBookingsList> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('\$${b.total.toStringAsFixed(0)}', style: SL.sora(16, weight: FontWeight.w800, color: SL.teal)),
-                  Text('cash paid',
-                      style: SL.manrope(10.5, weight: FontWeight.w800, color: SL.green)),
+                  Text('\$${b.total.toStringAsFixed(0)}',
+                      style: SL.sora(16, weight: FontWeight.w800, color: b.status == BookingStatus.declined ? SL.muted : SL.teal)),
+                  if (b.status == BookingStatus.declined)
+                    Text('cancelled',
+                        style: SL.manrope(10.5, weight: FontWeight.w800, color: SL.muted))
+                  else
+                    Text('cash paid',
+                        style: SL.manrope(10.5, weight: FontWeight.w800, color: SL.green)),
                 ],
               ),
             ],
@@ -656,89 +663,18 @@ class _MyBookingsListState extends State<MyBookingsList> {
   }
 
   Widget _pastList(BuildContext context, List<Booking> past) {
+    if (past.isEmpty) {
+      return const SLEmptyState(
+        icon: Icons.history_rounded,
+        title: 'No past bookings yet',
+        subtitle: 'Completed and past appointments will show up here.',
+      );
+    }
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 14, 22, 110),
       children: [
         for (final b in past) ...[
           _reviewedCard(context, b),
-          const SizedBox(height: 14),
-        ],
-        for (final booking in MockData.pastBookings) ...[
-          SLCard(
-            radius: 18,
-            shadow: SL.cardShadowLg,
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    SLAvatar(booking.initials, gradient: booking.gradient, size: 44),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(booking.name, style: SL.sora(14.5, weight: FontWeight.w800, color: SL.ink)),
-                          const SizedBox(height: 2),
-                          Text(booking.job, style: SL.manrope(12, color: SL.muted)),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(booking.amount, style: SL.sora(16, weight: FontWeight.w800, color: SL.teal)),
-                        Text('cash paid',
-                            style: SL.manrope(10.5, weight: FontWeight.w800, color: SL.green)),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          final matches = MockData.pros.where((p) => p.name == booking.name);
-                          if (matches.isNotEmpty) {
-                            context.read<BookingController>().startFor(matches.first);
-                          }
-                          Navigator.pushNamed(context, Routes.bookingTime);
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: SL.teal,
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: SL.cardShadow,
-                          ),
-                          child: Text('Book Again', style: SL.sora(12.5, weight: FontWeight.w800, color: Colors.white)),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => Navigator.pushNamed(context, Routes.review),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            border: Border.all(color: SL.border, width: 1.4),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text('Leave Review', style: SL.sora(12.5, weight: FontWeight.w800, color: SL.ink)),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
           const SizedBox(height: 14),
         ],
       ],

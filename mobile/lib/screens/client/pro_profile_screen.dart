@@ -109,7 +109,7 @@ class ProProfileScreen extends StatelessWidget {
                               const SizedBox(height: 10),
                               Builder(builder: (context) {
                                 final gigs =
-                                    MockData.mockGigs.where((g) => g.workerName == pro.name).toList();
+                                    MockData.mockGigs.where((g) => g.workerName == pro.name && g.isActive).toList();
                                 if (gigs.isEmpty) {
                                   return SLCard(
                                     child: Text('No gigs listed yet.',
@@ -133,7 +133,15 @@ class ProProfileScreen extends StatelessWidget {
                                           onTapBook: () {
                                             final bookingCtl = context.read<BookingController>();
                                             bookingCtl.startFor(pro);
-                                            bookingCtl.update((d) { d.issueType = gigs[i].title; });
+                                            bookingCtl.update((d) {
+                                              d.issueType = gigs[i].title;
+                                              d.description = gigs[i].description;
+                                              final priceVal = double.tryParse(gigs[i].price.replaceAll(RegExp(r'[^\d.]'), ''));
+                                              if (priceVal != null && priceVal > 0) {
+                                                d.visitFee = priceVal;
+                                                d.repairEst = 0;
+                                              }
+                                            });
                                             Navigator.pushNamed(context, Routes.bookingTime);
                                           },
                                         ),

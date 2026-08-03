@@ -45,7 +45,7 @@ void main() {
     expect(booking.address, '123 Main St, San Francisco');
     expect(booking.status, BookingStatus.pending);
     expect(booking.pro.name, 'Marcus Johnson');
-    expect(booking.total, '\$75.00');
+    expect(booking.total, r'$75');
   });
 
   test('Booking.fromJson handles short ID safely without crash', () {

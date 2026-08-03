@@ -10,6 +10,13 @@ import '../services/auth_service.dart';
 import '../services/gig_service.dart';
 import '../services/mock_services.dart' hide AuthService;
 
+String _parseInitials(String name) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  if (parts.isEmpty) return 'CL';
+  if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+  return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
+}
+
 /// Current signed-in user + selected role. Backs the auth toggle and the
 /// dynamic greeting/avatar shown around the app.
 class SessionState extends ChangeNotifier {
@@ -215,11 +222,15 @@ class BookingController extends ChangeNotifier {
 
   BookingController({BookingService? bookingService, List<Booking>? initialBookings})
       : _bookingService = bookingService ?? BookingService(),
-        _allBookings = initialBookings ?? _seed();
+        _allBookings = initialBookings ?? [];
 
   List<Booking> _allBookings;
   bool isLoading = false;
   bool hasLoadedBookings = false;
+  /// True for exactly one loadBookings() call after a successful submitBooking.
+  /// Prevents the automatic reload in MyBookingsScreen.initState() from
+  /// overwriting the locally-built Booking (which carries the correct gig price).
+  bool _justSubmitted = false;
   String? errorMessage;
   BookingDraft draft = BookingDraft();
 
@@ -250,7 +261,9 @@ class BookingController extends ChangeNotifier {
   }
 
   void startFor(Pro pro) {
-    draft = BookingDraft(pro: pro)..visitFee = _feeFor(pro);
+    draft = BookingDraft(pro: pro)
+      ..visitFee = _feeFor(pro)
+      ..repairEst = 0;
     notifyListeners();
   }
 
@@ -260,11 +273,25 @@ class BookingController extends ChangeNotifier {
   }
 
   Future<void> loadBookings() async {
+    // Skip the first automatic reload after a booking was just submitted.
+    // The locally-built booking already has the correct gig price — the API
+    // reload is skipped once so it is not overwritten before the DB write
+    // has been confirmed. Subsequent navigations to MyBookings will reload.
+    if (_justSubmitted) {
+      _justSubmitted = false;
+      return;
+    }
+
     isLoading = true;
     errorMessage = null;
     notifyListeners();
     try {
-      _allBookings = await _bookingService.fetchBookings();
+      final fetched = await _bookingService.fetchBookings();
+      final fetchedIds = fetched.map((b) => b.id).toSet();
+      final localOnly = _allBookings
+          .where((b) => b.id.isNotEmpty && !fetchedIds.contains(b.id))
+          .toList();
+      _allBookings = [...localOnly, ...fetched];
       hasLoadedBookings = true;
     } catch (e) {
       errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
@@ -274,7 +301,7 @@ class BookingController extends ChangeNotifier {
     }
   }
 
-  Future<Booking> submitBooking(BookingDraft draft) async {
+  Future<Booking> submitBooking(BookingDraft draft, {String? clientName}) async {
     isLoading = true;
     errorMessage = null;
     notifyListeners();
@@ -307,15 +334,53 @@ class BookingController extends ChangeNotifier {
       final scheduledDate = DateTime(now.year, now.month, now.day + addDays, hour, 0);
       final scheduledAtIso = scheduledDate.toUtc().toIso8601String();
 
-      final newBooking = await _bookingService.createBooking(
+      // ALWAYS create real booking in DB — never generate fake local bookings
+      Booking newBooking = await _bookingService.createBooking(
         workerId: workerId,
         scheduledAt: scheduledAtIso,
         address: draft.address.isNotEmpty ? draft.address : '123 Main St, San Francisco',
-        description: draft.description.isNotEmpty ? draft.description : (draft.issueType.isNotEmpty ? draft.issueType : 'General Repair Service'),
+        description: draft.description.isNotEmpty
+            ? draft.description
+            : (draft.issueType.isNotEmpty ? draft.issueType : 'General Repair Service'),
+        finalAmount: draft.total,
+      );
+
+      final finalPro = (draft.pro != null && draft.pro!.name.isNotEmpty && draft.pro!.name != 'Service Professional')
+          ? draft.pro!
+          : newBooking.pro;
+      final cName = (clientName != null && clientName.isNotEmpty) ? clientName : newBooking.clientName;
+      final totalStr = '\$${draft.total.toStringAsFixed(0)}';
+
+      newBooking = Booking(
+        id: newBooking.id,
+        ref: newBooking.ref,
+        pro: finalPro,
+        service: draft.issueType.isNotEmpty
+            ? draft.issueType
+            : (newBooking.service.isNotEmpty ? newBooking.service : 'General Repair Service'),
+        dateLabel: newBooking.dateLabel,
+        timeLabel: newBooking.timeLabel,
+        address: newBooking.address,
+        total: totalStr,
+        status: newBooking.status,
+        description: draft.description.isNotEmpty ? draft.description : newBooking.description,
+        clientName: cName,
+        clientInitials: _parseInitials(cName),
       );
 
       _allBookings.insert(0, newBooking);
       hasLoadedBookings = true;
+      _justSubmitted = true;
+
+      // Increment bookings count for matching gig in MockData for live analytics update
+      for (final gig in MockData.mockGigs) {
+        if (gig.title.toLowerCase() == draft.issueType.toLowerCase() ||
+            (draft.pro != null && gig.workerName == draft.pro!.name)) {
+          gig.bookingsCount++;
+          break;
+        }
+      }
+
       return newBooking;
     } catch (e) {
       errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
@@ -326,20 +391,105 @@ class BookingController extends ChangeNotifier {
     }
   }
 
+  Booking _mergeBookings(Booking oldB, Booking newB) {
+    final keepPro = (newB.pro.name.isNotEmpty && newB.pro.name != 'Service Professional')
+        ? newB.pro
+        : oldB.pro;
+    final keepClientName = (newB.clientName.isNotEmpty && newB.clientName != 'Client')
+        ? newB.clientName
+        : oldB.clientName;
+    final keepClientInitials = (newB.clientName.isNotEmpty && newB.clientName != 'Client')
+        ? newB.clientInitials
+        : oldB.clientInitials;
+
+    final merged = Booking(
+      id: newB.id,
+      ref: newB.ref,
+      pro: keepPro,
+      service: newB.service,
+      dateLabel: newB.dateLabel,
+      timeLabel: newB.timeLabel,
+      address: newB.address,
+      total: newB.total,
+      status: newB.status,
+      description: newB.description,
+      clientName: keepClientName,
+      clientInitials: keepClientInitials,
+      cashReceived: newB.cashReceived ?? oldB.cashReceived,
+    );
+    merged.workerRatingOfClient = newB.workerRatingOfClient ?? oldB.workerRatingOfClient;
+    merged.workerReviewNote = newB.workerReviewNote ?? oldB.workerReviewNote;
+    merged.workerReviewed = newB.workerReviewed || oldB.workerReviewed;
+    merged.reviewed = newB.reviewed || oldB.reviewed;
+    merged.proposedDate = newB.proposedDate.isNotEmpty ? newB.proposedDate : oldB.proposedDate;
+    merged.proposedTime = newB.proposedTime.isNotEmpty ? newB.proposedTime : oldB.proposedTime;
+    return merged;
+  }
+
   Future<void> cancelBooking(String id) async {
     try {
       final updated = await _bookingService.cancelBooking(id);
       final idx = _allBookings.indexWhere((b) => b.id == id);
       if (idx != -1) {
-        _allBookings[idx] = updated;
+        _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
       }
     } catch (e) {
-      // Offline / fallback path: update local booking status to declined/cancelled
       final idx = _allBookings.indexWhere((b) => b.id == id);
       if (idx != -1) {
         _allBookings[idx].status = BookingStatus.declined;
       } else {
         rethrow;
+      }
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  Future<void> acceptBooking(String id) async {
+    try {
+      final updated = await _bookingService.acceptBooking(id);
+      final idx = _allBookings.indexWhere((b) => b.id == id);
+      if (idx != -1) {
+        _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
+      }
+    } catch (_) {
+      final idx = _allBookings.indexWhere((b) => b.id == id);
+      if (idx != -1) {
+        _allBookings[idx].status = BookingStatus.confirmed;
+      }
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  Future<void> declineBooking(String id) async {
+    try {
+      final updated = await _bookingService.declineBooking(id);
+      final idx = _allBookings.indexWhere((b) => b.id == id);
+      if (idx != -1) {
+        _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
+      }
+    } catch (_) {
+      final idx = _allBookings.indexWhere((b) => b.id == id);
+      if (idx != -1) {
+        _allBookings[idx].status = BookingStatus.declined;
+      }
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  Future<void> completeBookingApi(String id, double finalAmount) async {
+    try {
+      final updated = await _bookingService.completeBooking(id, finalAmount);
+      final idx = _allBookings.indexWhere((b) => b.id == id);
+      if (idx != -1) {
+        _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
+      }
+    } catch (_) {
+      final idx = _allBookings.indexWhere((b) => b.id == id);
+      if (idx != -1) {
+        _allBookings[idx].status = BookingStatus.past;
       }
     } finally {
       notifyListeners();
@@ -358,16 +508,19 @@ class BookingController extends ChangeNotifier {
   void accept(Booking b) {
     b.status = BookingStatus.confirmed;
     notifyListeners();
+    if (b.id.isNotEmpty) acceptBooking(b.id);
   }
 
   void decline(Booking b) {
     b.status = BookingStatus.declined;
     notifyListeners();
+    if (b.id.isNotEmpty) declineBooking(b.id);
   }
 
   void cancel(Booking b) {
     b.status = BookingStatus.declined;
     notifyListeners();
+    if (b.id.isNotEmpty) cancelBooking(b.id);
   }
 
   void propose(Booking b, String date, String time) {
@@ -399,12 +552,20 @@ class BookingController extends ChangeNotifier {
     b.workerReviewed = true;
     b.status = BookingStatus.awaitingClientReview;
     notifyListeners();
+    if (b.id.isNotEmpty) {
+      final amt = cashReceived > 0 ? cashReceived : (double.tryParse(b.total.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 75);
+      completeBookingApi(b.id, amt);
+    }
   }
 
   void completeAndReview(Booking b) {
     b.status = BookingStatus.past;
     b.reviewed = true;
     notifyListeners();
+    if (b.id.isNotEmpty) {
+      final amt = double.tryParse(b.total.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 75;
+      completeBookingApi(b.id, amt);
+    }
   }
 
   Booking confirmFromChat({
@@ -432,41 +593,6 @@ class BookingController extends ChangeNotifier {
 
   static double _feeFor(Pro pro) =>
       double.tryParse(pro.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 75;
-
-  static List<Booking> _seed() => [
-        Booking(
-          ref: '#SL-2026-4890',
-          pro: MockData.pros[0],
-          service: 'Shower valve repair',
-          dateLabel: 'Tue, May 26',
-          timeLabel: '9:00 AM',
-          address: '142 Market St, San Francisco',
-          total: 170,
-        ),
-        Booking(
-          ref: '#SL-2026-4885',
-          pro: MockData.pros[0],
-          service: 'Bathroom faucet leak',
-          dateLabel: 'Thu, May 28',
-          timeLabel: '2:00 PM',
-          address: '88 Pine Ave, San Francisco',
-          total: 130,
-          status: BookingStatus.pending,
-          description: 'Faucet dripping under the sink — likely needs a new cartridge or washer.',
-        ),
-        Booking(
-          ref: '#SL-2026-4878',
-          pro: MockData.pros[1],
-          service: 'Outlet replacement',
-          dateLabel: 'Wed, May 27',
-          timeLabel: '10:00 AM',
-          address: '142 Market St, San Francisco',
-          total: 120,
-          status: BookingStatus.proposed,
-        )
-          ..proposedDate = 'Fri, May 29'
-          ..proposedTime = '1:00 PM',
-      ];
 }
 
 /// The in-flight job draft plus posted jobs history.
@@ -988,13 +1114,17 @@ class GigController extends ChangeNotifier {
     return updated;
   }
 
-  Future<void> toggleGigActive(ServiceGig gig) async {
-    final updated = await _gigService.updateGig(gig.id, {'active': !gig.isActive});
+  Future<void> setGigActive(ServiceGig gig, bool active) async {
+    final updated = await _gigService.updateGig(gig.id, {'active': active});
     final idx = _myGigs.indexWhere((g) => g.id == gig.id);
     if (idx != -1) {
       _myGigs[idx] = updated;
       notifyListeners();
     }
+  }
+
+  Future<void> toggleGigActive(ServiceGig gig) async {
+    await setGigActive(gig, !gig.isActive);
   }
 
   Future<void> deleteGig(String id) async {

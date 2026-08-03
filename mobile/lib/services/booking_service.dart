@@ -12,6 +12,7 @@ class BookingService {
     required String scheduledAt,
     required String address,
     required String description,
+    double? finalAmount,
     String? photoUrl,
   }) async {
     final res = await _api.post('/bookings', {
@@ -19,6 +20,7 @@ class BookingService {
       'scheduledAt': scheduledAt,
       'address': address,
       'description': description,
+      if (finalAmount != null) 'finalAmount': finalAmount,
       if (photoUrl != null && photoUrl.isNotEmpty) 'photoUrl': photoUrl,
     });
     return Booking.fromJson(res as Map<String, dynamic>);
@@ -26,16 +28,48 @@ class BookingService {
 
   Future<List<Booking>> fetchBookings() async {
     final results = await Future.wait([
-      _api.get('/bookings/mine'),
-      _api.get('/bookings/mine?status=past'),
+      _api.get('/bookings/mine').catchError((_) => <String, dynamic>{}),
+      _api.get('/bookings/mine?status=past').catchError((_) => <String, dynamic>{}),
+      _api.get('/bookings/worker/mine').catchError((_) => <String, dynamic>{}),
+      _api.get('/bookings/worker/mine?status=pending').catchError((_) => <String, dynamic>{}),
+      _api.get('/bookings/worker/mine?status=completed').catchError((_) => <String, dynamic>{}),
     ]);
     final List<Booking> all = [];
+    final Set<String> seenIds = {};
+
     for (final res in results) {
       if (res is Map<String, dynamic> && res['bookings'] is List) {
-        all.addAll((res['bookings'] as List).map((e) => Booking.fromJson(e as Map<String, dynamic>)));
+        for (final item in (res['bookings'] as List)) {
+          if (item is Map<String, dynamic>) {
+            final b = Booking.fromJson(item);
+            final key = b.id.isNotEmpty ? b.id : '${b.ref}_${b.service}';
+            if (!seenIds.contains(key)) {
+              seenIds.add(key);
+              all.add(b);
+            }
+          }
+        }
       }
     }
     return all;
+  }
+
+  Future<Booking> acceptBooking(String bookingId) async {
+    final res = await _api.post('/bookings/$bookingId/accept', {});
+    return Booking.fromJson(res as Map<String, dynamic>);
+  }
+
+  Future<Booking> declineBooking(String bookingId) async {
+    final res = await _api.post('/bookings/$bookingId/decline', {});
+    return Booking.fromJson(res as Map<String, dynamic>);
+  }
+
+  Future<Booking> completeBooking(String bookingId, double finalAmount) async {
+    final res = await _api.post('/bookings/$bookingId/complete', {
+      'finalAmount': finalAmount,
+      'cashConfirmed': true,
+    });
+    return Booking.fromJson(res as Map<String, dynamic>);
   }
 
   Future<Booking> cancelBooking(String bookingId) async {
@@ -43,16 +77,37 @@ class BookingService {
     return Booking.fromJson(res as Map<String, dynamic>);
   }
 
-  Future<Booking> submit(BookingDraft draft, String ref) async {
+  Future<Booking> submit(BookingDraft draft, String ref, {String? clientName, String? clientInitials}) async {
     try {
-      return await createBooking(
+      final created = await createBooking(
         workerId: draft.pro?.id.isNotEmpty == true ? draft.pro!.id : draft.pro?.name ?? '',
         scheduledAt: DateTime.now().toIso8601String(),
         address: draft.address,
         description: draft.serviceLabel,
+        finalAmount: draft.total,
+      );
+      final finalPro = (draft.pro != null && draft.pro!.name.isNotEmpty && draft.pro!.name != 'Service Professional')
+          ? draft.pro!
+          : created.pro;
+      final finalClientName = (clientName != null && clientName.isNotEmpty) ? clientName : created.clientName;
+      final finalClientInitials = clientInitials ?? _initials(finalClientName);
+      return Booking(
+        id: created.id,
+        ref: created.ref,
+        pro: finalPro,
+        service: created.service.isNotEmpty && created.service != 'Local Service' ? created.service : draft.serviceLabel,
+        dateLabel: created.dateLabel,
+        timeLabel: created.timeLabel,
+        address: created.address,
+        total: '\$${draft.total.toStringAsFixed(0)}',
+        status: created.status,
+        description: created.description.isNotEmpty ? created.description : draft.description,
+        clientName: finalClientName,
+        clientInitials: finalClientInitials,
       );
     } catch (_) {
-      // Fallback for offline / dummy mode testing per AGENTS.md rule #1
+      final name = (clientName != null && clientName.isNotEmpty) ? clientName : 'Client';
+      final initials = (clientInitials != null && clientInitials.isNotEmpty) ? clientInitials : _initials(name);
       return Booking(
         ref: ref,
         pro: draft.pro ?? MockData.marcus,
@@ -63,7 +118,16 @@ class BookingService {
         total: '\$${draft.total.toStringAsFixed(0)}',
         status: BookingStatus.pending,
         description: draft.description,
+        clientName: name,
+        clientInitials: initials,
       );
     }
+  }
+
+  static String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return 'CL';
+    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
   }
 }

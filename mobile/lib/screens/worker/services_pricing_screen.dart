@@ -11,7 +11,7 @@ import '../../widgets/common.dart';
 import '../../widgets/nav_bars.dart';
 
 enum WorkerGigsTab { listedGigs, bookingRequests }
-enum BookingFilterStatus { all, pending, confirmed, completed }
+enum BookingFilterStatus { all, pending, confirmed, completed, cancelled }
 
 /// W — Worker · Services & Pricing (My Gigs Tab).
 /// High-converting Fiverr-seller style Gig Management Hub matching Client Explore layout.
@@ -28,7 +28,6 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
   String? _filteredGigTitle;
 
   late List<ServiceGig> _myGigs;
-  late List<Booking> _bookingRequests;
 
   @override
   void initState() {
@@ -36,58 +35,21 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<GigController>().loadMyGigs();
+        context.read<BookingController>().loadBookings();
       }
     });
     _myGigs = List.from(MockData.mockGigs);
-    _bookingRequests = [
-      Booking(
-        ref: '#SL-2026-8801',
-        pro: MockData.pros.first,
-        service: 'Emergency Pipe Leak & Burst Repair',
-        dateLabel: 'Today, 2:30 PM',
-        timeLabel: '2:30 PM',
-        address: '742 Evergreen Terrace, San Francisco',
-        total: 95,
-        status: BookingStatus.pending,
-        description: 'Water leak under kitchen sink getting worse. Need urgent repair.',
-        clientName: 'Sarah Jenkins',
-        clientInitials: 'SJ',
-      ),
-      Booking(
-        ref: '#SL-2026-8802',
-        pro: MockData.pros.first,
-        service: 'Tankless Water Heater Installation & Upgrade',
-        dateLabel: 'Tomorrow, 10:00 AM',
-        timeLabel: '10:00 AM',
-        address: '1044 Market St, Apt 4B, San Francisco',
-        total: 280,
-        status: BookingStatus.confirmed,
-        description: 'Old water heater replacement. New unit ready on-site.',
-        clientName: 'Jenna Torres',
-        clientInitials: 'JT',
-      ),
-      Booking(
-        ref: '#SL-2026-8803',
-        pro: MockData.pros.first,
-        service: 'Main Drain & Sewer Line Unclogging',
-        dateLabel: 'Jul 30, 9:00 AM',
-        timeLabel: '9:00 AM',
-        address: '520 Mission St, San Francisco',
-        total: 120,
-        status: BookingStatus.pending,
-        description: 'Main bathroom drain backed up.',
-        clientName: 'David Miller',
-        clientInitials: 'DM',
-      ),
-    ];
   }
 
   @override
   Widget build(BuildContext context) {
     final gigCtrl = context.watch<GigController>();
+    final bookingCtl = context.watch<BookingController>();
     final myGigs = gigCtrl.hasLoadedMyGigs ? gigCtrl.myGigs : (gigCtrl.myGigs.isNotEmpty ? gigCtrl.myGigs : _myGigs);
     final activeCount = myGigs.where((g) => g.isActive).length;
-    final pendingCount = _bookingRequests.where((b) => b.status == BookingStatus.pending).length;
+
+    final allBookings = bookingCtl.bookings;
+    final pendingCount = allBookings.where((b) => b.status == BookingStatus.pending).length;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -102,8 +64,8 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                 // Main Tab Content
                 Expanded(
                   child: _currentTab == WorkerGigsTab.listedGigs
-                      ? _buildListedGigsTab(myGigs, activeCount)
-                      : _buildBookingRequestsTab(),
+                      ? _buildListedGigsTab(myGigs, activeCount, allBookings)
+                      : _buildBookingRequestsTab(allBookings),
                 ),
               ],
             ),
@@ -277,7 +239,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
   }
 
   // --- TAB 1: LISTED GIGS TAB ---
-  Widget _buildListedGigsTab(List<ServiceGig> myGigs, int activeCount) {
+  Widget _buildListedGigsTab(List<ServiceGig> myGigs, int activeCount, List<Booking> allBookings) {
     final totalViews = myGigs.fold(0, (sum, g) => sum + g.viewsCount);
     final totalBookings = myGigs.fold(0, (sum, g) => sum + g.bookingsCount);
 
@@ -313,7 +275,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
           )
         else
           for (int i = 0; i < myGigs.length; i++) ...[
-            _buildWorkerGigCard(myGigs[i], i),
+            _buildWorkerGigCard(myGigs[i], i, allBookings),
             const SizedBox(height: 16),
           ],
       ],
@@ -384,8 +346,8 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
   }
 
   // --- WORKER GIG CARD (CLEAN WITH BOOKINGS & VIEW DETAILS BUTTONS ONLY!) ---
-  Widget _buildWorkerGigCard(ServiceGig gig, int index) {
-    final gigBookingsCount = _bookingRequests
+  Widget _buildWorkerGigCard(ServiceGig gig, int index, List<Booking> allBookings) {
+    final gigBookingsCount = allBookings
         .where((b) => b.service.toLowerCase().contains(gig.category.toLowerCase()) || b.service == gig.title)
         .length;
 
@@ -437,11 +399,18 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
               Switch.adaptive(
                 value: gig.isActive,
                 activeThumbColor: SL.teal,
-                onChanged: (val) {
+                onChanged: (val) async {
                   setState(() {
                     gig.isActive = val;
                   });
-                  slSnack(context, gig.isActive ? 'Gig activated' : 'Gig paused');
+                  if (gig.id.isNotEmpty) {
+                    try {
+                      await context.read<GigController>().setGigActive(gig, val);
+                    } catch (_) {}
+                  }
+                  if (mounted) {
+                    slSnack(context, gig.isActive ? 'Gig activated' : 'Gig paused');
+                  }
                 },
               ),
             ],
@@ -551,8 +520,8 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
   }
 
   // --- TAB 2: CLIENT BOOKINGS SECTION WITH STATUS FILTERS & RESCHEDULE PROPOSAL ---
-  Widget _buildBookingRequestsTab() {
-    List<Booking> filteredList = List.from(_bookingRequests);
+  Widget _buildBookingRequestsTab(List<Booking> allBookings) {
+    List<Booking> filteredList = List.from(allBookings);
 
     // Apply Gig Title Filter
     if (_filteredGigTitle != null) {
@@ -568,11 +537,14 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
       filteredList = filteredList.where((b) => b.status == BookingStatus.confirmed).toList();
     } else if (_selectedBookingFilter == BookingFilterStatus.completed) {
       filteredList = filteredList.where((b) => b.status == BookingStatus.past).toList();
+    } else if (_selectedBookingFilter == BookingFilterStatus.cancelled) {
+      filteredList = filteredList.where((b) => b.status == BookingStatus.declined).toList();
     }
 
-    final pendingTotal = _bookingRequests.where((b) => b.status == BookingStatus.pending).length;
-    final confirmedTotal = _bookingRequests.where((b) => b.status == BookingStatus.confirmed).length;
-    final completedTotal = _bookingRequests.where((b) => b.status == BookingStatus.past).length;
+    final pendingTotal = allBookings.where((b) => b.status == BookingStatus.pending).length;
+    final confirmedTotal = allBookings.where((b) => b.status == BookingStatus.confirmed).length;
+    final completedTotal = allBookings.where((b) => b.status == BookingStatus.past).length;
+    final cancelledTotal = allBookings.where((b) => b.status == BookingStatus.declined).length;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 14, 22, 110),
@@ -611,18 +583,20 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
           const SizedBox(height: 12),
         ],
 
-        // Status Filter Chips (All | Pending | Confirmed | Completed)
+        // Status Filter Chips (All | Pending | Confirmed | Completed | Cancelled)
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              _statusFilterChip('All (${_bookingRequests.length})', BookingFilterStatus.all),
+              _statusFilterChip('All (${allBookings.length})', BookingFilterStatus.all),
               const SizedBox(width: 8),
               _statusFilterChip('Pending ($pendingTotal)', BookingFilterStatus.pending),
               const SizedBox(width: 8),
               _statusFilterChip('Confirmed ($confirmedTotal)', BookingFilterStatus.confirmed),
               const SizedBox(width: 8),
               _statusFilterChip('Completed ($completedTotal)', BookingFilterStatus.completed),
+              const SizedBox(width: 8),
+              _statusFilterChip('Cancelled ($cancelledTotal)', BookingFilterStatus.cancelled),
             ],
           ),
         ),
@@ -685,6 +659,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
   Widget _bookingRequestCard(Booking booking) {
     final isPending = booking.status == BookingStatus.pending;
     final isConfirmed = booking.status == BookingStatus.confirmed;
+    final isDeclined = booking.status == BookingStatus.declined;
 
     return SLCard(
       radius: 18,
@@ -717,16 +692,24 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                 decoration: BoxDecoration(
                   color: isPending
                       ? const Color(0xFFFFF3E0)
-                      : (isConfirmed ? const Color(0xFFE8F5E9) : SL.bgSubtle),
+                      : (isConfirmed
+                          ? const Color(0xFFE8F5E9)
+                          : (isDeclined ? const Color(0xFFFFEBEE) : SL.bgSubtle)),
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text(
-                  isPending ? 'PENDING ACCEPTANCE' : (isConfirmed ? 'CONFIRMED' : 'COMPLETED'),
+                  isPending
+                      ? 'PENDING ACCEPTANCE'
+                      : (isConfirmed
+                          ? 'CONFIRMED'
+                          : (isDeclined ? 'CANCELLED' : 'COMPLETED')),
                   style: SL.manrope(11,
                       weight: FontWeight.w800,
                       color: isPending
                           ? const Color(0xFFE65100)
-                          : (isConfirmed ? const Color(0xFF2E7D32) : SL.body)),
+                          : (isConfirmed
+                              ? const Color(0xFF2E7D32)
+                              : (isDeclined ? SL.redDark : SL.body))),
                 ),
               ),
             ],
@@ -779,15 +762,15 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(Icons.payments_outlined, size: 14, color: SL.tealDeep),
+                    Icon(Icons.payments_outlined, size: 14, color: isDeclined ? SL.muted : SL.tealDeep),
                     const SizedBox(width: 6),
                     Text.rich(
                       TextSpan(children: [
                         TextSpan(
                             text: '\$${booking.total.toStringAsFixed(0)}',
-                            style: SL.sora(13, weight: FontWeight.w800, color: SL.tealDeep)),
+                            style: SL.sora(13, weight: FontWeight.w800, color: isDeclined ? SL.muted : SL.tealDeep)),
                         TextSpan(
-                            text: ' cash to receive on arrival',
+                            text: isDeclined ? ' (cancelled - no payment)' : ' cash to receive on arrival',
                             style: SL.manrope(11.5, color: SL.muted)),
                       ]),
                     ),
@@ -874,24 +857,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                 Expanded(
                   child: GestureDetector(
                     onTap: () {
-                      setState(() {
-                        final idx = _bookingRequests.indexWhere((b) => b.ref == booking.ref);
-                        if (idx != -1) {
-                          _bookingRequests[idx] = Booking(
-                            ref: booking.ref,
-                            pro: booking.pro,
-                            service: booking.service,
-                            dateLabel: booking.dateLabel,
-                            timeLabel: booking.timeLabel,
-                            address: booking.address,
-                            total: booking.total,
-                            status: BookingStatus.confirmed,
-                            description: booking.description,
-                            clientName: booking.clientName,
-                            clientInitials: booking.clientInitials,
-                          );
-                        }
-                      });
+                      context.read<BookingController>().accept(booking);
                       slSnack(context, 'Booking request accepted!');
                     },
                     child: Container(
@@ -909,7 +875,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                 const SizedBox(width: 8),
                 GestureDetector(
                   onTap: () {
-                    setState(() => _bookingRequests.removeWhere((b) => b.ref == booking.ref));
+                    context.read<BookingController>().decline(booking);
                     slSnack(context, 'Booking request declined');
                   },
                   child: Container(
@@ -928,24 +894,13 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
             const SizedBox(height: 10),
             GestureDetector(
               onTap: () {
-                setState(() {
-                  final idx = _bookingRequests.indexWhere((b) => b.ref == booking.ref);
-                  if (idx != -1) {
-                    _bookingRequests[idx] = Booking(
-                      ref: booking.ref,
-                      pro: booking.pro,
-                      service: booking.service,
-                      dateLabel: booking.dateLabel,
-                      timeLabel: booking.timeLabel,
-                      address: booking.address,
-                      total: booking.total,
-                      status: BookingStatus.past,
-                      description: booking.description,
-                      clientName: booking.clientName,
-                      clientInitials: booking.clientInitials,
+                context.read<BookingController>().workerComplete(
+                      booking,
+                      cashReceived: double.tryParse(booking.total.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0,
+                      rating: 5,
+                      note: 'Job completed',
                     );
-                  }
-                });
+                context.read<BookingController>().completeAndReview(booking);
                 slSnack(context, 'Job marked as completed!');
               },
               child: Container(
@@ -1089,26 +1044,11 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
               const SizedBox(height: 22),
               GestureDetector(
                 onTap: () {
-                  final newDateLabel =
-                      '${selectedDate.month}/${selectedDate.day}, $selectedTimeSlot';
-                  setState(() {
-                    final idx = _bookingRequests.indexWhere((b) => b.ref == booking.ref);
-                    if (idx != -1) {
-                      _bookingRequests[idx] = Booking(
-                        ref: booking.ref,
-                        pro: booking.pro,
-                        service: booking.service,
-                        dateLabel: '$newDateLabel (Proposed)',
-                        timeLabel: selectedTimeSlot,
-                        address: booking.address,
-                        total: booking.total,
-                        status: BookingStatus.pending,
-                        description: booking.description,
-                        clientName: booking.clientName,
-                        clientInitials: booking.clientInitials,
+                  context.read<BookingController>().propose(
+                        booking,
+                        '${selectedDate.month}/${selectedDate.day}',
+                        selectedTimeSlot,
                       );
-                    }
-                  });
                   Navigator.pop(ctx);
                   slSnack(context, 'Reschedule proposal sent to ${booking.clientName}!');
                 },

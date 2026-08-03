@@ -23,9 +23,11 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
   Future<void> _confirm() async {
     if (_busy) return;
     setState(() => _busy = true);
+    final session = context.read<SessionState>();
     final controller = context.read<BookingController>();
+    final clientName = (session.user?.name.trim().isNotEmpty == true) ? session.user!.name : 'Jenna Torres';
     try {
-      final newBooking = await controller.submitBooking(controller.draft);
+      final newBooking = await controller.submitBooking(controller.draft, clientName: clientName);
       if (!mounted) return;
       slSnack(context, 'Booking confirmed with ${newBooking.pro.name}!');
       Navigator.pushNamedAndRemoveUntil(

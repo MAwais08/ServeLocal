@@ -131,8 +131,8 @@ class Booking {
     required dynamic total,
     this.status = BookingStatus.confirmed,
     this.description = '',
-    this.clientName = 'Jenna Torres',
-    this.clientInitials = 'JT',
+    this.clientName = 'Client',
+    this.clientInitials = 'C',
     this.cashReceived,
   }) : total = total is String
             ? (total.startsWith(r'$') ? total : '\$$total')
@@ -162,10 +162,19 @@ class Booking {
     final minuteStr = scheduledDate.minute.toString().padLeft(2, '0');
     final timeStr = '$hour:$minuteStr $period';
 
-    final amount = json['finalAmount'] ?? workerObj?['visitFee'] ?? '0';
+    // Parse finalAmount robustly: Prisma Decimal may arrive as "100", "100.00",
+    // int 100, or double 100.0. Fall back to workerVisitFee only when the
+    // booking genuinely has no amount recorded (null in DB).
+    final rawAmount = json['finalAmount'] ?? json['price'] ?? workerObj?['visitFee'] ?? '0';
+    final parsedAmt = double.tryParse(rawAmount.toString().replaceAll(RegExp(r'[^\d.]'), ''));
+    final amount = parsedAmt != null ? parsedAmt.toStringAsFixed(0) : rawAmount.toString();
 
     final rawId = json['id'] as String? ?? '';
     final idSegment = rawId.length >= 6 ? rawId.substring(0, 6) : rawId.padRight(6, '0');
+
+    final clientObj = json['client'] as Map<String, dynamic>?;
+    final cName = clientObj?['fullName'] as String? ?? json['clientName'] as String? ?? 'Client';
+    final cInitials = _initials(cName);
 
     return Booking(
       id: json['id'] as String? ?? '',
@@ -191,6 +200,8 @@ class Booking {
       total: '\$$amount',
       status: status,
       description: json['description'] as String? ?? '',
+      clientName: cName,
+      clientInitials: cInitials,
       cashReceived: json['finalAmount'] != null ? double.tryParse(json['finalAmount'].toString()) : null,
     );
   }

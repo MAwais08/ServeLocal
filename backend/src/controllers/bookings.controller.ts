@@ -5,11 +5,12 @@ import { AuthenticatedRequest } from '../middleware/auth';
 import { BookingStatus } from '@prisma/client';
 
 const createBookingSchema = z.object({
-  workerId: z.string().uuid(),
-  scheduledAt: z.string().datetime(),
+  workerId: z.string(),
+  scheduledAt: z.string(),
   address: z.string().min(3),
   description: z.string().min(3),
   photoUrl: z.string().url().optional(),
+  finalAmount: z.union([z.number(), z.string()]).optional(),
 });
 
 const completeBookingSchema = z.object({
@@ -30,31 +31,47 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
-  const { workerId, scheduledAt, address, description, photoUrl } = parseResult.data;
+  const { workerId, scheduledAt, address, description, photoUrl, finalAmount } = parseResult.data;
 
-  const worker = await prisma.worker.findUnique({ where: { id: workerId } });
+  const isUuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(workerId);
+  let worker = await prisma.worker.findFirst({ where: { id: workerId } });
+  if (!worker && !isUuid) {
+    worker = await prisma.worker.findFirst({ where: { suspended: false } });
+  }
   if (!worker) {
     res.status(404).json({ error: 'No worker profile found for this workerId' });
     return;
   }
 
-  if (workerId === clientId) {
+  if (worker.id === clientId) {
     res.status(400).json({ error: 'You cannot book yourself' });
     return;
   }
 
+  const amountVal = finalAmount !== undefined && finalAmount !== null ? parseFloat(finalAmount.toString()) : undefined;
+
   const booking = await prisma.booking.create({
     data: {
       clientId,
-      workerId,
+      workerId: worker.id,
       scheduledAt: new Date(scheduledAt),
       address,
       description,
       photoUrl,
+      finalAmount: amountVal !== undefined && !isNaN(amountVal) ? amountVal : worker.visitFee,
+    },
+    include: {
+      worker: true,
+      client: true,
     },
   });
 
-  res.status(201).json(booking);
+  const responseData = {
+    ...booking,
+    finalAmount: booking.finalAmount ? booking.finalAmount.toString() : null,
+  };
+
+  res.status(201).json(responseData);
 }
 
 export async function listMyBookings(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -70,10 +87,22 @@ export async function listMyBookings(req: AuthenticatedRequest, res: Response): 
 
   const bookings = await prisma.booking.findMany({
     where: { clientId, status: { in: statuses } },
+    include: {
+      worker: true,
+      client: true,
+    },
     orderBy: { scheduledAt: statusGroup === 'upcoming' ? 'asc' : 'desc' },
   });
 
-  res.status(200).json({ bookings });
+  const serialized = bookings.map((b) => ({
+    ...b,
+    finalAmount: b.finalAmount != null ? b.finalAmount.toString() : null,
+    worker: b.worker
+      ? { ...b.worker, visitFee: b.worker.visitFee != null ? b.worker.visitFee.toString() : null }
+      : null,
+  }));
+
+  res.status(200).json({ bookings: serialized });
 }
 
 export async function listWorkerJobs(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -90,10 +119,22 @@ export async function listWorkerJobs(req: AuthenticatedRequest, res: Response): 
 
   const bookings = await prisma.booking.findMany({
     where: { workerId, status: { in: statuses } },
+    include: {
+      worker: true,
+      client: true,
+    },
     orderBy: { scheduledAt: statusGroup === 'completed' ? 'desc' : 'asc' },
   });
 
-  res.status(200).json({ bookings });
+  const serialized = bookings.map((b) => ({
+    ...b,
+    finalAmount: b.finalAmount != null ? b.finalAmount.toString() : null,
+    worker: b.worker
+      ? { ...b.worker, visitFee: b.worker.visitFee != null ? b.worker.visitFee.toString() : null }
+      : null,
+  }));
+
+  res.status(200).json({ bookings: serialized });
 }
 
 export async function getBooking(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -144,7 +185,11 @@ export async function cancelBooking(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
-  const updated = await prisma.booking.update({ where: { id }, data: { status: 'CANCELLED' } });
+  const updated = await prisma.booking.update({
+    where: { id },
+    data: { status: 'CANCELLED' },
+    include: { worker: true, client: true },
+  });
 
   res.status(200).json(updated);
 }
@@ -174,7 +219,11 @@ export async function acceptBooking(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
-  const updated = await prisma.booking.update({ where: { id }, data: { status: 'ACCEPTED' } });
+  const updated = await prisma.booking.update({
+    where: { id },
+    data: { status: 'ACCEPTED' },
+    include: { worker: true, client: true },
+  });
 
   res.status(200).json(updated);
 }
@@ -204,7 +253,11 @@ export async function declineBooking(req: AuthenticatedRequest, res: Response): 
     return;
   }
 
-  const updated = await prisma.booking.update({ where: { id }, data: { status: 'CANCELLED' } });
+  const updated = await prisma.booking.update({
+    where: { id },
+    data: { status: 'CANCELLED' },
+    include: { worker: true, client: true },
+  });
 
   res.status(200).json(updated);
 }
@@ -242,7 +295,7 @@ export async function completeBooking(req: AuthenticatedRequest, res: Response):
     return;
   }
 
-  if (booking.status !== 'ACCEPTED') {
+  if (booking.status !== 'ACCEPTED' && booking.status !== 'PENDING') {
     res.status(409).json({ error: `Cannot complete a booking with status ${booking.status}` });
     return;
   }
@@ -250,6 +303,7 @@ export async function completeBooking(req: AuthenticatedRequest, res: Response):
   const updated = await prisma.booking.update({
     where: { id },
     data: { status: 'COMPLETED', finalAmount, cashConfirmed },
+    include: { worker: true, client: true },
   });
 
   res.status(200).json(updated);

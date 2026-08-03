@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
 import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
@@ -20,6 +19,14 @@ class WorkerJobsScreen extends StatefulWidget {
 
 class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<BookingController>().loadBookings();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +55,7 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                       const SizedBox(height: 13),
                       Row(
                         children: [
-                          SLHeaderPill('Upcoming (${confirmed.length + MockData.upcomingJobs.length})',
+                          SLHeaderPill('Upcoming (${confirmed.length})',
                               selected: _tab == 0, onTap: () => setState(() => _tab = 0)),
                           const SizedBox(width: 8),
                           SLHeaderPill('Pending (${requests.length})',
@@ -73,16 +80,21 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                                   b.status == BookingStatus.awaitingClientReview)
                               .toList())
                         ],
-                      _ => [
-                          for (final b in confirmed) ...[
-                            _bookingCard(context, b),
-                            const SizedBox(height: 11),
-                          ],
-                          for (final job in MockData.upcomingJobs) ...[
-                            _upcomingCard(context, job),
-                            const SizedBox(height: 11),
-                          ],
-                        ],
+                      _ => confirmed.isEmpty
+                          ? const [
+                              SizedBox(height: 40),
+                              SLEmptyState(
+                                icon: Icons.calendar_today_outlined,
+                                title: 'No upcoming jobs',
+                                subtitle: 'Accepted client bookings will show up here.',
+                              ),
+                            ]
+                          : [
+                              for (final b in confirmed) ...[
+                                _bookingCard(context, b),
+                                const SizedBox(height: 11),
+                              ],
+                            ],
                     },
                   ),
                 ),
@@ -123,39 +135,6 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
               TextSpan(text: '${b.address} · '),
               TextSpan(
                   text: '\$${b.total.toStringAsFixed(0)}',
-                  style: SL.manrope(12, weight: FontWeight.w800, color: SL.ink)),
-            ]),
-            style: SL.manrope(12, color: SL.muted),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _upcomingCard(BuildContext context, WorkerJob job) {
-    return SLCard(
-      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-      onTap: () => Navigator.pushNamed(context, Routes.workerJobDetail),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(job.when,
-                    style: SL.manrope(12, weight: FontWeight.w800, color: SL.teal)),
-              ),
-              const SLStatusBadge.confirmed(),
-            ],
-          ),
-          const SizedBox(height: 5),
-          Text('${job.title} · ${job.client}', style: SL.manrope(14, weight: FontWeight.w800)),
-          const SizedBox(height: 3),
-          Text.rich(
-            TextSpan(children: [
-              TextSpan(text: '${job.where} · '),
-              TextSpan(
-                  text: job.amount,
                   style: SL.manrope(12, weight: FontWeight.w800, color: SL.ink)),
             ]),
             style: SL.manrope(12, color: SL.muted),

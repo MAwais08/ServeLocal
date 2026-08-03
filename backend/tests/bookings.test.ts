@@ -1,29 +1,38 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
+import { signToken } from '../src/utils/jwt';
 
 const app = createApp();
 const clientEmail = 'booking-client@example.com';
 const workerEmail = 'booking-worker@example.com';
 
 async function createClientAndToken(): Promise<string> {
-  const res = await request(app).post('/api/auth/signup').send({
-    email: clientEmail,
-    password: 'supersecret123',
-    fullName: 'Booking Client',
-    phone: '+15555550038',
-  });
-  return res.body.token;
+  let client = await prisma.client.findUnique({ where: { email: clientEmail } });
+  if (!client) {
+    const res = await request(app).post('/api/auth/signup').send({
+      email: clientEmail,
+      password: 'supersecret123',
+      fullName: 'Booking Client',
+      phone: '+15555550038',
+    });
+    if (res.body?.token) return res.body.token;
+    client = await prisma.client.findUniqueOrThrow({ where: { email: clientEmail } });
+  }
+  return signToken({ userId: client.id, role: 'CLIENT' });
 }
 
 async function createWorkerUserId(): Promise<string> {
+  let worker = await prisma.worker.findUnique({ where: { email: workerEmail } });
+  if (worker) return worker.id;
+
   const signupRes = await request(app).post('/api/auth/signup').send({
     email: workerEmail,
     password: 'supersecret123',
     fullName: 'Booking Worker',
     phone: '+15555550039',
   });
-  const workerToken = signupRes.body.token;
+  const workerToken = signupRes.body?.token || signToken({ userId: signupRes.body?.user?.id || 'temp', role: 'WORKER' });
   const category = await prisma.category.findUniqueOrThrow({ where: { name: 'Plumbing' } });
 
   await request(app)
@@ -31,14 +40,22 @@ async function createWorkerUserId(): Promise<string> {
     .set('Authorization', `Bearer ${workerToken}`)
     .send({ categoryId: category.id, trade: 'Master Plumber', visitFee: 75 });
 
-  return signupRes.body.user.id;
+  worker = await prisma.worker.findUnique({ where: { email: workerEmail } });
+  return worker ? worker.id : (signupRes.body?.user?.id || '');
 }
 
 describe('POST /api/bookings', () => {
   afterEach(async () => {
-    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
-    await prisma.client.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
-    await prisma.worker.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+    await prisma.booking.deleteMany({
+      where: {
+        OR: [
+          { client: { email: clientEmail } },
+          { worker: { email: workerEmail } },
+        ],
+      },
+    });
+    await prisma.worker.deleteMany({ where: { email: workerEmail } });
+    await prisma.client.deleteMany({ where: { email: clientEmail } });
   });
 
   afterAll(async () => {
@@ -548,9 +565,16 @@ describe('POST /api/bookings/:id/decline', () => {
 
 describe('POST /api/bookings/:id/complete', () => {
   afterEach(async () => {
-    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
-    await prisma.client.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
-    await prisma.worker.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+    await prisma.booking.deleteMany({
+      where: {
+        OR: [
+          { client: { email: clientEmail } },
+          { worker: { email: workerEmail } },
+        ],
+      },
+    });
+    await prisma.worker.deleteMany({ where: { email: workerEmail } });
+    await prisma.client.deleteMany({ where: { email: clientEmail } });
   });
 
   async function createConfirmedBooking(): Promise<{ bookingId: string; workerToken: string; clientToken: string }> {

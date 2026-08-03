@@ -96,6 +96,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   List<ServiceGig> get _gigsResults {
     final gigCtrl = context.watch<GigController>();
     var list = gigCtrl.hasLoadedBrowseGigs ? gigCtrl.browseGigs : (gigCtrl.browseGigs.isNotEmpty ? gigCtrl.browseGigs : MockData.mockGigs);
+    list = list.where((g) => g.isActive).toList();
     final q = _search.text.trim().toLowerCase();
     if (q.isNotEmpty) {
       list = list.where((g) =>
@@ -1183,6 +1184,11 @@ class _GigCard extends StatelessWidget {
                     bookingCtl.update((d) {
                       d.issueType = gig.title;
                       d.description = gig.description;
+                      final priceVal = double.tryParse(gig.price.replaceAll(RegExp(r'[^\d.]'), ''));
+                      if (priceVal != null && priceVal > 0) {
+                        d.visitFee = priceVal;
+                        d.repairEst = 0;
+                      }
                     });
                     Navigator.pushNamed(context, Routes.bookingTime);
                   },
@@ -1488,6 +1494,7 @@ void showGigDetailSheet(BuildContext context, ServiceGig gig) {
                     Navigator.pop(ctx);
                     final bookingCtl = context.read<BookingController>();
                     bookingCtl.startFor(Pro(
+                      id: gig.workerId,
                       name: gig.workerName,
                       initials: gig.workerAvatar,
                       gradient: SL.avatarTeal,
@@ -1499,7 +1506,15 @@ void showGigDetailSheet(BuildContext context, ServiceGig gig) {
                       price: gig.price,
                       bio: gig.workerBio,
                     ));
-                    bookingCtl.update((d) { d.issueType = gig.title; });
+                    bookingCtl.update((d) {
+                      d.issueType = gig.title;
+                      d.description = gig.description;
+                      final priceVal = double.tryParse(gig.price.replaceAll(RegExp(r'[^\d.]'), ''));
+                      if (priceVal != null && priceVal > 0) {
+                        d.visitFee = priceVal;
+                        d.repairEst = 0;
+                      }
+                    });
                     Navigator.pushNamed(context, Routes.bookingTime);
                   },
                   child: Container(
