@@ -7,6 +7,7 @@ import 'package:servlocal/state/app_state.dart';
 import 'package:servlocal/data/mock_data.dart';
 import 'package:servlocal/models/models.dart';
 import 'package:servlocal/theme.dart';
+import 'package:servlocal/widgets/status_stepper.dart';
 
 Widget _buildTestWidget() {
   final pro = Pro(
@@ -57,10 +58,18 @@ Widget _buildTestWidget() {
 }
 
 void main() {
+  // NOTE: b1 is BookingStatus.confirmed, which now renders an SLStatusStepper
+  // at a non-final stage. Its active-stage dot animates via
+  // `.animate(onPlay: (c) => c.repeat(reverse: true))` (see
+  // mobile/lib/widgets/status_stepper.dart), which never settles — the same
+  // reason mobile/test/widgets/status_stepper_test.dart avoids pumpAndSettle
+  // for a non-final stage. So tests that render the Upcoming tab use a bounded
+  // `pump` instead of `pumpAndSettle` to let the one-shot entrance animations
+  // finish without waiting forever on the stepper's infinite pulse.
   testWidgets('MyBookingsScreen shows seeded upcoming bookings after the loading skeleton', (tester) async {
     await tester.pumpWidget(_buildTestWidget());
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('My bookings'), findsOneWidget);
     expect(find.textContaining('Shower valve repair'), findsOneWidget);
@@ -69,11 +78,19 @@ void main() {
   testWidgets('MyBookingsScreen switches to Past tab and shows past bookings', (tester) async {
     await tester.pumpWidget(_buildTestWidget());
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     await tester.tap(find.textContaining('Past'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('cash paid'), findsWidgets);
+  });
+
+  testWidgets('an upcoming confirmed booking card shows the status stepper', (tester) async {
+    await tester.pumpWidget(_buildTestWidget());
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(SLStatusStepper), findsOneWidget);
   });
 }
