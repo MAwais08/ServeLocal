@@ -72,6 +72,7 @@ void main() {
         home: Scaffold(body: SLStatusStepper(currentStage: 1)),
       ),
     );
+    await tester.pump(const Duration(milliseconds: 10)); // Allow flutter_animate's kickoff timer to fire
 
     expect(find.text('Requested'), findsOneWidget);
     expect(find.text('Confirmed'), findsOneWidget);
