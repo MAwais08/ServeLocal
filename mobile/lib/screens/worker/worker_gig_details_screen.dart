@@ -155,8 +155,8 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(16),
                         child: gig.photos.isEmpty
-                            ? const SLPhotoPlaceholder(height: 160, radius: 16)
-                            : Image.memory(gig.photos.first, height: 160, width: double.infinity, fit: BoxFit.cover),
+                            ? const SLPhotoPlaceholder(height: 220, radius: 16)
+                            : Image.memory(gig.photos.first, height: 220, width: double.infinity, fit: BoxFit.cover),
                       ),
                       const SizedBox(height: 14),
                       Text(gig.title, style: SL.sora(18, weight: FontWeight.w800, color: SL.ink)),

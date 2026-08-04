@@ -51,7 +51,13 @@ export async function uploadAvatar(req: AuthenticatedRequest, res: Response): Pr
     return;
   }
 
-  const url = await uploadBuffer(file.buffer, 'avatars');
+  let url: string;
+  try {
+    url = await uploadBuffer(file.buffer, 'avatars');
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to upload avatar' });
+    return;
+  }
 
   let avatarUrl = url;
   const client = await prisma.client.findUnique({ where: { id: userId } });

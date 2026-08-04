@@ -23,17 +23,22 @@ describe('POST /api/subscriptions/checkout', () => {
   let token: string;
 
   beforeEach(async () => {
+    await prisma.client.deleteMany({ where: { email } });
+    await prisma.worker.deleteMany({ where: { email } });
+
     const signupResponse = await request(app).post('/api/auth/signup').send({
       email,
       password: 'supersecret123',
       fullName: 'Subscription Worker',
-    phone: '+15555550051',
-  });
+      phone: '+15555550051',
+      role: 'WORKER',
+    });
     token = signupResponse.body.token;
     jest.clearAllMocks();
   });
 
   afterEach(async () => {
+    await prisma.client.deleteMany({ where: { email } });
     await prisma.worker.deleteMany({ where: { email } });
   });
 
@@ -77,11 +82,19 @@ describe('POST /api/subscriptions/checkout', () => {
   });
 
   it('rejects checkout for a user with no worker profile', async () => {
+    const clientSignup = await request(app).post('/api/auth/signup').send({
+      email: 'client-checkout-test@example.com',
+      password: 'supersecret123',
+      fullName: 'Client Only',
+      phone: '+15555550099',
+      role: 'CLIENT',
+    });
     const response = await request(app)
       .post('/api/subscriptions/checkout')
-      .set('Authorization', `Bearer ${token}`);
+      .set('Authorization', `Bearer ${clientSignup.body.token}`);
 
     expect(response.status).toBe(404);
+    await prisma.client.deleteMany({ where: { email: 'client-checkout-test@example.com' } });
   });
 
   it('rejects unauthenticated requests', async () => {
@@ -93,6 +106,7 @@ describe('POST /api/subscriptions/checkout', () => {
 
 describe('POST /api/subscriptions/webhook', () => {
   afterEach(async () => {
+    await prisma.client.deleteMany({ where: { email } });
     await prisma.worker.deleteMany({ where: { email } });
   });
 
@@ -101,8 +115,9 @@ describe('POST /api/subscriptions/webhook', () => {
       email,
       password: 'supersecret123',
       fullName: 'Subscription Worker',
-    phone: '+15555550052',
-  });
+      phone: '+15555550052',
+      role: 'WORKER',
+    });
     const workerUserId = signupResponse.body.user.id;
     const categoryId = await getPlumbingCategoryId();
     await request(app)
@@ -133,8 +148,9 @@ describe('POST /api/subscriptions/webhook', () => {
       email,
       password: 'supersecret123',
       fullName: 'Subscription Worker',
-    phone: '+15555550053',
-  });
+      phone: '+15555550053',
+      role: 'WORKER',
+    });
     const workerUserId = signupResponse.body.user.id;
     const categoryId = await getPlumbingCategoryId();
     await request(app)
@@ -171,8 +187,9 @@ describe('POST /api/subscriptions/webhook', () => {
       email,
       password: 'supersecret123',
       fullName: 'Subscription Worker',
-    phone: '+15555550054',
-  });
+      phone: '+15555550054',
+      role: 'WORKER',
+    });
     const workerUserId = signupResponse.body.user.id;
     const categoryId = await getPlumbingCategoryId();
     await request(app)
@@ -228,6 +245,7 @@ describe('POST /api/subscriptions/webhook', () => {
 
 describe('GET /api/subscriptions/me', () => {
   afterEach(async () => {
+    await prisma.client.deleteMany({ where: { email } });
     await prisma.worker.deleteMany({ where: { email } });
   });
 
@@ -236,8 +254,9 @@ describe('GET /api/subscriptions/me', () => {
       email,
       password: 'supersecret123',
       fullName: 'Subscription Worker',
-    phone: '+15555550055',
-  });
+      phone: '+15555550055',
+      role: 'WORKER',
+    });
     const token = signupResponse.body.token;
     const categoryId = await getPlumbingCategoryId();
     await request(app)
@@ -254,17 +273,19 @@ describe('GET /api/subscriptions/me', () => {
 
   it('rejects a user with no worker profile', async () => {
     const signupResponse = await request(app).post('/api/auth/signup').send({
-      email,
+      email: 'client-me-test@example.com',
       password: 'supersecret123',
-      fullName: 'Subscription Worker',
-    phone: '+15555550056',
-  });
+      fullName: 'Client Only',
+      phone: '+15555550098',
+      role: 'CLIENT',
+    });
 
     const response = await request(app)
       .get('/api/subscriptions/me')
       .set('Authorization', `Bearer ${signupResponse.body.token}`);
 
     expect(response.status).toBe(404);
+    await prisma.client.deleteMany({ where: { email: 'client-me-test@example.com' } });
   });
 
   it('rejects unauthenticated requests', async () => {
@@ -277,6 +298,7 @@ describe('GET /api/subscriptions/me', () => {
 describe('POST /api/subscriptions/webhook — invoices', () => {
   afterEach(async () => {
     await prisma.invoice.deleteMany({ where: { worker: { email } } });
+    await prisma.client.deleteMany({ where: { email } });
     await prisma.worker.deleteMany({ where: { email } });
   });
 
@@ -285,8 +307,9 @@ describe('POST /api/subscriptions/webhook — invoices', () => {
       email,
       password: 'supersecret123',
       fullName: 'Subscription Worker',
-    phone: '+15555550057',
-  });
+      phone: '+15555550057',
+      role: 'WORKER',
+    });
     const workerUserId = signupResponse.body.user.id;
     const categoryId = await getPlumbingCategoryId();
     await request(app)
@@ -325,8 +348,9 @@ describe('POST /api/subscriptions/webhook — invoices', () => {
       email,
       password: 'supersecret123',
       fullName: 'Subscription Worker',
-    phone: '+15555550058',
-  });
+      phone: '+15555550058',
+      role: 'WORKER',
+    });
     const workerUserId = signupResponse.body.user.id;
     const categoryId = await getPlumbingCategoryId();
     await request(app)
@@ -364,8 +388,9 @@ describe('POST /api/subscriptions/webhook — invoices', () => {
       email,
       password: 'supersecret123',
       fullName: 'Subscription Worker',
-    phone: '+15555550059',
-  });
+      phone: '+15555550059',
+      role: 'WORKER',
+    });
     const workerUserId = signupResponse.body.user.id;
     const categoryId = await getPlumbingCategoryId();
     await request(app)
@@ -397,14 +422,15 @@ describe('POST /api/subscriptions/webhook — invoices', () => {
 
     expect(response.status).toBe(200);
 
-    const invoices = await prisma.invoice.findMany({ where: { stripeInvoiceId: 'in_dup_test' } });
-    expect(invoices).toHaveLength(1);
+    const count = await prisma.invoice.count({ where: { stripeInvoiceId: 'in_dup_test' } });
+    expect(count).toBe(1);
   });
 });
 
 describe('GET /api/subscriptions/invoices', () => {
   afterEach(async () => {
     await prisma.invoice.deleteMany({ where: { worker: { email } } });
+    await prisma.client.deleteMany({ where: { email } });
     await prisma.worker.deleteMany({ where: { email } });
   });
 
@@ -413,8 +439,9 @@ describe('GET /api/subscriptions/invoices', () => {
       email,
       password: 'supersecret123',
       fullName: 'Subscription Worker',
-    phone: '+15555550060',
-  });
+      phone: '+15555550060',
+      role: 'WORKER',
+    });
     const token = signupResponse.body.token;
     const workerUserId = signupResponse.body.user.id;
     const categoryId = await getPlumbingCategoryId();
@@ -423,34 +450,12 @@ describe('GET /api/subscriptions/invoices', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
 
-    await prisma.worker.update({
-      where: { id: workerUserId },
-      data: { stripeSubscriptionId: 'sub_list_invoices_test', subscriptionStatus: 'ACTIVE' },
+    await prisma.invoice.createMany({
+      data: [
+        { workerId: workerUserId, stripeInvoiceId: 'in_list_1', amount: 5, status: 'PAID', createdAt: new Date('2026-01-01') },
+        { workerId: workerUserId, stripeInvoiceId: 'in_list_2', amount: 5, status: 'PAID', createdAt: new Date('2026-02-01') },
+      ],
     });
-
-    (stripeService.constructWebhookEvent as jest.Mock).mockReturnValueOnce({
-      type: 'invoice.paid',
-      data: {
-        object: { id: 'in_list_1', subscription: 'sub_list_invoices_test', amount_paid: 500, amount_due: 500 },
-      },
-    });
-    await request(app)
-      .post('/api/subscriptions/webhook')
-      .set('Stripe-Signature', 'test-signature')
-      .set('Content-Type', 'application/json')
-      .send(Buffer.from('{}'));
-
-    (stripeService.constructWebhookEvent as jest.Mock).mockReturnValueOnce({
-      type: 'invoice.paid',
-      data: {
-        object: { id: 'in_list_2', subscription: 'sub_list_invoices_test', amount_paid: 500, amount_due: 500 },
-      },
-    });
-    await request(app)
-      .post('/api/subscriptions/webhook')
-      .set('Stripe-Signature', 'test-signature')
-      .set('Content-Type', 'application/json')
-      .send(Buffer.from('{}'));
 
     const response = await request(app)
       .get('/api/subscriptions/invoices')
@@ -458,8 +463,8 @@ describe('GET /api/subscriptions/invoices', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.invoices).toHaveLength(2);
-    expect(response.body.page).toBe(1);
-    expect(response.body.limit).toBe(20);
+    expect(response.body.invoices[0].stripeInvoiceId).toBe('in_list_2');
+    expect(response.body.invoices[1].stripeInvoiceId).toBe('in_list_1');
   });
 
   it('returns an empty list for a worker with no invoices', async () => {
@@ -467,8 +472,9 @@ describe('GET /api/subscriptions/invoices', () => {
       email,
       password: 'supersecret123',
       fullName: 'Subscription Worker',
-    phone: '+15555550061',
-  });
+      phone: '+15555550061',
+      role: 'WORKER',
+    });
     const token = signupResponse.body.token;
     const categoryId = await getPlumbingCategoryId();
     await request(app)
@@ -486,22 +492,26 @@ describe('GET /api/subscriptions/invoices', () => {
 
   it('rejects a user with no worker profile', async () => {
     const signupResponse = await request(app).post('/api/auth/signup').send({
-      email,
+      email: 'client-invoices-test@example.com',
       password: 'supersecret123',
-      fullName: 'Subscription Worker',
-    phone: '+15555550062',
-  });
+      fullName: 'Client Only',
+      phone: '+15555550097',
+      role: 'CLIENT',
+    });
 
     const response = await request(app)
       .get('/api/subscriptions/invoices')
       .set('Authorization', `Bearer ${signupResponse.body.token}`);
 
     expect(response.status).toBe(404);
+    await prisma.client.deleteMany({ where: { email: 'client-invoices-test@example.com' } });
   });
 });
 
 describe('POST /api/subscriptions/cancel', () => {
   afterEach(async () => {
+    await prisma.client.deleteMany({ where: { email: { contains: 'test' } } });
+    await prisma.client.deleteMany({ where: { email } });
     await prisma.worker.deleteMany({ where: { email } });
   });
 
@@ -510,8 +520,9 @@ describe('POST /api/subscriptions/cancel', () => {
       email,
       password: 'supersecret123',
       fullName: 'Subscription Worker',
-    phone: '+15555550063',
-  });
+      phone: '+15555550063',
+      role: 'WORKER',
+    });
     const token = signupResponse.body.token;
     const workerUserId = signupResponse.body.user.id;
     const categoryId = await getPlumbingCategoryId();
@@ -538,8 +549,9 @@ describe('POST /api/subscriptions/cancel', () => {
       email,
       password: 'supersecret123',
       fullName: 'Subscription Worker',
-    phone: '+15555550064',
-  });
+      phone: '+15555550064',
+      role: 'WORKER',
+    });
     const token = signupResponse.body.token;
     const categoryId = await getPlumbingCategoryId();
     await request(app)
@@ -556,10 +568,11 @@ describe('POST /api/subscriptions/cancel', () => {
 
   it('rejects a user with no worker profile', async () => {
     const signupResponse = await request(app).post('/api/auth/signup').send({
-      email,
+      email: 'client-cancel-test@example.com',
       password: 'supersecret123',
-      fullName: 'Subscription Worker',
-      phone: '+15555550065',
+      fullName: 'Client Only',
+      phone: '+15555550096',
+      role: 'CLIENT',
     });
 
     const response = await request(app)
@@ -567,11 +580,13 @@ describe('POST /api/subscriptions/cancel', () => {
       .set('Authorization', `Bearer ${signupResponse.body.token}`);
 
     expect(response.status).toBe(404);
+    await prisma.client.deleteMany({ where: { email: 'client-cancel-test@example.com' } });
   });
 });
 
 describe('POST /api/subscriptions/mock-trial', () => {
   afterEach(async () => {
+    await prisma.client.deleteMany({ where: { email } });
     await prisma.worker.deleteMany({ where: { email } });
   });
 
@@ -580,9 +595,15 @@ describe('POST /api/subscriptions/mock-trial', () => {
       email,
       password: 'supersecret123',
       fullName: 'Subscription Worker Trial',
-      phone: '+15555550088',
+      phone: '+15555550065',
+      role: 'WORKER',
     });
     const token = signupResponse.body.token;
+    const categoryId = await getPlumbingCategoryId();
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
 
     const response = await request(app)
       .post('/api/subscriptions/mock-trial')
