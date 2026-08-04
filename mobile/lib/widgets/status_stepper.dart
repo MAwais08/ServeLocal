@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 
 import '../models/models.dart';
 import '../theme.dart';
+import 'motion.dart';
 
 /// Horizontal 4-stage booking-lifecycle tracker: Requested / Confirmed /
 /// In Progress / Done. Only meaningful for bookings on the normal happy
@@ -46,9 +48,10 @@ class SLStatusStepper extends StatelessWidget {
   }
 
   Widget _dot(BuildContext context, int i) {
-    final done = i < currentStage;
-    final active = i == currentStage;
-    return Container(
+    final isFinalStage = currentStage >= 3;
+    final done = i < currentStage || (isFinalStage && i == currentStage);
+    final active = i == currentStage && !isFinalStage;
+    final dot = Container(
       width: 11,
       height: 11,
       decoration: BoxDecoration(
@@ -56,6 +59,11 @@ class SLStatusStepper extends StatelessWidget {
         color: (done || active) ? SL.teal : SL.border,
       ),
     );
+    if (!active) return dot;
+    return dot
+        .animate(onPlay: (c) => c.repeat(reverse: true))
+        .scaleXY(begin: 1, end: 1.6, duration: slMotion(context, 700.ms), curve: Curves.easeInOut)
+        .fade(begin: 1, end: .35, duration: slMotion(context, 700.ms));
   }
 
   Widget _line(bool done) => Expanded(

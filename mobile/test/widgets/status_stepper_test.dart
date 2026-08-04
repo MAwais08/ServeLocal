@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:servlocal/data/mock_data.dart';
 import 'package:servlocal/models/models.dart';
@@ -74,6 +75,23 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 10)); // Allow flutter_animate's kickoff timer to fire
 
+    expect(find.text('Requested'), findsOneWidget);
+    expect(find.text('Confirmed'), findsOneWidget);
+    expect(find.text('In Progress'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
+  });
+
+  testWidgets('SLStatusStepper at final stage (3) does not pulse the Done dot', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: SLStatusStepper(currentStage: 3)),
+      ),
+    );
+
+    // At stage 3 (Done), there should be no Animate widgets (the final dot should not animate)
+    expect(find.byType(Animate), findsNothing);
+
+    // But all labels should still render
     expect(find.text('Requested'), findsOneWidget);
     expect(find.text('Confirmed'), findsOneWidget);
     expect(find.text('In Progress'), findsOneWidget);
