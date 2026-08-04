@@ -53,4 +53,24 @@ void main() {
     // Verify bottom sheet closes and list is updated
     expect(find.text('Filter Professionals'), findsNothing);
   });
+
+  testWidgets('tapping a gig card favorite heart toggles CatalogController', (tester) async {
+    // The gig list exceeds the default 800x600 test surface, and the
+    // sliver-backed ListView only inflates elements near the viewport — so
+    // the not-yet-favourited gig cards (further down the mock list) never
+    // enter the element tree without a taller surface.
+    await tester.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(_buildExploreTestWidget());
+    await tester.pumpAndSettle();
+
+    final heart = find.byIcon(Icons.favorite_border_rounded);
+    expect(heart, findsWidgets);
+
+    await tester.tap(heart.first);
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.byIcon(Icons.favorite_rounded), findsWidgets);
+  });
 }

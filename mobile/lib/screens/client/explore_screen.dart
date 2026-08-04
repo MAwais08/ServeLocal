@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/mock_data.dart';
@@ -9,6 +10,8 @@ import '../../services/mock_services.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/gig_photo_card.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/nav_bars.dart';
 import '../../widgets/sl_text_field.dart';
 
@@ -211,17 +214,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Widget _gigsSkeletons() {
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 10, 22, 110),
-      children: [
-        for (int i = 0; i < 3; i++) ...[
-          Container(
-            height: 120,
-            decoration: BoxDecoration(
-              color: SL.bgSubtle,
-              borderRadius: BorderRadius.circular(16),
-            ),
-          ),
-          const SizedBox(height: 14),
-        ],
+      children: const [
+        SLSkeletonCard(),
+        SizedBox(height: 14),
+        SLSkeletonCard(),
+        SizedBox(height: 14),
+        SLSkeletonCard(),
       ],
     );
   }
@@ -244,27 +242,32 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           ? _gigsSkeletons()
                           : (_gigsResults.isEmpty
                               ? _empty()
-                              : ListView(
-                                  padding: const EdgeInsets.fromLTRB(22, 10, 22, 110),
-                                  children: [
-                                    Text.rich(
-                                      TextSpan(children: [
-                                        TextSpan(
-                                            text: '${_gigsResults.length} service gig${_gigsResults.length == 1 ? '' : 's'}',
-                                            style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.ink)),
-                                        const TextSpan(text: ' available near you'),
-                                      ]),
-                                      style: SL.manrope(12.5, color: SL.muted),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    for (final gig in _gigsResults) ...[
-                                      _GigCard(
-                                        gig: gig,
-                                        onTapDetail: () => showGigDetailSheet(context, gig),
+                              : RefreshIndicator(
+                                  color: SL.teal,
+                                  onRefresh: () => context.read<GigController>().loadBrowseGigs(),
+                                  child: ListView(
+                                    padding: const EdgeInsets.fromLTRB(22, 10, 22, 110),
+                                    children: [
+                                      Text.rich(
+                                        TextSpan(children: [
+                                          TextSpan(
+                                              text: '${_gigsResults.length} service gig${_gigsResults.length == 1 ? '' : 's'}',
+                                              style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.ink)),
+                                          const TextSpan(text: ' available near you'),
+                                        ]),
+                                        style: SL.manrope(12.5, color: SL.muted),
                                       ),
-                                      const SizedBox(height: 14),
+                                      const SizedBox(height: 10),
+                                      for (var i = 0; i < _gigsResults.length; i++) ...[
+                                        _GigCard(
+                                          gig: _gigsResults[i],
+                                          onTapDetail: () => showGigDetailSheet(context, _gigsResults[i]),
+                                          animationIndex: i,
+                                        ),
+                                        const SizedBox(height: 14),
+                                      ],
                                     ],
-                                  ],
+                                  ),
                                 )))
                       : MyBookingsList(tab: _bookingsTab),
                 ),
@@ -1031,135 +1034,117 @@ class _ExploreScreenState extends State<ExploreScreen> {
 }
 
 class _GigCard extends StatelessWidget {
-  const _GigCard({required this.gig, required this.onTapDetail});
+  const _GigCard({required this.gig, required this.onTapDetail, this.animationIndex = 0});
   final ServiceGig gig;
   final VoidCallback onTapDetail;
+  final int animationIndex;
+
+  Pro get _pro => Pro(
+        id: gig.workerId,
+        name: gig.workerName,
+        initials: gig.workerAvatar,
+        gradient: SL.avatarTeal,
+        trade: gig.category,
+        rating: gig.workerRating.toString(),
+        reviews: '${gig.reviewCount} reviews',
+        distance: '2.5 mi',
+        response: gig.turnaround,
+        price: gig.price,
+        bio: gig.workerBio,
+      );
 
   @override
   Widget build(BuildContext context) {
-    return SLCard(
-      radius: 18,
-      shadow: SL.cardShadowLg,
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: gig.photos.isEmpty
-                ? const SLPhotoPlaceholder(height: 120, radius: 14)
-                : Image.memory(gig.photos.first, height: 120, width: double.infinity, fit: BoxFit.cover),
+    final catalog = context.watch<CatalogController>();
+    final pro = _pro;
+    final isFavourite = catalog.isFavourite(pro);
+
+    return SLGigPhotoCard(
+      animationIndex: animationIndex,
+      categoryLabel: gig.category,
+      title: gig.title,
+      descriptionText: gig.description,
+      onTitleTap: onTapDetail,
+      photoUrl: gig.photoUrls.isNotEmpty ? gig.photoUrls.first : null,
+      trailingPhotoControl: GestureDetector(
+        onTap: () {
+          HapticFeedback.lightImpact();
+          context.read<CatalogController>().toggleFavourite(pro);
+        },
+        child: Container(
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: Colors.white.withValues(alpha: .92), shape: BoxShape.circle),
+          child: Icon(
+            isFavourite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+            size: 16,
+            color: isFavourite ? SL.heart : SL.hint,
           ),
-          const SizedBox(height: 12),
-          Row(
+        )
+            .animate(target: isFavourite ? 1 : 0)
+            .scaleXY(begin: 1, end: 1.25, duration: slMotion(context, 350.ms), curve: Curves.elasticOut),
+      ),
+      infoRow: Row(
+        children: [
+          Stack(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                decoration: BoxDecoration(
-                  color: SL.teal.withValues(alpha: .1),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.build_circle_outlined, size: 13, color: SL.tealDeep),
-                    const SizedBox(width: 5),
-                    Text(gig.category,
-                        style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.tealDeep)),
-                  ],
-                ),
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(gradient: SL.avatarTeal, shape: BoxShape.circle),
+                child: Text(gig.workerAvatar, style: SL.sora(13, weight: FontWeight.w800, color: Colors.white)),
               ),
-              const Spacer(),
-              Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: gig.price, style: SL.sora(17, weight: FontWeight.w800, color: SL.teal)),
-                  TextSpan(text: ' ${gig.priceType.toLowerCase()}', style: SL.manrope(11, color: SL.muted)),
-                ]),
+              Positioned(
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(
+                    color: SL.greenBright,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          GestureDetector(
-            onTap: onTapDetail,
-            child: Text(
-              gig.title,
-              style: SL.sora(15.5, weight: FontWeight.w800, color: SL.ink),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(gig.workerName,
+                          style: SL.manrope(13, weight: FontWeight.w800), overflow: TextOverflow.ellipsis),
+                    ),
+                    const SizedBox(width: 4),
+                    const SLVerifiedIcon(),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    const Icon(Icons.star_rounded, size: 14, color: SL.amber),
+                    const SizedBox(width: 3),
+                    Text('${gig.workerRating} (${gig.reviewCount})',
+                        style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.ink)),
+                    const SizedBox(width: 8),
+                    Text('·  ${gig.turnaround}', style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.teal)),
+                  ],
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            gig.description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: SL.manrope(12.5, color: SL.body, height: 1.45),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Stack(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      gradient: SL.avatarTeal,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(gig.workerAvatar,
-                        style: SL.sora(13, weight: FontWeight.w800, color: Colors.white)),
-                  ),
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: Container(
-                      width: 11,
-                      height: 11,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF4CAF50),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(gig.workerName,
-                              style: SL.manrope(13, weight: FontWeight.w800),
-                              overflow: TextOverflow.ellipsis),
-                        ),
-                        const SizedBox(width: 4),
-                        const SLVerifiedIcon(),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        const Icon(Icons.star_rounded, size: 14, color: SL.amber),
-                        const SizedBox(width: 3),
-                        Text(
-                          '${gig.workerRating} (${gig.reviewCount})',
-                          style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.ink),
-                        ),
-                        const SizedBox(width: 8),
-                        Text('·  ${gig.turnaround}',
-                            style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.teal)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        ],
+      ),
+      footer: Column(
+        children: [
           if (gig.whatsIncluded.isNotEmpty) ...[
-            const SizedBox(height: 12),
             Wrap(
               spacing: 6,
               runSpacing: 6,
@@ -1182,10 +1167,8 @@ class _GigCard extends StatelessWidget {
                 );
               }).toList(),
             ),
+            const SizedBox(height: 12),
           ],
-          const SizedBox(height: 14),
-          const Divider(height: 1, color: SL.divider),
-          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -1193,19 +1176,7 @@ class _GigCard extends StatelessWidget {
                 child: GestureDetector(
                   onTap: () {
                     final bookingCtl = context.read<BookingController>();
-                    bookingCtl.startFor(Pro(
-                      id: gig.workerId,
-                      name: gig.workerName,
-                      initials: gig.workerAvatar,
-                      gradient: SL.avatarTeal,
-                      trade: gig.category,
-                      rating: gig.workerRating.toString(),
-                      reviews: '${gig.reviewCount} reviews',
-                      distance: '2.5 mi',
-                      response: gig.turnaround,
-                      price: gig.price,
-                      bio: gig.workerBio,
-                    ));
+                    bookingCtl.startFor(pro);
                     bookingCtl.update((d) {
                       d.issueType = gig.title;
                       d.description = gig.description;
@@ -1251,25 +1222,9 @@ class _GigCard extends StatelessWidget {
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.article_outlined, size: 15, color: SL.ink),
-                        const SizedBox(width: 6),
-                        Text('View Details', style: SL.sora(12.5, color: SL.ink)),
-                      ],
+                      children: [Text('View Details', style: SL.sora(12.5, color: SL.ink))],
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: () => Navigator.pushNamed(context, Routes.messages),
-                child: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: SL.teal.withValues(alpha: .1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: SL.teal),
                 ),
               ),
             ],
