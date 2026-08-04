@@ -59,10 +59,12 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
       if (val is num) totalEarnings += val.toDouble();
     }
 
-    if (_lastCompletedCount != -1 && completed.length > _lastCompletedCount) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _confettiController.play());
+    if (controller.hasLoadedBookings) {
+      if (_lastCompletedCount != -1 && completed.length > _lastCompletedCount) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _confettiController.play());
+      }
+      _lastCompletedCount = completed.length;
     }
-    _lastCompletedCount = completed.length;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
