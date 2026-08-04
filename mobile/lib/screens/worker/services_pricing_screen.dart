@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
@@ -7,6 +8,8 @@ import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/gig_photo_card.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/nav_bars.dart';
 
 enum WorkerGigsTab { listedGigs, bookingRequests }
@@ -133,6 +136,8 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                       child: _headerTabButton(
                         title: 'Client Bookings',
                         isSelected: _currentTab == WorkerGigsTab.bookingRequests,
+                        badge: pendingCount > 0 ? '$pendingCount' : null,
+                        pulseBadge: pendingCount > 0,
                         onTap: () => setState(() => _currentTab = WorkerGigsTab.bookingRequests),
                       ),
                     ),
@@ -189,6 +194,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
     required bool isSelected,
     String? badge,
     bool isBadgeMint = false,
+    bool pulseBadge = false,
     required VoidCallback onTap,
   }) {
     return GestureDetector(
@@ -214,21 +220,27 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
             ),
             if (badge != null) ...[
               const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? (isBadgeMint ? const Color(0xFFE0F2F1) : SL.bgSubtle)
-                      : Colors.white.withValues(alpha: .25),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Text(
-                  badge,
-                  style: SL.manrope(10.5,
-                      weight: FontWeight.w800,
-                      color: isSelected ? (isBadgeMint ? SL.tealDeep : SL.body) : Colors.white),
-                ),
-              ),
+              Builder(builder: (context) {
+                final chip = Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? (isBadgeMint ? const Color(0xFFE0F2F1) : SL.bgSubtle)
+                        : Colors.white.withValues(alpha: .25),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    badge,
+                    style: SL.manrope(10.5,
+                        weight: FontWeight.w800,
+                        color: isSelected ? (isBadgeMint ? SL.tealDeep : SL.body) : Colors.white),
+                  ),
+                );
+                if (!pulseBadge) return chip;
+                return chip
+                    .animate(onPlay: (c) => c.repeat(reverse: true))
+                    .scaleXY(begin: 1, end: 1.15, duration: slMotion(context, 700.ms));
+              }),
             ],
           ],
         ),
@@ -355,80 +367,79 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
     );
   }
 
-  // --- WORKER GIG CARD (CLEAN WITH BOOKINGS & VIEW DETAILS BUTTONS ONLY!) ---
   Widget _buildWorkerGigCard(ServiceGig gig, int index, List<Booking> allBookings) {
     final gigBookingsCount = allBookings
         .where((b) => b.service.toLowerCase().contains(gig.category.toLowerCase()) || b.service == gig.title)
         .length;
 
-    return SLCard(
-      radius: 18,
-      shadow: SL.cardShadowLg,
-      padding: const EdgeInsets.all(16),
-      child: Column(
+    return SLGigPhotoCard(
+      animationIndex: index,
+      categoryLabel: gig.category,
+      title: gig.title,
+      descriptionText: gig.description,
+      photoUrl: gig.photoUrls.isNotEmpty ? gig.photoUrls.first : null,
+      onTitleTap: () async {
+        final deleted = await Navigator.pushNamed(context, Routes.workerGigDetail, arguments: gig);
+        if (deleted == true) {
+          setState(() => _myGigs.removeAt(index));
+        } else {
+          setState(() {});
+        }
+      },
+      trailingPhotoControl: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .92), borderRadius: BorderRadius.circular(99)),
+        child: Transform.scale(
+          scale: 0.85,
+          child: Switch.adaptive(
+            value: gig.isActive,
+            activeThumbColor: SL.teal,
+            onChanged: (val) async {
+              HapticFeedback.lightImpact();
+              setState(() => gig.isActive = val);
+              if (gig.id.isNotEmpty) {
+                try {
+                  await context.read<GigController>().setGigActive(gig, val);
+                } catch (_) {}
+              }
+              if (mounted) slSnack(context, gig.isActive ? 'Gig activated' : 'Gig paused');
+            },
+          ),
+        ),
+      ),
+      infoRow: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. TOP ROW: Category badge & Price tag
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: SL.teal.withValues(alpha: .1),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Text(gig.category,
-                    style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.tealDeep)),
-              ),
-              const Spacer(),
-              Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: gig.price, style: SL.sora(16.5, weight: FontWeight.w800, color: SL.teal)),
-                  TextSpan(text: ' ${gig.priceType.toLowerCase()}', style: SL.manrope(11, color: SL.muted)),
-                ]),
-              ),
-            ],
+          Text.rich(
+            TextSpan(children: [
+              TextSpan(text: gig.price, style: SL.sora(16.5, weight: FontWeight.w800, color: SL.teal)),
+              TextSpan(
+                  text: ' ${gig.priceType.toLowerCase()} · ${gig.turnaround}',
+                  style: SL.manrope(11, color: SL.muted)),
+            ]),
           ),
-          const SizedBox(height: 10),
-
-          // 2. TITLE
-          Text(gig.title, style: SL.sora(15, weight: FontWeight.w800, color: SL.ink)),
-          const SizedBox(height: 4),
-
-          // 3. DESCRIPTION
-          Text(gig.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: SL.manrope(12.5, color: SL.body)),
-          const SizedBox(height: 10),
-
-          // 4. TURNAROUND & ACTIVE TOGGLE ROW
+          const SizedBox(height: 8),
           Row(
             children: [
-              const Icon(Icons.schedule_rounded, size: 13, color: SL.teal),
+              const Icon(Icons.visibility_outlined, size: 13, color: SL.muted),
               const SizedBox(width: 4),
-              Text(gig.turnaround, style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.teal)),
-              const Spacer(),
-              Switch.adaptive(
-                value: gig.isActive,
-                activeThumbColor: SL.teal,
-                onChanged: (val) async {
-                  setState(() {
-                    gig.isActive = val;
-                  });
-                  if (gig.id.isNotEmpty) {
-                    try {
-                      await context.read<GigController>().setGigActive(gig, val);
-                    } catch (_) {}
-                  }
-                  if (mounted) {
-                    slSnack(context, gig.isActive ? 'Gig activated' : 'Gig paused');
-                  }
-                },
-              ),
+              Text('${gig.viewsCount} views', style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w700)),
+              const SizedBox(width: 10),
+              const Icon(Icons.event_available_outlined, size: 13, color: SL.muted),
+              const SizedBox(width: 4),
+              Text('$gigBookingsCount bookings', style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w700)),
+              const SizedBox(width: 10),
+              const Icon(Icons.star_rounded, size: 13, color: SL.amber),
+              const SizedBox(width: 3),
+              Text('${gig.workerRating} (${gig.reviewCount})',
+                  style: SL.manrope(11.5, color: SL.ink, weight: FontWeight.w700)),
             ],
           ),
-
-          // 5. WHAT'S INCLUDED CHIPS
+        ],
+      ),
+      footer: Column(
+        children: [
           if (gig.whatsIncluded.isNotEmpty) ...[
-            const SizedBox(height: 10),
             Wrap(
               spacing: 6,
               runSpacing: 6,
@@ -451,33 +462,22 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                 );
               }).toList(),
             ),
+            const SizedBox(height: 12),
           ],
-          const SizedBox(height: 14),
-          const Divider(height: 1, color: SL.divider),
-          const SizedBox(height: 12),
-
-          // 6. BOTTOM ACTION BUTTONS: BOOKINGS & VIEW DETAILS ONLY (EDIT/DELETE INSIDE VIEW DETAILS PAGE!)
           Row(
             children: [
-              // BOOKINGS BUTTON (Flex 5)
               Expanded(
                 flex: 5,
                 child: GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _filteredGigTitle = gig.title;
-                      _currentTab = WorkerGigsTab.bookingRequests;
-                      _selectedBookingFilter = BookingFilterStatus.all;
-                    });
-                  },
+                  onTap: () => setState(() {
+                    _filteredGigTitle = gig.title;
+                    _currentTab = WorkerGigsTab.bookingRequests;
+                    _selectedBookingFilter = BookingFilterStatus.all;
+                  }),
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 11),
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: SL.teal,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: SL.cardShadow,
-                    ),
+                    decoration: BoxDecoration(color: SL.teal, borderRadius: BorderRadius.circular(12), boxShadow: SL.cardShadow),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -490,8 +490,6 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-
-              // VIEW DETAILS BUTTON (Flex 5) — NAVIGATES TO DEDICATED NEW PAGE!
               Expanded(
                 flex: 5,
                 child: GestureDetector(
@@ -506,11 +504,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 11),
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      border: Border.all(color: SL.border, width: 1.4),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    decoration: BoxDecoration(color: Colors.white, border: Border.all(color: SL.border, width: 1.4), borderRadius: BorderRadius.circular(12)),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
