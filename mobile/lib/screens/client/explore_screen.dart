@@ -1227,6 +1227,18 @@ class _GigCard extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => Navigator.pushNamed(context, Routes.messages),
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: SL.teal.withValues(alpha: .1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: SL.teal),
+                ),
+              ),
             ],
           ),
         ],
