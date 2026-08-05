@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../utils/image_pick.dart';
 import '../../widgets/common.dart';
+import '../../widgets/gig_photo_card.dart';
 import '../../widgets/sl_text_field.dart';
 
 /// Worker — Create or Edit Service Gig Screen with 4 Step-Wise Sections & Strict Validation.
@@ -826,18 +827,26 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: const BoxDecoration(color: Color(0xFFE0F2F1), shape: BoxShape.circle),
-                    child: const Icon(Icons.photo_library_rounded, size: 16, color: SL.tealDeep),
-                  ),
-                  const SizedBox(width: 8),
-                  Text('Step 4 · Photos & Portfolio',
-                      style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
-                ],
+              Flexible(
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: const BoxDecoration(color: Color(0xFFE0F2F1), shape: BoxShape.circle),
+                      child: const Icon(Icons.photo_library_rounded, size: 16, color: SL.tealDeep),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Step 4 · Photos & Portfolio',
+                        style: SL.sora(14, weight: FontWeight.w800, color: SL.ink),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
@@ -846,7 +855,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                 ),
                 child: Text(
                   '${_photos.length}/3 Photos (1 min)',
-                  style: SL.sora(11,
+                  style: SL.sora(10.5,
                       weight: FontWeight.w800,
                       color: _photos.isEmpty ? SL.redDark : SL.tealDeep),
                 ),
@@ -943,6 +952,61 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                   ),
                 ),
             ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              const Icon(Icons.remove_red_eye_rounded, size: 16, color: SL.teal),
+              const SizedBox(width: 6),
+              Text('Live Marketplace Card Preview', style: SL.sora(13, weight: FontWeight.w800, color: SL.ink)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SLGigPhotoCard(
+            categoryLabel: _category,
+            title: _titleCtl.text.trim().isEmpty ? 'Your Gig Title Here' : _titleCtl.text.trim(),
+            descriptionText: _descCtl.text.trim().isEmpty ? 'Professional service description.' : _descCtl.text.trim(),
+            photoUrl: null,
+            infoRow: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(
+                        text: '\$${_priceCtl.text.trim().isEmpty ? '0' : _priceCtl.text.trim()}',
+                        style: SL.sora(16.5, weight: FontWeight.w800, color: SL.teal)),
+                    TextSpan(
+                        text: ' ${_priceType.toLowerCase()} · $_turnaround',
+                        style: SL.manrope(11, color: SL.muted)),
+                  ]),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(Icons.visibility_outlined, size: 13, color: SL.muted),
+                    const SizedBox(width: 4),
+                    Text('0 views', style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w700)),
+                    const SizedBox(width: 10),
+                    const Icon(Icons.event_available_outlined, size: 13, color: SL.muted),
+                    const SizedBox(width: 4),
+                    Text('0 bookings', style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w700)),
+                    const SizedBox(width: 10),
+                    const Icon(Icons.star_rounded, size: 13, color: SL.amber),
+                    const SizedBox(width: 3),
+                    Text('5.0 (0)', style: SL.manrope(11.5, color: SL.ink, weight: FontWeight.w700)),
+                  ],
+                ),
+              ],
+            ),
+            footer: SizedBox(
+              width: double.infinity,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: SL.teal, borderRadius: BorderRadius.circular(12)),
+                child: Text('Book Service', style: SL.sora(12.5, color: Colors.white, weight: FontWeight.w800)),
+              ),
+            ),
           ),
         ],
       ),

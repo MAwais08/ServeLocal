@@ -251,4 +251,46 @@ void main() {
 
     expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
   });
+
+  testWidgets('renders Live Marketplace Card Preview box on Step 4', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final fakeGigService = _RecordingGigService();
+    final gigController = GigController(gigService: fakeGigService, catalogService: _FakeCatalogService());
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<GigController>.value(
+        value: gigController,
+        child: const MaterialApp(
+          home: CreateGigScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Step 1: Title
+    await tester.enterText(find.byType(TextFormField).first, 'Emergency Pipe Leak & Burst Repair');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next: Pricing & Turnaround →'));
+    await tester.pumpAndSettle();
+
+    // Step 2: Price
+    await tester.enterText(find.byType(TextFormField).first, '95');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next: Description & Checklist →'));
+    await tester.pumpAndSettle();
+
+    // Step 3: Description
+    await tester.enterText(find.byType(TextFormField).first, 'Fixing leaks fast and cleanly with 90-day workmanship guarantee.');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next: Photos & Portfolio →'));
+    await tester.pumpAndSettle();
+
+    // Step 4 verification
+    expect(find.text('Live Marketplace Card Preview'), findsOneWidget);
+    expect(find.text('0 views'), findsOneWidget);
+    expect(find.text('0 bookings'), findsOneWidget);
+    expect(find.text('Book Service'), findsOneWidget);
+  });
 }
