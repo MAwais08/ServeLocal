@@ -414,25 +414,41 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
             TextSpan(children: [
               TextSpan(text: gig.price, style: SL.sora(16.5, weight: FontWeight.w800, color: SL.teal)),
               TextSpan(
-                  text: ' ${gig.priceType.toLowerCase()} · ${gig.turnaround}',
+                  text: ' ${gig.priceType.isEmpty ? 'flat rate' : gig.priceType.toLowerCase()} · ${gig.turnaround}',
                   style: SL.manrope(11, color: SL.muted)),
             ]),
           ),
           const SizedBox(height: 8),
-          Row(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 4,
             children: [
-              const Icon(Icons.visibility_outlined, size: 13, color: SL.muted),
-              const SizedBox(width: 4),
-              Text('${gig.viewsCount} views', style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w700)),
-              const SizedBox(width: 10),
-              const Icon(Icons.event_available_outlined, size: 13, color: SL.muted),
-              const SizedBox(width: 4),
-              Text('$gigBookingsCount bookings', style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w700)),
-              const SizedBox(width: 10),
-              const Icon(Icons.star_rounded, size: 13, color: SL.amber),
-              const SizedBox(width: 3),
-              Text('${gig.workerRating} (${gig.reviewCount})',
-                  style: SL.manrope(11.5, color: SL.ink, weight: FontWeight.w700)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.visibility_outlined, size: 13, color: SL.muted),
+                  const SizedBox(width: 4),
+                  Text('${gig.viewsCount} views', style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w700)),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.event_available_outlined, size: 13, color: SL.muted),
+                  const SizedBox(width: 4),
+                  Text('$gigBookingsCount bookings', style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w700)),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.star_rounded, size: 13, color: SL.amber),
+                  const SizedBox(width: 3),
+                  Text('${gig.workerRating} (${gig.reviewCount})',
+                      style: SL.manrope(11.5, color: SL.ink, weight: FontWeight.w700)),
+                ],
+              ),
             ],
           ),
         ],

@@ -1134,7 +1134,7 @@ class _GigCard extends StatelessWidget {
                     Text('${gig.workerRating} (${gig.reviewCount})',
                         style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.ink)),
                     const SizedBox(width: 8),
-                    Text('·  ${gig.turnaround}', style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.teal)),
+                    Text('·  ${gig.price} · ${gig.turnaround}', style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.teal)),
                   ],
                 ),
               ],
