@@ -223,7 +223,6 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
     );
   }
 
-  // ignore: unused_element
   bool _validateCurrentStep() {
     switch (_currentStep) {
       case 0:
@@ -894,6 +893,63 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
     }
   }
 
+  Widget _buildBottomDock() {
+    final isEditing = _existingGig != null;
+    final isLastStep = _currentStep == 3;
+    final nextStepName = _currentStep < 3 ? _stepTitles[_currentStep + 1] : '';
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x0C082C34),
+            blurRadius: 16,
+            offset: Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            if (_currentStep > 0) ...[
+              Expanded(
+                flex: 4,
+                child: SLSecondaryButton(
+                  'Back',
+                  onTap: _isSaving ? null : () => setState(() => _currentStep--),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              flex: 6,
+              child: SLPrimaryButton(
+                isLastStep
+                    ? (isEditing ? 'Save Gig Changes' : 'Publish Service Gig')
+                    : 'Next: $nextStepName →',
+                onTap: _isSaving
+                    ? null
+                    : () {
+                        if (isLastStep) {
+                          _save();
+                        } else {
+                          if (_validateCurrentStep()) {
+                            setState(() => _currentStep++);
+                          }
+                        }
+                      },
+                loading: isLastStep && _isSaving,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isEditing = _existingGig != null;
@@ -938,16 +994,11 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                         child: _buildCurrentStep(),
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    SLPrimaryButton(
-                      isEditing ? 'Save Gig Changes' : 'Publish Service Gig',
-                      onTap: _isSaving ? null : _save,
-                      loading: _isSaving,
-                    ),
                   ],
                 ),
               ),
             ),
+            _buildBottomDock(),
           ],
         ),
       ),

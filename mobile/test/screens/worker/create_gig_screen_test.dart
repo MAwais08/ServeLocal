@@ -11,8 +11,7 @@ import 'package:servlocal/services/gig_service.dart';
 import 'package:servlocal/state/app_state.dart';
 
 // Minimal valid 1x1 transparent PNG, used so Image.memory can decode the
-// fixture photo without throwing during the widget test (avoids polluting
-// the test run with an unrelated "invalid image data" exception).
+// fixture photo without throwing during the widget test.
 final Uint8List _validPngBytes = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
 );
@@ -66,12 +65,120 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Step 1 of 4 · Category & Title'), findsOneWidget);
+    expect(find.text('Back'), findsNothing);
+    expect(find.text('Next: Pricing & Turnaround →'), findsOneWidget);
+  });
+
+  testWidgets('navigates forward through wizard steps with Next button when fields are valid', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final fakeGigService = _RecordingGigService();
+    final gigController = GigController(gigService: fakeGigService, catalogService: _FakeCatalogService());
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<GigController>.value(
+        value: gigController,
+        child: const MaterialApp(
+          home: CreateGigScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Step 1: Title input
+    await tester.enterText(find.byType(TextFormField).first, 'Emergency Pipe Leak & Burst Repair');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Next: Pricing & Turnaround →'));
+    await tester.pumpAndSettle();
+
+    // Verify Step 2
+    expect(find.text('Step 2 of 4 · Pricing & Turnaround'), findsOneWidget);
+    expect(find.text('Back'), findsOneWidget);
+
+    // Step 2: Price input
+    await tester.enterText(find.byType(TextFormField).first, '95');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Next: Description & Checklist →'));
+    await tester.pumpAndSettle();
+
+    // Verify Step 3
+    expect(find.text('Step 3 of 4 · Description & Checklist'), findsOneWidget);
+
+    // Step 3: Description input
+    await tester.enterText(find.byType(TextFormField).first, 'Fixing leaks fast and cleanly with 90-day workmanship guarantee.');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Next: Photos & Portfolio →'));
+    await tester.pumpAndSettle();
+
+    // Verify Step 4
+    expect(find.text('Step 4 of 4 · Photos & Portfolio'), findsOneWidget);
+    expect(find.text('Publish Service Gig'), findsOneWidget);
+  });
+
+  testWidgets('navigates backward through wizard steps with Back button', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final fakeGigService = _RecordingGigService();
+    final gigController = GigController(gigService: fakeGigService, catalogService: _FakeCatalogService());
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<GigController>.value(
+        value: gigController,
+        child: const MaterialApp(
+          home: CreateGigScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Enter title & move to Step 2
+    await tester.enterText(find.byType(TextFormField).first, 'Emergency Pipe Leak & Burst Repair');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next: Pricing & Turnaround →'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Step 2 of 4 · Pricing & Turnaround'), findsOneWidget);
+
+    // Tap Back
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Step 1 of 4 · Category & Title'), findsOneWidget);
+    expect(find.text('Back'), findsNothing);
+  });
+
+  testWidgets('prevents navigation to next step when validation fails', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final fakeGigService = _RecordingGigService();
+    final gigController = GigController(gigService: fakeGigService, catalogService: _FakeCatalogService());
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<GigController>.value(
+        value: gigController,
+        child: const MaterialApp(
+          home: CreateGigScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Leave title blank & attempt Next
+    await tester.tap(find.text('Next: Pricing & Turnaround →'));
+    await tester.pumpAndSettle();
+
+    // Should stay on Step 1 and show snackbar
+    expect(find.text('Step 1 of 4 · Category & Title'), findsOneWidget);
+    expect(find.text('Gig title is required'), findsOneWidget);
   });
 
   testWidgets('saving edits to an existing gig calls the real GigService instead of mock data', (tester) async {
-    // The screen's content exceeds the default 800x600 test surface, and the
-    // sliver-backed ListView only inflates elements near the viewport — so
-    // the Save button never enters the element tree without a taller surface.
     await tester.binding.setSurfaceSize(const Size(800, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -102,6 +209,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Progress through steps to reach Step 4 (Save Gig Changes)
+    await tester.tap(find.text('Next: Pricing & Turnaround →'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Next: Description & Checklist →'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Next: Photos & Portfolio →'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Save Gig Changes'));
     await tester.pumpAndSettle();
 
@@ -109,5 +226,3 @@ void main() {
     expect(fakeGigService.receivedPhotoUrls, ['https://cdn.test/gig-photo.jpg']);
   });
 }
-
-
