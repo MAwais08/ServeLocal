@@ -661,57 +661,53 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: _turnarounds.map((t) {
-                final isSel = _turnaround == t;
-                IconData icon;
-                if (t == '< 2 hrs') {
-                  icon = Icons.bolt_rounded;
-                } else if (t == '2 - 4 hrs') {
-                  icon = Icons.timer_outlined;
-                } else if (t == 'Same Day') {
-                  icon = Icons.today_rounded;
-                } else if (t == '1 - 2 Days') {
-                  icon = Icons.calendar_today_rounded;
-                } else {
-                  icon = Icons.date_range_rounded;
-                }
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _turnarounds.map((t) {
+              final isSel = _turnaround == t;
+              IconData icon;
+              if (t == '< 2 hrs') {
+                icon = Icons.bolt_rounded;
+              } else if (t == '2 - 4 hrs') {
+                icon = Icons.timer_outlined;
+              } else if (t == 'Same Day') {
+                icon = Icons.today_rounded;
+              } else if (t == '1 - 2 Days') {
+                icon = Icons.calendar_today_rounded;
+              } else {
+                icon = Icons.date_range_rounded;
+              }
 
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: GestureDetector(
-                    onTap: () => setState(() => _turnaround = t),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: isSel ? const Color(0xFFE0F2F1) : SL.bgSubtle,
-                        border: Border.all(
-                          color: isSel ? SL.teal : SL.border,
-                          width: isSel ? 1.6 : 1,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(icon, size: 15, color: isSel ? SL.tealDeep : SL.muted),
-                          const SizedBox(width: 6),
-                          Text(
-                            t,
-                            style: SL.sora(12.5,
-                                weight: isSel ? FontWeight.w800 : FontWeight.w600,
-                                color: isSel ? SL.tealDeep : SL.body),
-                          ),
-                        ],
-                      ),
+              return GestureDetector(
+                onTap: () => setState(() => _turnaround = t),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: isSel ? const Color(0xFFE0F2F1) : SL.bgSubtle,
+                    border: Border.all(
+                      color: isSel ? SL.teal : SL.border,
+                      width: isSel ? 1.6 : 1,
                     ),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                );
-              }).toList(),
-            ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 15, color: isSel ? SL.tealDeep : SL.muted),
+                      const SizedBox(width: 6),
+                      Text(
+                        t,
+                        style: SL.sora(12.5,
+                            weight: isSel ? FontWeight.w800 : FontWeight.w600,
+                            color: isSel ? SL.tealDeep : SL.body),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
           ),
           const SizedBox(height: 14),
           _buildProTipBanner(
