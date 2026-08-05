@@ -391,6 +391,45 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
     }
   }
 
+  Widget _buildProTipBanner({
+    required IconData icon,
+    required String title,
+    required String message,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE0F2F1),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: SL.teal.withValues(alpha: .3), width: 1.2),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 18, color: SL.tealDeep),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: SL.sora(13, weight: FontWeight.w800, color: SL.tealDeep)),
+                const SizedBox(height: 3),
+                Text(message, style: SL.manrope(12, color: SL.body, height: 1.35)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildStep1() {
     return SLCard(
       padding: const EdgeInsets.all(16),
@@ -492,6 +531,12 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
               if (v.trim().length > 80) return 'Title cannot exceed 80 characters';
               return null;
             },
+          ),
+          const SizedBox(height: 14),
+          _buildProTipBanner(
+            icon: Icons.lightbulb_outline_rounded,
+            title: 'Pro Tip',
+            message: 'Specific titles (e.g. "Emergency Pipe Leak & Burst Repair") get 3× more client bookings.',
           ),
         ],
       ),
@@ -634,6 +679,12 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
               );
             }).toList(),
           ),
+          const SizedBox(height: 14),
+          _buildProTipBanner(
+            icon: Icons.bolt_rounded,
+            title: 'Speed Badge',
+            message: 'Gigs with "< 2 hrs" turnaround are highlighted with an active badge on Explore.',
+          ),
         ],
       ),
     );
@@ -753,6 +804,12 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
               }).toList(),
             ),
           ],
+          const SizedBox(height: 14),
+          _buildProTipBanner(
+            icon: Icons.verified_outlined,
+            title: 'Transparency Tip',
+            message: 'Listing 3+ included items builds client trust and boosts conversion rate.',
+          ),
         ],
       ),
     );
