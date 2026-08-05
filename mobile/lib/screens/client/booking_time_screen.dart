@@ -18,6 +18,7 @@ class BookingTimeScreen extends StatefulWidget {
 class _BookingTimeScreenState extends State<BookingTimeScreen> {
   late List<DateTime> _dates;
   int _selectedDateIdx = 0;
+  final ScrollController _dateStripController = ScrollController();
 
   // Categorized time slots
   static const List<String> _morningSlots = ['8:00 AM', '9:30 AM', '11:00 AM'];
@@ -39,97 +40,292 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
     _dates = List.generate(14, (i) => today.add(Duration(days: i)));
   }
 
-  Future<void> _pickCustomDate() async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    DateTime initial = _dates[_selectedDateIdx];
-    if (initial.isBefore(today)) {
-      initial = today;
-    }
-
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 90)),
-      builder: (context, child) {
-        return MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: const TextScaler.linear(0.9),
-          ),
-          child: Theme(
-            data: Theme.of(context).copyWith(
-              colorScheme: const ColorScheme.light(
-                primary: SL.teal,
-                onPrimary: Colors.white,
-                onSurface: SL.ink,
-                surface: Colors.white,
-              ),
-              dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
-            ),
-            child: child!,
-          ),
-        );
-      },
-    );
-    if (picked != null) {
-      final clean = DateTime(picked.year, picked.month, picked.day);
-      setState(() {
-        int existingIdx = _dates.indexWhere((d) => d.year == clean.year && d.month == clean.month && d.day == clean.day);
-        if (existingIdx != -1) {
-          _selectedDateIdx = existingIdx;
-        } else {
-          _dates.add(clean);
-          _dates.sort((a, b) => a.compareTo(b));
-          _selectedDateIdx = _dates.indexWhere((d) => d.year == clean.year && d.month == clean.month && d.day == clean.day);
-        }
-      });
-    }
+  @override
+  void dispose() {
+    _dateStripController.dispose();
+    super.dispose();
   }
 
-  Future<void> _pickCustomTime() async {
-    final picked = await showTimePicker(
+  void _pickCustomDate() {
+    _showCalendarModal();
+  }
+
+  void _pickCustomTime() {
+    _showCustomTimeSheet();
+  }
+
+  void _showCalendarModal() {
+    final now = DateTime.now();
+    DateTime viewMonth = DateTime(_dates[_selectedDateIdx].year, _dates[_selectedDateIdx].month, 1);
+
+    showModalBottomSheet(
       context: context,
-      initialTime: TimeOfDay.now(),
-      builder: (context, child) {
-        return MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: const TextScaler.linear(0.9),
-          ),
-          child: Theme(
-            data: Theme.of(context).copyWith(
-              colorScheme: const ColorScheme.light(
-                primary: SL.teal,
-                onPrimary: Colors.white,
-                onSurface: SL.ink,
-                surface: Colors.white,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final daysInMonth = DateTime(viewMonth.year, viewMonth.month + 1, 0).day;
+            final firstWeekday = DateTime(viewMonth.year, viewMonth.month, 1).weekday % 7;
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + MediaQuery.of(ctx).padding.bottom),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Select Booking Date', style: SL.sora(16, weight: FontWeight.w800, color: SL.ink)),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 20, color: SL.muted),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    // Month Header
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.chevron_left_rounded, color: SL.teal),
+                          onPressed: viewMonth.isAfter(DateTime(now.year, now.month, 1))
+                              ? () => setModalState(() {
+                                    viewMonth = DateTime(viewMonth.year, viewMonth.month - 1, 1);
+                                  })
+                              : null,
+                        ),
+                        Text(
+                          '${_fullMonthNames[viewMonth.month - 1]} ${viewMonth.year}',
+                          style: SL.sora(14, weight: FontWeight.w800, color: SL.tealDeep),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.chevron_right_rounded, color: SL.teal),
+                          onPressed: viewMonth.isBefore(DateTime(now.year, now.month + 3, 1))
+                              ? () => setModalState(() {
+                                    viewMonth = DateTime(viewMonth.year, viewMonth.month + 1, 1);
+                                  })
+                              : null,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    // Weekday Labels
+                    Row(
+                      children: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+                          .map((w) => Expanded(
+                                child: Center(
+                                  child: Text(w, style: SL.manrope(11, weight: FontWeight.w800, color: SL.muted)),
+                                ),
+                              ))
+                          .toList(),
+                    ),
+                    const SizedBox(height: 8),
+                    // Calendar Days Grid
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: firstWeekday + daysInMonth,
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 7,
+                        childAspectRatio: 1.1,
+                      ),
+                      itemBuilder: (ctx, index) {
+                        if (index < firstWeekday) return const SizedBox.shrink();
+                        final day = index - firstWeekday + 1;
+                        final dt = DateTime(viewMonth.year, viewMonth.month, day);
+                        final today = DateTime(now.year, now.month, now.day);
+                        final isBeforeToday = dt.isBefore(today);
+                        final isSelected = _dates[_selectedDateIdx].year == dt.year &&
+                            _dates[_selectedDateIdx].month == dt.month &&
+                            _dates[_selectedDateIdx].day == dt.day;
+
+                        return GestureDetector(
+                          onTap: isBeforeToday
+                              ? null
+                              : () {
+                                  setState(() {
+                                    int existingIdx = _dates.indexWhere(
+                                        (d) => d.year == dt.year && d.month == dt.month && d.day == dt.day);
+                                    if (existingIdx != -1) {
+                                      _selectedDateIdx = existingIdx;
+                                    } else {
+                                      _dates.add(dt);
+                                      _dates.sort((a, b) => a.compareTo(b));
+                                      _selectedDateIdx = _dates.indexWhere(
+                                          (d) => d.year == dt.year && d.month == dt.month && d.day == dt.day);
+                                    }
+                                  });
+                                  if (_dateStripController.hasClients) {
+                                    _dateStripController.animateTo(
+                                      (_selectedDateIdx * 72).toDouble(),
+                                      duration: const Duration(milliseconds: 300),
+                                      curve: Curves.easeOut,
+                                    );
+                                  }
+                                  Navigator.pop(ctx);
+                                },
+                          child: Container(
+                            margin: const EdgeInsets.all(3),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? SL.teal
+                                  : (isBeforeToday ? SL.bgSubtle : Colors.transparent),
+                              borderRadius: BorderRadius.circular(10),
+                              border: isSelected ? Border.all(color: SL.teal, width: 1.5) : null,
+                            ),
+                            child: Text(
+                              '$day',
+                              style: SL.sora(12,
+                                  weight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : (isBeforeToday ? SL.hint : SL.ink)),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
-              timePickerTheme: TimePickerThemeData(
-                backgroundColor: Colors.white,
-                dialBackgroundColor: const Color(0xFFE0F2F1),
-                dialHandColor: SL.teal,
-                hourMinuteColor: const Color(0xFFE0F2F1),
-                hourMinuteTextColor: SL.tealDeep,
-                dayPeriodColor: const Color(0xFFE0F2F1),
-                dayPeriodTextColor: SL.tealDeep,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-              ),
-            ),
-            child: child!,
-          ),
+            );
+          },
         );
       },
     );
-    if (picked != null) {
-      final hour = picked.hourOfPeriod == 0 ? 12 : picked.hourOfPeriod;
-      final minute = picked.minute.toString().padLeft(2, '0');
-      final period = picked.period == DayPeriod.am ? 'AM' : 'PM';
-      final formatted = '$hour:$minute $period';
-      setState(() {
-        _customTime = formatted;
-        _selectedTime = formatted;
-      });
-    }
+  }
+
+  void _showCustomTimeSheet() {
+    int selHour = 9;
+    String selMinute = '00';
+    String selPeriod = 'AM';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final formatted = '$selHour:$selMinute $selPeriod';
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + MediaQuery.of(ctx).padding.bottom),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Select Preferred Time', style: SL.sora(16, weight: FontWeight.w800, color: SL.ink)),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 20, color: SL.muted),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text('Select Hour', style: SL.manrope(12, weight: FontWeight.w800, color: SL.muted)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: List.generate(12, (i) {
+                      final h = i + 1;
+                      final isSel = selHour == h;
+                      return GestureDetector(
+                        onTap: () => setModalState(() => selHour = h),
+                        child: Container(
+                          width: 44,
+                          height: 38,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isSel ? SL.teal : SL.bgSubtle,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: isSel ? SL.teal : SL.border),
+                          ),
+                          child: Text('$h', style: SL.sora(12, weight: FontWeight.w800, color: isSel ? Colors.white : SL.ink)),
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 14),
+                  Text('Select Minute', style: SL.manrope(12, weight: FontWeight.w800, color: SL.muted)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: ['00', '15', '30', '45'].map((m) {
+                      final isSel = selMinute == m;
+                      return Expanded(
+                        child: GestureDetector(
+                          onTap: () => setModalState(() => selMinute = m),
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: isSel ? SL.teal : SL.bgSubtle,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: isSel ? SL.teal : SL.border),
+                            ),
+                            child: Text(':$m', style: SL.sora(12, weight: FontWeight.w800, color: isSel ? Colors.white : SL.ink)),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 14),
+                  Text('AM / PM', style: SL.manrope(12, weight: FontWeight.w800, color: SL.muted)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: ['AM', 'PM'].map((p) {
+                      final isSel = selPeriod == p;
+                      return Expanded(
+                        child: GestureDetector(
+                          onTap: () => setModalState(() => selPeriod = p),
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: isSel ? SL.teal : SL.bgSubtle,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: isSel ? SL.teal : SL.border),
+                            ),
+                            child: Text(p, style: SL.sora(13, weight: FontWeight.w800, color: isSel ? Colors.white : SL.ink)),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  SLPrimaryButton(
+                    'Set Custom Time ($formatted)',
+                    onTap: () {
+                      setState(() {
+                        _customTime = formatted;
+                        _selectedTime = formatted;
+                      });
+                      Navigator.pop(ctx);
+                    },
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _continue() {
@@ -251,6 +447,7 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
                         ),
                         const SizedBox(height: 12),
                         SingleChildScrollView(
+                          controller: _dateStripController,
                           scrollDirection: Axis.horizontal,
                           child: Row(
                             children: [
@@ -414,6 +611,40 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+
+                  // Active Schedule Summary Card
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE0F2F1),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: SL.teal.withValues(alpha: .3), width: 1.4),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                          child: const Icon(Icons.event_available_rounded, size: 18, color: SL.tealDeep),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Selected Schedule', style: SL.sora(12, weight: FontWeight.w800, color: SL.tealDeep)),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${_weekdayNames[selDate.weekday % 7]}, ${_monthNames[selDate.month - 1]} ${selDate.day}, ${selDate.year} at $_selectedTime',
+                                style: SL.manrope(13, weight: FontWeight.w800, color: SL.ink),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
 
                   // Pro Fast Response Banner
                   SLBanner(
