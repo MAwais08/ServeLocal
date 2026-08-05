@@ -51,6 +51,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
     (name: 'HVAC', icon: Icons.ac_unit_rounded),
     (name: 'Lawn Care', icon: Icons.grass_rounded),
     (name: 'Carpentry', icon: Icons.carpenter_rounded),
+    (name: 'Painting', icon: Icons.format_paint_rounded),
   ];
 
   static const List<({String type, IconData icon, String description})> _priceTypeDetails = [
@@ -413,43 +414,56 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
           const SizedBox(height: 12),
           Text('Select Category:', style: SL.manrope(12, weight: FontWeight.w700, color: SL.muted)),
           const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: _categoryDetails.map((cat) {
-                final isSelected = _category == cat.name;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: GestureDetector(
-                    onTap: () => setState(() => _category = cat.name),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFFE0F2F1) : SL.bgSubtle,
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(
-                          color: isSelected ? SL.teal : SL.border,
-                          width: isSelected ? 1.6 : 1,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(cat.icon,
-                              size: 15,
-                              color: isSelected ? SL.tealDeep : SL.muted),
-                          const SizedBox(width: 6),
-                          Text(cat.name,
-                              style: SL.sora(12,
-                                  weight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                  color: isSelected ? SL.tealDeep : SL.ink)),
-                        ],
-                      ),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 2.5,
+            ),
+            itemCount: _categoryDetails.length,
+            itemBuilder: (context, index) {
+              final cat = _categoryDetails[index];
+              final isSelected = _category == cat.name;
+              return GestureDetector(
+                onTap: () => setState(() => _category = cat.name),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isSelected ? const Color(0xFFE0F2F1) : SL.bgSubtle,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isSelected ? SL.teal : SL.border,
+                      width: isSelected ? 1.6 : 1,
                     ),
                   ),
-                );
-              }).toList(),
-            ),
+                  child: Row(
+                    children: [
+                      Icon(cat.icon,
+                          size: 16,
+                          color: isSelected ? SL.tealDeep : SL.muted),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          cat.name,
+                          style: SL.sora(12.5,
+                              weight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                              color: isSelected ? SL.tealDeep : SL.ink),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (isSelected)
+                        const Icon(Icons.check_circle_rounded,
+                            size: 16, color: SL.tealDeep),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 16),
           Row(

@@ -225,4 +225,30 @@ void main() {
     expect(fakeGigService.updateGigCalled, isTrue);
     expect(fakeGigService.receivedPhotoUrls, ['https://cdn.test/gig-photo.jpg']);
   });
+
+  testWidgets('allows selecting category from 2-column visual cards grid including Painting', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final fakeGigService = _RecordingGigService();
+    final gigController = GigController(gigService: fakeGigService, catalogService: _FakeCatalogService());
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<GigController>.value(
+        value: gigController,
+        child: const MaterialApp(
+          home: CreateGigScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Painting'), findsOneWidget);
+    expect(find.text('Plumbing'), findsOneWidget);
+
+    await tester.tap(find.text('Painting'));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+  });
 }
