@@ -241,11 +241,26 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Icon(Icons.build_circle_rounded, size: 18, color: SL.teal),
-                              const SizedBox(width: 8),
-                              Text("What's the issue?",
-                                  style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                              Row(
+                                children: [
+                                  const Icon(Icons.build_circle_rounded, size: 18, color: SL.teal),
+                                  const SizedBox(width: 8),
+                                  Text("What's the issue?",
+                                      style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                                ],
+                              ),
+                              Text(
+                                '${_issueCtl.text.length}/60 chars',
+                                style: SL.manrope(11.5,
+                                    weight: FontWeight.w600,
+                                    color: _issueCtl.text.length > 60 || (_issueCtl.text.isNotEmpty && _issueCtl.text.trim().length < 3)
+                                        ? SL.redDark
+                                        : _issueCtl.text.trim().length >= 3
+                                            ? SL.tealDeep
+                                            : SL.muted),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 6),
@@ -261,6 +276,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                             validator: (v) {
                               if (v == null || v.trim().isEmpty) return 'Issue title is required';
                               if (v.trim().length < 3) return 'Issue title must be at least 3 characters';
+                              if (v.trim().length > 60) return 'Issue title cannot exceed 60 characters';
                               return null;
                             },
                           ),
