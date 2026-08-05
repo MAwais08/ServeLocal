@@ -48,6 +48,19 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
       initialDate: initial,
       firstDate: today,
       lastDate: today.add(const Duration(days: 90)),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: SL.teal,
+              onPrimary: Colors.white,
+              onSurface: SL.ink,
+              surface: Colors.white,
+            ),
+          ),
+          child: child!,
+        );
+      },
     );
     if (picked != null) {
       final clean = DateTime(picked.year, picked.month, picked.day);
@@ -68,6 +81,19 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.now(),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: SL.teal,
+              onPrimary: Colors.white,
+              onSurface: SL.ink,
+              surface: Colors.white,
+            ),
+          ),
+          child: child!,
+        );
+      },
     );
     if (picked != null) {
       final hour = picked.hourOfPeriod == 0 ? 12 : picked.hourOfPeriod;
@@ -338,13 +364,16 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
                                         color: (_customTime != null && _selectedTime == _customTime) ? Colors.white : SL.teal,
                                       ),
                                       const SizedBox(width: 6),
-                                      Text(
-                                        _customTime != null && _selectedTime == _customTime
-                                            ? 'Custom Time 🕒 ($_customTime)'
-                                            : 'Custom Time 🕒',
-                                        style: SL.sora(12,
-                                            weight: FontWeight.w800,
-                                            color: (_customTime != null && _selectedTime == _customTime) ? Colors.white : SL.teal),
+                                      Flexible(
+                                        child: Text(
+                                          _customTime != null && _selectedTime == _customTime
+                                              ? 'Custom Time: $_customTime'
+                                              : 'Custom Time 🕒',
+                                          style: SL.sora(12,
+                                              weight: FontWeight.w800,
+                                              color: (_customTime != null && _selectedTime == _customTime) ? Colors.white : SL.teal),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
                                     ],
                                   ),
