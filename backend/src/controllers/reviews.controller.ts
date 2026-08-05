@@ -31,7 +31,10 @@ export async function submitReview(req: AuthenticatedRequest, res: Response): Pr
     return;
   }
 
-  if (booking.clientId !== authorId && booking.workerId !== authorId) {
+  const isClientAuthor = booking.clientId === authorId;
+  const isWorkerAuthor = booking.workerId === authorId;
+
+  if (!isClientAuthor && !isWorkerAuthor) {
     res.status(403).json({ error: 'You do not have access to this booking' });
     return;
   }
@@ -41,13 +44,27 @@ export async function submitReview(req: AuthenticatedRequest, res: Response): Pr
     return;
   }
 
-  const targetId = booking.clientId === authorId ? booking.workerId : booking.clientId;
-  const targetWasWorker = booking.clientId === authorId;
+  const targetWasWorker = isClientAuthor;
+  const authorClientId = isClientAuthor ? authorId : null;
+  const authorWorkerId = isWorkerAuthor ? authorId : null;
+  const targetWorkerId = isClientAuthor ? booking.workerId : null;
+  const targetClientId = isWorkerAuthor ? booking.clientId : null;
+
   const { rating, tags, comment } = parseResult.data;
 
   try {
     const review = await prisma.review.create({
-      data: { bookingId, authorId, targetId, targetWasWorker, rating, tags, comment },
+      data: {
+        bookingId,
+        authorClientId,
+        authorWorkerId,
+        targetWorkerId,
+        targetClientId,
+        targetWasWorker,
+        rating,
+        tags,
+        comment,
+      },
     });
     res.status(201).json(review);
   } catch (error) {
@@ -65,7 +82,7 @@ export async function listWorkerReviews(req: Request, res: Response): Promise<vo
   const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit) || 20)));
 
   const reviews = await prisma.review.findMany({
-    where: { targetId: workerId, targetWasWorker: true },
+    where: { targetWorkerId: workerId, targetWasWorker: true },
     orderBy: { createdAt: 'desc' },
     skip: (page - 1) * limit,
     take: limit,
@@ -75,7 +92,30 @@ export async function listWorkerReviews(req: Request, res: Response): Promise<vo
       tags: true,
       comment: true,
       createdAt: true,
-      author: { select: { fullName: true } },
+      authorClient: { select: { fullName: true } },
+    },
+  });
+
+  res.status(200).json({ reviews, page, limit });
+}
+
+export async function listClientReviews(req: Request, res: Response): Promise<void> {
+  const { clientId } = req.params;
+  const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
+  const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit) || 20)));
+
+  const reviews = await prisma.review.findMany({
+    where: { targetClientId: clientId, targetWasWorker: false },
+    orderBy: { createdAt: 'desc' },
+    skip: (page - 1) * limit,
+    take: limit,
+    select: {
+      id: true,
+      rating: true,
+      tags: true,
+      comment: true,
+      createdAt: true,
+      authorWorker: { select: { fullName: true } },
     },
   });
 

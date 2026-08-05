@@ -68,7 +68,7 @@ async function cleanup(): Promise<void> {
   await prisma.worker.deleteMany({ where: { email: { in: [clientEmail, workerEmail, outsiderEmail] } } });
 }
 
-describe('POST /api/bookings/:id/review', () => {
+describe('POST /api/bookings/:id/review and listing endpoints', () => {
   afterEach(cleanup);
 
   afterAll(async () => {
@@ -85,7 +85,8 @@ describe('POST /api/bookings/:id/review', () => {
 
     expect(response.status).toBe(201);
     expect(response.body.rating).toBe(5);
-    expect(response.body.targetId).toBe(workerId);
+    expect(response.body.targetWorkerId).toBe(workerId);
+    expect(response.body.targetWasWorker).toBe(true);
   });
 
   it('lets the worker review the client on the same completed booking', async () => {
@@ -99,6 +100,38 @@ describe('POST /api/bookings/:id/review', () => {
       .send({ rating: 4, tags: ['Paid promptly'] });
 
     expect(response.status).toBe(201);
-    expect(response.body.targetId).toBe(clientMe.body.id);
+    expect(response.body.targetClientId).toBe(clientMe.body.id);
+    expect(response.body.targetWasWorker).toBe(false);
+  });
+
+  it('lists reviews for worker and client correctly', async () => {
+    const { bookingId, clientToken, workerToken, workerId } = await createCompletedBooking();
+    const clientMe = await request(app).get('/api/users/me').set('Authorization', `Bearer ${clientToken}`);
+
+    // Client reviews worker
+    await request(app)
+      .post(`/api/bookings/${bookingId}/review`)
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({ rating: 5, tags: ['Punctual'], comment: 'Awesome service' });
+
+    // Worker reviews client
+    await request(app)
+      .post(`/api/bookings/${bookingId}/review`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ rating: 5, tags: ['Great client'], comment: 'Pleasure working with them' });
+
+    // Fetch worker reviews
+    const workerRes = await request(app).get(`/api/workers/${workerId}/reviews`);
+    expect(workerRes.status).toBe(200);
+    expect(workerRes.body.reviews.length).toBe(1);
+    expect(workerRes.body.reviews[0].rating).toBe(5);
+    expect(workerRes.body.reviews[0].authorClient.fullName).toBe('Review Client');
+
+    // Fetch client reviews
+    const clientRes = await request(app).get(`/api/clients/${clientMe.body.id}/reviews`);
+    expect(clientRes.status).toBe(200);
+    expect(clientRes.body.reviews.length).toBe(1);
+    expect(clientRes.body.reviews[0].rating).toBe(5);
+    expect(clientRes.body.reviews[0].authorWorker.fullName).toBe('Review Worker');
   });
 });

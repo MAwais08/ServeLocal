@@ -99,7 +99,8 @@ model Client {
 
   bookingsAsClient Booking[]   @relation("ClientBookings")
   favourites       Favourite[]
-  reviewsWritten   Review[]    @relation("ClientReviewsWritten")
+  reviewsWritten  Review[] @relation("ClientReviewsWritten")
+  reviewsReceived Review[] @relation("ClientReviewsReceived")
   jobPosts         JobPost[]
 
   @@map("clients")
@@ -133,6 +134,7 @@ model Worker {
 
   bookingsAsWorker Booking[]  @relation("WorkerBookings")
   reviewsReceived  Review[]   @relation("WorkerReviewsReceived")
+  reviewsWritten   Review[]   @relation("WorkerReviewsWritten")
   jobOffers        JobOffer[]
   invoices         Invoice[]
   gigs             Gig[]
@@ -219,18 +221,24 @@ model Review {
   id              String   @id @default(uuid())
   bookingId       String
   booking         Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  authorId        String
-  author          Client   @relation("ClientReviewsWritten", fields: [authorId], references: [id], onDelete: Cascade)
-  targetId        String
-  target          Worker   @relation("WorkerReviewsReceived", fields: [targetId], references: [id], onDelete: Cascade)
+  authorClientId  String?
+  authorClient    Client?  @relation("ClientReviewsWritten", fields: [authorClientId], references: [id], onDelete: Cascade)
+  authorWorkerId  String?
+  authorWorker    Worker?  @relation("WorkerReviewsWritten", fields: [authorWorkerId], references: [id], onDelete: Cascade)
+  targetWorkerId  String?
+  targetWorker    Worker?  @relation("WorkerReviewsReceived", fields: [targetWorkerId], references: [id], onDelete: Cascade)
+  targetClientId  String?
+  targetClient    Client?  @relation("ClientReviewsReceived", fields: [targetClientId], references: [id], onDelete: Cascade)
   targetWasWorker Boolean  @default(true)
   rating          Int
   tags            String[]
   comment         String?
   createdAt       DateTime @default(now())
 
-  @@unique([bookingId, authorId])
-  @@index([targetId])
+  @@unique([bookingId, authorClientId])
+  @@unique([bookingId, authorWorkerId])
+  @@index([targetWorkerId])
+  @@index([targetClientId])
   @@map("reviews")
 }
 
