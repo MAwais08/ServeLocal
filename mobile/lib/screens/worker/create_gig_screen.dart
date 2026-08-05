@@ -697,8 +697,10 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                             ],
                           ),
                           const SizedBox(height: 6),
-                          Text('Add 1 to 3 high-quality photos showing your service work:',
-                              style: SL.manrope(11.5, color: SL.muted)),
+                          Text(
+                            'Add 1 to 3 high-quality photos. Recommended resolution: 1280 × 720 px (16:9 ratio, max 5MB PNG/JPG).',
+                            style: SL.manrope(11.5, color: SL.muted),
+                          ),
                           const SizedBox(height: 14),
 
                           // Image Gallery Cards with 16:9 Aspect Ratio & Proper Preview
@@ -709,7 +711,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                                   padding: const EdgeInsets.only(bottom: 12),
                                   child: Container(
                                     width: double.infinity,
-                                    height: 140, // Proper aspect ratio height
+                                    height: 160, // Matching 16:9 hero photo height of SLGigPhotoCard
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(14),
                                       border: Border.all(color: SL.border, width: 1.4),
@@ -763,7 +765,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                                   },
                                   child: Container(
                                     width: double.infinity,
-                                    height: 110,
+                                    height: 120,
                                     decoration: BoxDecoration(
                                       color: SL.bgSubtle,
                                       borderRadius: BorderRadius.circular(14),
@@ -776,7 +778,8 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                                         const SizedBox(height: 6),
                                         Text('+ Upload Photo (${_photos.length}/3)',
                                             style: SL.sora(12.5, weight: FontWeight.w800, color: SL.tealDeep)),
-                                        Text('PNG / JPG up to 5MB',
+                                        const SizedBox(height: 2),
+                                        Text('PNG / JPG / WEBP up to 5MB',
                                             style: SL.manrope(11, color: SL.muted)),
                                       ],
                                     ),
