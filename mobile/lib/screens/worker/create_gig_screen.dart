@@ -555,6 +555,8 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
       (d) => d.type == _priceType,
       orElse: () => _priceTypeDetails.first,
     );
+    final isFast = _turnaround == '< 2 hrs' || _turnaround == '2 - 4 hrs';
+    final isSameDay = _turnaround == 'Same Day';
 
     return SLCard(
       padding: const EdgeInsets.all(16),
@@ -659,38 +661,71 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          Row(
-            children: _turnarounds.map((t) {
-              final isSel = _turnaround == t;
-              return Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: _turnarounds.map((t) {
+                final isSel = _turnaround == t;
+                IconData icon;
+                if (t == '< 2 hrs') {
+                  icon = Icons.bolt_rounded;
+                } else if (t == '2 - 4 hrs') {
+                  icon = Icons.timer_outlined;
+                } else if (t == 'Same Day') {
+                  icon = Icons.today_rounded;
+                } else if (t == '1 - 2 Days') {
+                  icon = Icons.calendar_today_rounded;
+                } else {
+                  icon = Icons.date_range_rounded;
+                }
+
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
                   child: GestureDetector(
                     onTap: () => setState(() => _turnaround = t),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 150),
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       decoration: BoxDecoration(
                         color: isSel ? const Color(0xFFE0F2F1) : SL.bgSubtle,
-                        border: Border.all(color: isSel ? SL.teal : SL.border, width: isSel ? 1.8 : 1.2),
+                        border: Border.all(
+                          color: isSel ? SL.teal : SL.border,
+                          width: isSel ? 1.6 : 1,
+                        ),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Text(t,
-                          style: SL.sora(12,
-                              weight: isSel ? FontWeight.w800 : FontWeight.w600,
-                              color: isSel ? SL.tealDeep : SL.body)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, size: 15, color: isSel ? SL.tealDeep : SL.muted),
+                          const SizedBox(width: 6),
+                          Text(
+                            t,
+                            style: SL.sora(12.5,
+                                weight: isSel ? FontWeight.w800 : FontWeight.w600,
+                                color: isSel ? SL.tealDeep : SL.body),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              );
-            }).toList(),
+                );
+              }).toList(),
+            ),
           ),
           const SizedBox(height: 14),
           _buildProTipBanner(
-            icon: Icons.bolt_rounded,
-            title: 'Speed Badge',
-            message: 'Gigs with "< 2 hrs" turnaround are highlighted with an active badge on Explore.',
+            icon: isFast
+                ? Icons.bolt_rounded
+                : (isSameDay ? Icons.today_rounded : Icons.date_range_rounded),
+            title: isFast
+                ? 'Speed Badge Advantage'
+                : (isSameDay ? 'Same Day Service' : 'Project Turnaround'),
+            message: isFast
+                ? 'Gigs with fast turnaround are highlighted with an active badge in client search results.'
+                : (isSameDay
+                    ? 'Same day delivery is ideal for urgent repair requests and standard diagnostic inspections.'
+                    : 'Multi-day turnaround gives you adequate time for custom labor, parts sourcing, and quality checks.'),
           ),
         ],
       ),

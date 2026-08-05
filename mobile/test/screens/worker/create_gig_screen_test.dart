@@ -293,4 +293,47 @@ void main() {
     expect(find.text('0 bookings'), findsOneWidget);
     expect(find.text('Book Service'), findsOneWidget);
   });
+
+  testWidgets('updates turnaround selection and dynamic guidance banner on Step 2', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final fakeGigService = _RecordingGigService();
+    final gigController = GigController(gigService: fakeGigService, catalogService: _FakeCatalogService());
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<GigController>.value(
+        value: gigController,
+        child: const MaterialApp(
+          home: CreateGigScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Step 1: Fill title and move to Step 2
+    await tester.enterText(find.byType(TextFormField).first, 'Emergency Pipe Leak & Burst Repair');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next Step →'));
+    await tester.pumpAndSettle();
+
+    // Default turnaround is '< 2 hrs' -> Speed Badge Advantage banner
+    expect(find.text('Speed Badge Advantage'), findsOneWidget);
+    expect(find.text('Gigs with fast turnaround are highlighted with an active badge in client search results.'), findsOneWidget);
+
+    // Tap 'Same Day' chip
+    await tester.tap(find.text('Same Day'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Same Day Service'), findsOneWidget);
+    expect(find.text('Same day delivery is ideal for urgent repair requests and standard diagnostic inspections.'), findsOneWidget);
+
+    // Tap '3 - 5 Days' chip
+    await tester.ensureVisible(find.text('3 - 5 Days'));
+    await tester.tap(find.text('3 - 5 Days'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Project Turnaround'), findsOneWidget);
+    expect(find.text('Multi-day turnaround gives you adequate time for custom labor, parts sourcing, and quality checks.'), findsOneWidget);
+  });
 }
