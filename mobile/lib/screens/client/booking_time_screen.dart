@@ -16,24 +16,126 @@ class BookingTimeScreen extends StatefulWidget {
 }
 
 class _BookingTimeScreenState extends State<BookingTimeScreen> {
-  static const _dates = [
-    ('Mon', '25'),
-    ('Tue', '26'),
-    ('Wed', '27'),
-    ('Thu', '28'),
-    ('Fri', '29'),
-  ];
-  static const _slots = ['8:00 AM', '9:00 AM', '10:30 AM', '12:00 PM', '1:30 PM', '3:00 PM'];
-  int _date = 1;
-  int _slot = 1;
+  late List<DateTime> _dates;
+  int _selectedDateIdx = 0;
+
+  // Categorized time slots
+  static const List<String> _morningSlots = ['8:00 AM', '9:30 AM', '11:00 AM'];
+  static const List<String> _afternoonSlots = ['12:30 PM', '2:00 PM', '3:30 PM'];
+  static const List<String> _eveningSlots = ['5:00 PM', '6:30 PM'];
+
+  String _selectedTime = '9:00 AM';
+  String? _customTime;
+
+  static const List<String> _weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  static const List<String> _monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  static const List<String> _fullMonthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    _dates = List.generate(14, (i) => today.add(Duration(days: i)));
+  }
+
+  Future<void> _pickCustomDate() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final initial = _dates[_selectedDateIdx].isBefore(today) ? today : _dates[_selectedDateIdx];
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 90)),
+    );
+    if (picked != null) {
+      final clean = DateTime(picked.year, picked.month, picked.day);
+      setState(() {
+        int existingIdx = _dates.indexWhere((d) => d.year == clean.year && d.month == clean.month && d.day == clean.day);
+        if (existingIdx != -1) {
+          _selectedDateIdx = existingIdx;
+        } else {
+          _dates.add(clean);
+          _dates.sort((a, b) => a.compareTo(b));
+          _selectedDateIdx = _dates.indexWhere((d) => d.year == clean.year && d.month == clean.month && d.day == clean.day);
+        }
+      });
+    }
+  }
+
+  Future<void> _pickCustomTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.now(),
+    );
+    if (picked != null) {
+      final hour = picked.hourOfPeriod == 0 ? 12 : picked.hourOfPeriod;
+      final minute = picked.minute.toString().padLeft(2, '0');
+      final period = picked.period == DayPeriod.am ? 'AM' : 'PM';
+      final formatted = '$hour:$minute $period';
+      setState(() {
+        _customTime = formatted;
+        _selectedTime = formatted;
+      });
+    }
+  }
 
   void _continue() {
-    final label = '${_dates[_date].$1}, May ${_dates[_date].$2}';
+    final selDate = _dates[_selectedDateIdx];
+    final dayName = _weekdayNames[selDate.weekday % 7];
+    final monthName = _monthNames[selDate.month - 1];
+    final label = '$dayName, $monthName ${selDate.day}, ${selDate.year}';
+
     context.read<BookingController>().update((d) {
       d.dateLabel = label;
-      d.timeLabel = _slots[_slot];
+      d.timeLabel = _selectedTime;
     });
     Navigator.pushNamed(context, Routes.bookingDetails);
+  }
+
+  Widget _buildTimeCategory(String title, List<String> slots) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 8),
+          child: Text(
+            title,
+            style: SL.manrope(12, weight: FontWeight.w800, color: SL.muted),
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: slots.map((slot) {
+            final isSelected = _selectedTime == slot;
+            return GestureDetector(
+              onTap: () => setState(() => _selectedTime = slot),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: isSelected ? SL.teal : Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isSelected ? SL.teal : SL.border,
+                    width: 1.5,
+                  ),
+                  boxShadow: isSelected ? SL.cardShadow : null,
+                ),
+                child: Text(
+                  slot,
+                  style: SL.sora(12,
+                      weight: FontWeight.w800,
+                      color: isSelected ? Colors.white : SL.label),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ],
+    );
   }
 
   @override
@@ -41,6 +143,7 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
     final pro = context.read<BookingController>().draft.pro;
     final name = pro?.name ?? 'your pro';
     final firstName = name.split(' ').first;
+    final selDate = _dates[_selectedDateIdx];
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -56,7 +159,7 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
                 children: [
-                  // Select Date Section
+                  // Select Date Section Card
                   SLCard(
                     padding: const EdgeInsets.all(16),
                     radius: 18,
@@ -65,57 +168,131 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Icon(Icons.calendar_month_rounded, size: 18, color: SL.teal),
-                            const SizedBox(width: 8),
-                            Text('Select a Date', style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                            Row(
+                              children: [
+                                const Icon(Icons.calendar_month_rounded, size: 18, color: SL.teal),
+                                const SizedBox(width: 8),
+                                Text('Select a Date', style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                              ],
+                            ),
+                            InkWell(
+                              onTap: _pickCustomDate,
+                              borderRadius: BorderRadius.circular(8),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                child: Text(
+                                  'Pick Date 📅',
+                                  style: SL.manrope(12, weight: FontWeight.w700, color: SL.teal),
+                                ),
+                              ),
+                            ),
                           ],
                         ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            for (var i = 0; i < _dates.length; i++) ...[
-                              if (i > 0) const SizedBox(width: 8),
-                              Expanded(
-                                child: GestureDetector(
-                                  onTap: () => setState(() => _date = i),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${_fullMonthNames[selDate.month - 1]} ${selDate.year}',
+                          style: SL.manrope(12, weight: FontWeight.w700, color: SL.muted),
+                        ),
+                        const SizedBox(height: 12),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (var i = 0; i < _dates.length; i++) ...[
+                                GestureDetector(
+                                  onTap: () => setState(() => _selectedDateIdx = i),
                                   child: AnimatedContainer(
                                     duration: const Duration(milliseconds: 180),
-                                    padding: const EdgeInsets.symmetric(vertical: 13),
+                                    width: 64,
+                                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                                    margin: const EdgeInsets.only(right: 8),
                                     decoration: BoxDecoration(
-                                      color: _date == i ? SL.teal : SL.bgSubtle,
+                                      color: _selectedDateIdx == i ? SL.teal : SL.bgSubtle,
                                       borderRadius: BorderRadius.circular(14),
                                       border: Border.all(
-                                          color: _date == i ? SL.teal : SL.border, width: 1.6),
-                                      boxShadow: _date == i ? SL.ctaShadow : null,
+                                        color: _selectedDateIdx == i ? SL.teal : SL.border,
+                                        width: 1.6,
+                                      ),
+                                      boxShadow: _selectedDateIdx == i ? SL.ctaShadow : null,
                                     ),
                                     child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
                                       children: [
-                                        Text(_dates[i].$1,
-                                            style: SL.manrope(11,
-                                                weight: FontWeight.w700,
-                                                color: _date == i
-                                                    ? Colors.white.withValues(alpha: .85)
-                                                    : SL.hint)),
+                                        if (i == 0) ...[
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                            decoration: BoxDecoration(
+                                              color: _selectedDateIdx == i
+                                                  ? Colors.white.withValues(alpha: .25)
+                                                  : SL.teal.withValues(alpha: .12),
+                                              borderRadius: BorderRadius.circular(4),
+                                            ),
+                                            child: Text(
+                                              'Today',
+                                              style: SL.manrope(9,
+                                                  weight: FontWeight.w800,
+                                                  color: _selectedDateIdx == i ? Colors.white : SL.teal),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                        ],
+                                        Text(
+                                          _weekdayNames[_dates[i].weekday % 7],
+                                          style: SL.manrope(11,
+                                              weight: FontWeight.w700,
+                                              color: _selectedDateIdx == i
+                                                  ? Colors.white.withValues(alpha: .85)
+                                                  : SL.hint),
+                                        ),
                                         const SizedBox(height: 3),
-                                        Text(_dates[i].$2,
-                                            style: SL.sora(17,
-                                                weight: FontWeight.w800,
-                                                color: _date == i ? Colors.white : SL.ink)),
+                                        Text(
+                                          '${_dates[i].day}',
+                                          style: SL.sora(16,
+                                              weight: FontWeight.w800,
+                                              color: _selectedDateIdx == i ? Colors.white : SL.ink),
+                                        ),
                                       ],
                                     ),
                                   ),
                                 ),
+                              ],
+                              // Calendar Card at end of date strip
+                              GestureDetector(
+                                onTap: _pickCustomDate,
+                                child: Container(
+                                  width: 64,
+                                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                                  margin: const EdgeInsets.only(right: 8),
+                                  decoration: BoxDecoration(
+                                    color: SL.bgSubtle,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: SL.border, width: 1.6),
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.calendar_month_rounded, size: 18, color: SL.teal),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Calendar 📅',
+                                        textAlign: TextAlign.center,
+                                        style: SL.manrope(10, weight: FontWeight.w700, color: SL.teal),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ],
-                          ],
+                          ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 16),
 
-                  // Select Time Slot Section
+                  // Select Time Slot Section Card
                   SLCard(
                     padding: const EdgeInsets.all(16),
                     radius: 18,
@@ -130,34 +307,50 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
                             Text('Available Time Slots', style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
                           ],
                         ),
+                        _buildTimeCategory('🌅 Morning', _morningSlots),
+                        _buildTimeCategory('☀️ Afternoon', _afternoonSlots),
+                        _buildTimeCategory('🌙 Evening', _eveningSlots),
                         const SizedBox(height: 14),
-                        GridView.count(
-                          crossAxisCount: 3,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          mainAxisSpacing: 9,
-                          crossAxisSpacing: 9,
-                          childAspectRatio: 2.4,
+                        // Custom Time Button Row
+                        Row(
                           children: [
-                            for (var i = 0; i < _slots.length; i++)
-                              GestureDetector(
-                                onTap: () => setState(() => _slot = i),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: _pickCustomTime,
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 180),
-                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                                   decoration: BoxDecoration(
-                                    color: _slot == i ? SL.teal : Colors.white,
+                                    color: (_customTime != null && _selectedTime == _customTime) ? SL.teal : SL.bgSubtle,
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                        color: _slot == i ? SL.teal : SL.border, width: 1.5),
-                                    boxShadow: _slot == i ? SL.cardShadow : null,
+                                      color: (_customTime != null && _selectedTime == _customTime) ? SL.teal : SL.border,
+                                      width: 1.5,
+                                    ),
+                                    boxShadow: (_customTime != null && _selectedTime == _customTime) ? SL.cardShadow : null,
                                   ),
-                                  child: Text(_slots[i],
-                                      style: SL.sora(12,
-                                          weight: FontWeight.w800,
-                                          color: _slot == i ? Colors.white : SL.label)),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.schedule_rounded,
+                                        size: 16,
+                                        color: (_customTime != null && _selectedTime == _customTime) ? Colors.white : SL.teal,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        _customTime != null && _selectedTime == _customTime
+                                            ? 'Custom Time 🕒 ($_customTime)'
+                                            : 'Custom Time 🕒',
+                                        style: SL.sora(12,
+                                            weight: FontWeight.w800,
+                                            color: (_customTime != null && _selectedTime == _customTime) ? Colors.white : SL.teal),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
+                            ),
                           ],
                         ),
                       ],
