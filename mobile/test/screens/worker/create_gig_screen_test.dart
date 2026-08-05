@@ -66,7 +66,7 @@ void main() {
 
     expect(find.text('Step 1 of 4 · Category & Title'), findsOneWidget);
     expect(find.text('Back'), findsNothing);
-    expect(find.text('Next: Pricing & Turnaround →'), findsOneWidget);
+    expect(find.text('Next Step →'), findsOneWidget);
   });
 
   testWidgets('navigates forward through wizard steps with Next button when fields are valid', (tester) async {
@@ -90,7 +90,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField).first, 'Emergency Pipe Leak & Burst Repair');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Next: Pricing & Turnaround →'));
+    await tester.tap(find.text('Next Step →'));
     await tester.pumpAndSettle();
 
     // Verify Step 2
@@ -101,7 +101,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField).first, '95');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Next: Description & Checklist →'));
+    await tester.tap(find.text('Next Step →'));
     await tester.pumpAndSettle();
 
     // Verify Step 3
@@ -111,7 +111,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField).first, 'Fixing leaks fast and cleanly with 90-day workmanship guarantee.');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Next: Photos & Portfolio →'));
+    await tester.tap(find.text('Next Step →'));
     await tester.pumpAndSettle();
 
     // Verify Step 4
@@ -139,7 +139,7 @@ void main() {
     // Enter title & move to Step 2
     await tester.enterText(find.byType(TextFormField).first, 'Emergency Pipe Leak & Burst Repair');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Next: Pricing & Turnaround →'));
+    await tester.tap(find.text('Next Step →'));
     await tester.pumpAndSettle();
 
     expect(find.text('Step 2 of 4 · Pricing & Turnaround'), findsOneWidget);
@@ -170,7 +170,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Leave title blank & attempt Next
-    await tester.tap(find.text('Next: Pricing & Turnaround →'));
+    await tester.tap(find.text('Next Step →'));
     await tester.pumpAndSettle();
 
     // Should stay on Step 1 and show snackbar
@@ -210,13 +210,13 @@ void main() {
     await tester.pumpAndSettle();
 
     // Progress through steps to reach Step 4 (Save Gig Changes)
-    await tester.tap(find.text('Next: Pricing & Turnaround →'));
+    await tester.tap(find.text('Next Step →'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Next: Description & Checklist →'));
+    await tester.tap(find.text('Next Step →'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Next: Photos & Portfolio →'));
+    await tester.tap(find.text('Next Step →'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Save Gig Changes'));
@@ -272,19 +272,19 @@ void main() {
     // Step 1: Title
     await tester.enterText(find.byType(TextFormField).first, 'Emergency Pipe Leak & Burst Repair');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Next: Pricing & Turnaround →'));
+    await tester.tap(find.text('Next Step →'));
     await tester.pumpAndSettle();
 
     // Step 2: Price
     await tester.enterText(find.byType(TextFormField).first, '95');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Next: Description & Checklist →'));
+    await tester.tap(find.text('Next Step →'));
     await tester.pumpAndSettle();
 
     // Step 3: Description
     await tester.enterText(find.byType(TextFormField).first, 'Fixing leaks fast and cleanly with 90-day workmanship guarantee.');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Next: Photos & Portfolio →'));
+    await tester.tap(find.text('Next Step →'));
     await tester.pumpAndSettle();
 
     // Step 4 verification

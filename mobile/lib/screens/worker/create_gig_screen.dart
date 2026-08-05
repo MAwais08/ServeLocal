@@ -73,7 +73,13 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
     ),
   ];
 
-  static const List<String> _turnarounds = ['< 2 hrs', 'Same Day', '1-2 Days'];
+  static const List<String> _turnarounds = [
+    '< 2 hrs',
+    '2 - 4 hrs',
+    'Same Day',
+    '1 - 2 Days',
+    '3 - 5 Days',
+  ];
 
   @override
   void initState() {
@@ -1031,7 +1037,6 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
   Widget _buildBottomDock() {
     final isEditing = _existingGig != null;
     final isLastStep = _currentStep == 3;
-    final nextStepName = _currentStep < 3 ? _stepTitles[_currentStep + 1] : '';
 
     return Container(
       padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
@@ -1064,7 +1069,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
               child: SLPrimaryButton(
                 isLastStep
                     ? (isEditing ? 'Save Gig Changes' : 'Publish Service Gig')
-                    : 'Next: $nextStepName →',
+                    : 'Next Step →',
                 onTap: _isSaving
                     ? null
                     : () {
