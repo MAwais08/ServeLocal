@@ -42,23 +42,33 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
   Future<void> _pickCustomDate() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final initial = _dates[_selectedDateIdx].isBefore(today) ? today : _dates[_selectedDateIdx];
+    DateTime initial = _dates[_selectedDateIdx];
+    if (initial.isBefore(today)) {
+      initial = today;
+    }
+
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
       firstDate: today,
       lastDate: today.add(const Duration(days: 90)),
       builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: SL.teal,
-              onPrimary: Colors.white,
-              onSurface: SL.ink,
-              surface: Colors.white,
-            ),
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(0.9),
           ),
-          child: child!,
+          child: Theme(
+            data: Theme.of(context).copyWith(
+              colorScheme: const ColorScheme.light(
+                primary: SL.teal,
+                onPrimary: Colors.white,
+                onSurface: SL.ink,
+                surface: Colors.white,
+              ),
+              dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
+            ),
+            child: child!,
+          ),
         );
       },
     );
@@ -82,16 +92,31 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
       context: context,
       initialTime: TimeOfDay.now(),
       builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: SL.teal,
-              onPrimary: Colors.white,
-              onSurface: SL.ink,
-              surface: Colors.white,
-            ),
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(0.9),
           ),
-          child: child!,
+          child: Theme(
+            data: Theme.of(context).copyWith(
+              colorScheme: const ColorScheme.light(
+                primary: SL.teal,
+                onPrimary: Colors.white,
+                onSurface: SL.ink,
+                surface: Colors.white,
+              ),
+              timePickerTheme: TimePickerThemeData(
+                backgroundColor: Colors.white,
+                dialBackgroundColor: const Color(0xFFE0F2F1),
+                dialHandColor: SL.teal,
+                hourMinuteColor: const Color(0xFFE0F2F1),
+                hourMinuteTextColor: SL.tealDeep,
+                dayPeriodColor: const Color(0xFFE0F2F1),
+                dayPeriodTextColor: SL.tealDeep,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              ),
+            ),
+            child: child!,
+          ),
         );
       },
     );
@@ -203,14 +228,17 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
                                 Text('Select a Date', style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
                               ],
                             ),
-                            InkWell(
+                            GestureDetector(
                               onTap: _pickCustomDate,
-                              borderRadius: BorderRadius.circular(8),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFE0F2F1),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
                                 child: Text(
                                   'Pick Date 📅',
-                                  style: SL.manrope(12, weight: FontWeight.w700, color: SL.teal),
+                                  style: SL.manrope(12, weight: FontWeight.w800, color: SL.tealDeep),
                                 ),
                               ),
                             ),
