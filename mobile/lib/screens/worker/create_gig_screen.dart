@@ -24,6 +24,9 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
   late TextEditingController _descCtl;
   late TextEditingController _bulletCtl;
 
+  // ignore: prefer_final_fields
+  int _currentStep = 0;
+
   String _category = 'Plumbing';
   String _priceType = 'Flat Rate';
   String _turnaround = '< 2 hrs';
@@ -32,6 +35,13 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
   bool _isSaving = false;
   bool _initialized = false;
   ServiceGig? _existingGig;
+
+  static const List<String> _stepTitles = [
+    'Category & Title',
+    'Pricing & Turnaround',
+    'Description & Checklist',
+    'Photos & Portfolio',
+  ];
 
   static const List<({String name, IconData icon})> _categoryDetails = [
     (name: 'Plumbing', icon: Icons.water_drop_rounded),
@@ -301,7 +311,24 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
             // Top Navigation Header
             SLHeader(
               title: isEditing ? 'Edit Service Gig' : 'Create New Service Gig',
-              subtitle: isEditing ? 'Update service details & pricing' : 'Publish a new service gig on ServLocal',
+              subtitle: 'Step ${_currentStep + 1} of 4 · ${_stepTitles[_currentStep]}',
+              bottom: Row(
+                children: List.generate(
+                  4,
+                  (i) => Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: Container(
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: i <= _currentStep ? SL.teal : SL.border,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
             Expanded(
               child: Form(

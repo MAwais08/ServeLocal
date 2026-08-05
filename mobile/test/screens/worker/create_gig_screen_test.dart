@@ -48,6 +48,26 @@ class _RecordingGigService extends GigService {
 }
 
 void main() {
+  testWidgets('renders initial step title Step 1 of 4 and progress bar', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final fakeGigService = _RecordingGigService();
+    final gigController = GigController(gigService: fakeGigService, catalogService: _FakeCatalogService());
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<GigController>.value(
+        value: gigController,
+        child: const MaterialApp(
+          home: CreateGigScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Step 1 of 4 · Category & Title'), findsOneWidget);
+  });
+
   testWidgets('saving edits to an existing gig calls the real GigService instead of mock data', (tester) async {
     // The screen's content exceeds the default 800x600 test surface, and the
     // sliver-backed ListView only inflates elements near the viewport — so
@@ -89,3 +109,5 @@ void main() {
     expect(fakeGigService.receivedPhotoUrls, ['https://cdn.test/gig-photo.jpg']);
   });
 }
+
+
