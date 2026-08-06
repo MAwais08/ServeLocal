@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/mock_data.dart';
-import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
@@ -44,8 +43,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
     final controller = context.read<BookingController>();
     final booking = controller.active;
-    if (booking != null && booking.status == BookingStatus.awaitingClientReview) {
-      controller.completeAndReview(booking);
+    final selectedTags = _selectedChips.map((i) => _chips[i]).toList();
+    if (booking != null) {
+      controller.completeAndReview(
+        booking,
+        rating: _stars,
+        tags: selectedTags,
+        comment: _review.text.trim(),
+      );
     }
     FocusScope.of(context).unfocus();
     slSnack(context, 'Thanks! Review submitted — job marked complete');
@@ -92,7 +97,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Star Rating Surface Card
+                  // Star Rating Surface Card with dynamic verbal label
                   SLCard(
                     padding: const EdgeInsets.all(20),
                     radius: 18,
@@ -152,7 +157,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Written Review Section
+                  // Written Review Section with character counter
                   SLCard(
                     padding: const EdgeInsets.all(16),
                     radius: 18,
@@ -176,7 +181,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         const SizedBox(height: 6),
                         Align(
                           alignment: Alignment.centerRight,
-                          child: Text('${_review.text.length} / 500', style: SL.manrope(11, color: SL.hint)),
+                          child: Text('${_review.text.length}/500 chars',
+                              style: SL.manrope(11, color: SL.hint)),
                         ),
                       ],
                     ),

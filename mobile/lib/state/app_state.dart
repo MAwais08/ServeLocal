@@ -9,6 +9,7 @@ import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../services/gig_service.dart';
 import '../services/mock_services.dart' hide AuthService;
+import '../services/review_service.dart';
 
 String _parseInitials(String name) {
   final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
@@ -608,7 +609,7 @@ class BookingController extends ChangeNotifier {
   }
 
   void workerComplete(Booking b,
-      {required double cashReceived, required int rating, required String note}) {
+      {required double cashReceived, required int rating, required String note, List<String> tags = const []}) {
     b.cashReceived = cashReceived;
     b.workerRatingOfClient = rating;
     b.workerReviewNote = note;
@@ -618,16 +619,18 @@ class BookingController extends ChangeNotifier {
     if (b.id.isNotEmpty) {
       final amt = cashReceived > 0 ? cashReceived : (double.tryParse(b.total.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 75);
       completeBookingApi(b.id, amt);
+      ReviewService.submitReview(b.id, rating: rating, tags: tags, comment: note);
     }
   }
 
-  void completeAndReview(Booking b) {
+  void completeAndReview(Booking b, {int rating = 5, List<String> tags = const [], String? comment}) {
     b.status = BookingStatus.past;
     b.reviewed = true;
     notifyListeners();
     if (b.id.isNotEmpty) {
       final amt = double.tryParse(b.total.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 75;
       completeBookingApi(b.id, amt);
+      ReviewService.submitReview(b.id, rating: rating, tags: tags, comment: comment);
     }
   }
 
