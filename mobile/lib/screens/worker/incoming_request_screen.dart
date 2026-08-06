@@ -105,7 +105,7 @@ class IncomingRequestScreen extends StatelessWidget {
                           alignment: PlaceholderAlignment.middle,
                           child: Icon(Icons.star_rounded, size: 11, color: SL.gold),
                         ),
-                        const TextSpan(text: ' 5.0 client · 3 bookings'),
+                        TextSpan(text: ' ${displayClientRating(b)}'),
                       ]),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -161,24 +161,36 @@ class IncomingRequestScreen extends StatelessWidget {
           children: [
             Expanded(
               flex: 14,
-              child: GestureDetector(
-                onTap: () {
-                  controller.accept(b);
-                  slSnack(context, 'Request accepted — added to your jobs');
-                  Navigator.maybePop(context);
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: SL.teal,
-                    borderRadius: BorderRadius.circular(13),
-                    boxShadow: SL.ctaShadow,
+              child: () {
+                final isAccepting = controller.isAccepting(b.id) || controller.isAccepting(b.ref);
+                return GestureDetector(
+                  onTap: isAccepting
+                      ? null
+                      : () {
+                          controller.accept(b);
+                          slSnack(context, 'Request accepted — added to your jobs');
+                          Navigator.maybePop(context);
+                        },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isAccepting ? SL.teal.withValues(alpha: .6) : SL.teal,
+                      borderRadius: BorderRadius.circular(13),
+                      boxShadow: SL.ctaShadow,
+                    ),
+                    child: isAccepting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.2),
+                          )
+                        : Text('✓ Accept', style: SL.sora(14.5, color: Colors.white)),
                   ),
-                  child: Text('✓ Accept', style: SL.sora(14.5, color: Colors.white)),
-                ),
-              ),
+                );
+              }(),
             ),
+
             const SizedBox(width: 10),
             Expanded(
               flex: 10,

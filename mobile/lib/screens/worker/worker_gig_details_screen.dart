@@ -320,40 +320,49 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
                       const SizedBox(height: 24),
 
                       // CLIENT RATINGS & REVIEWS SECTION
-                      Row(
-                        children: [
-                          const Expanded(child: SLSectionLabel('Client Ratings & Reviews')),
-                          Row(
-                            children: [
-                              const Icon(Icons.star_rounded, size: 16, color: SL.amber),
-                              const SizedBox(width: 4),
-                              Text('${gig.workerRating} ★',
-                                  style: SL.sora(13.5, weight: FontWeight.w800, color: SL.ink)),
-                            ],
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-
                       Builder(builder: (context) {
-                        final gigReviews =
-                            MockData.reviews.where((r) => r.workerName == gig.workerName).take(2).toList();
-                        if (gigReviews.isEmpty) {
-                          return Text('No reviews yet for this gig.',
-                              style: SL.manrope(13, color: SL.hint));
-                        }
+                        final proName = Provider.of<SessionState?>(context, listen: false)?.user?.name;
+                        final gigReviews = MockData.reviews.where((r) =>
+                            r.targetWasWorker &&
+                            (r.workerName.toLowerCase() == gig.workerName.toLowerCase() ||
+                             (proName != null && r.workerName.toLowerCase() == proName.toLowerCase()) ||
+                             MockData.reviews.where((x) => x.targetWasWorker).length == 1)).take(2).toList();
+
                         return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            for (var i = 0; i < gigReviews.length; i++) ...[
-                              _reviewCard(
-                                clientInitials: gigReviews[i].initials,
-                                clientName: gigReviews[i].name,
-                                date: gigReviews[i].when,
-                                rating: gigReviews[i].rating,
-                                reviewText: gigReviews[i].text,
+                            Row(
+                              children: [
+                                const Expanded(child: SLSectionLabel('Client Ratings & Reviews')),
+                                Row(
+                                  children: [
+                                    const Icon(Icons.star_rounded, size: 16, color: SL.amber),
+                                    const SizedBox(width: 4),
+                                    Text('${MockData.getWorkerRatingFormatted(gig.workerName, loggedInWorkerName: proName)} ★',
+                                        style: SL.sora(13.5, weight: FontWeight.w800, color: SL.ink)),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            if (gigReviews.isEmpty)
+                              Text('No reviews yet for this gig.',
+                                  style: SL.manrope(13, color: SL.hint))
+                            else
+                              Column(
+                                children: [
+                                  for (var i = 0; i < gigReviews.length; i++) ...[
+                                    _reviewCard(
+                                      clientInitials: gigReviews[i].initials,
+                                      clientName: gigReviews[i].name,
+                                      date: gigReviews[i].when,
+                                      rating: gigReviews[i].rating,
+                                      reviewText: gigReviews[i].text,
+                                    ),
+                                    if (i != gigReviews.length - 1) const SizedBox(height: 10),
+                                  ],
+                                ],
                               ),
-                              if (i != gigReviews.length - 1) const SizedBox(height: 10),
-                            ],
                           ],
                         );
                       }),

@@ -84,19 +84,31 @@ class ProProfileScreen extends StatelessWidget {
                                 );
                               }),
                               const SizedBox(height: 14),
-                              SLCard(
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                                child: Row(
-                                  children: [
-                                    SLStatCell(pro.rating, 'Rating', valueColor: SL.teal),
-                                    SLStatCell(pro.reviews, 'Reviews'),
-                                    SLStatCell(
-                                        '${context.watch<GigController>().browseGigs.where((g) => g.workerName == pro.name).fold(0, (s, g) => s + g.bookingsCount)}',
-                                        'Jobs done',
-                                        divider: false),
-                                  ],
-                                ),
-                              ),
+                              Builder(builder: (context) {
+                                final matchingReviews = MockData.reviews
+                                    .where((r) => r.workerName == pro.name && r.targetWasWorker)
+                                    .toList();
+                                final realCount = matchingReviews.length;
+                                final realAvg = realCount == 0
+                                    ? 0.0
+                                    : (matchingReviews.fold<int>(0, (s, r) => s + r.rating) / realCount);
+                                final ratingDisplay = realCount == 0 ? '0.0' : realAvg.toStringAsFixed(1);
+                                final reviewsDisplay = '$realCount reviews';
+
+                                return SLCard(
+                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                  child: Row(
+                                    children: [
+                                      SLStatCell(ratingDisplay, 'Rating', valueColor: SL.teal),
+                                      SLStatCell(reviewsDisplay, 'Reviews'),
+                                      SLStatCell(
+                                          '${context.watch<GigController>().browseGigs.where((g) => g.workerName == pro.name).fold(0, (s, g) => s + g.bookingsCount)}',
+                                          'Jobs done',
+                                          divider: false),
+                                    ],
+                                  ),
+                                );
+                              }),
                               const SizedBox(height: 18),
                               Text('About', style: SL.sora(15.5)),
                               const SizedBox(height: 6),
@@ -174,7 +186,7 @@ class ProProfileScreen extends StatelessWidget {
                               const SizedBox(height: 10),
                               Builder(builder: (context) {
                                 final workerReviews = MockData.reviews
-                                    .where((r) => r.workerName == pro.name)
+                                    .where((r) => r.workerName == pro.name && r.targetWasWorker)
                                     .take(2)
                                     .toList();
                                 if (workerReviews.isEmpty) {

@@ -20,8 +20,7 @@ class CompleteJobScreen extends StatefulWidget {
 
 class _CompleteJobScreenState extends State<CompleteJobScreen> {
   static const _chips = ['On time', 'Paid promptly', 'Clear description', 'Easy to work with'];
-  final _visitFee = TextEditingController(text: '75');
-  final _repair = TextEditingController(text: '95');
+  final _amount = TextEditingController();
   final _note = TextEditingController();
   bool _cashReceived = true;
   int _stars = 5;
@@ -32,8 +31,7 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
   @override
   void initState() {
     super.initState();
-    _visitFee.addListener(() => setState(() {}));
-    _repair.addListener(() => setState(() {}));
+    _amount.addListener(() => setState(() {}));
   }
 
   @override
@@ -41,21 +39,25 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
     super.didChangeDependencies();
     if (!_initialized) {
       final args = ModalRoute.of(context)?.settings.arguments;
-      if (args is Booking) _booking = args;
+      if (args is Booking) {
+        _booking = args;
+        final cleanTotal = args.total.replaceAll(RegExp(r'[^\d]'), '');
+        _amount.text = cleanTotal.isNotEmpty ? cleanTotal : '100';
+      } else {
+        _amount.text = '100';
+      }
       _initialized = true;
     }
   }
 
   @override
   void dispose() {
-    _visitFee.dispose();
-    _repair.dispose();
+    _amount.dispose();
     _note.dispose();
     super.dispose();
   }
 
-  int get _total =>
-      (int.tryParse(_visitFee.text) ?? 0) + (int.tryParse(_repair.text) ?? 0);
+  int get _total => int.tryParse(_amount.text) ?? 0;
 
   void _complete() {
     if (!_cashReceived) {
@@ -93,7 +95,7 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
             SLHeader(
                 title: 'Complete job',
                 subtitle:
-                    '${_booking?.service ?? 'Kitchen sink repair'} · ${_booking?.clientName ?? 'Jenna Torres'}'),
+                    '${_booking?.service ?? 'Kitchen sink repair'} · ${_booking?.clientName ?? 'Awais'}'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
@@ -108,9 +110,7 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
                       children: [
                         const SLSectionLabel('Amount charged'),
                         const SizedBox(height: 12),
-                        _amountRow('Visit fee', _visitFee, focused: false),
-                        const SizedBox(height: 9),
-                        _amountRow('Repair & parts', _repair, focused: true),
+                        _amountRow('Gig amount', _amount, focused: true),
                         const SizedBox(height: 13),
                         Container(
                           padding: const EdgeInsets.only(top: 12),
@@ -171,14 +171,26 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
                       children: [
                         Row(
                           children: [
-                            SLAvatar(_booking?.clientInitials ?? 'JT', gradient: SL.avatarOrange, size: 40),
+                            SLAvatar(_booking?.clientInitials ?? 'A', gradient: SL.avatarOrange, size: 40),
                             const SizedBox(width: 11),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(_booking?.clientName ?? 'Jenna Torres',
+                                Text(_booking?.clientName ?? 'Awais',
                                     style: SL.manrope(13.5, weight: FontWeight.w800)),
-                                Text('Client · 5.0 avg', style: SL.manrope(11.5, color: SL.hint)),
+                                Text.rich(
+                                  TextSpan(children: [
+                                    const WidgetSpan(
+                                      alignment: PlaceholderAlignment.middle,
+                                      child: Icon(Icons.star_rounded, size: 11, color: SL.gold),
+                                    ),
+                                    TextSpan(text: _booking != null ? ' ${displayClientRating(_booking!)} · ' : ' 5.0 rating · '),
+                                    TextSpan(text: _booking != null ? 'Client · ${_booking!.ref}' : 'Client · BK-#C295C0'),
+                                  ]),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: SL.manrope(11.5, color: SL.hint),
+                                ),
                               ],
                             ),
                           ],

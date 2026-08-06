@@ -619,6 +619,7 @@ class _MyBookingsListState extends State<MyBookingsList> {
 
   Widget _statusBadge(BookingStatus s) => switch (s) {
         BookingStatus.confirmed => const SLStatusBadge.confirmed(),
+        BookingStatus.inProgress => const SLStatusBadge.inProgress(),
         BookingStatus.pending => const SLStatusBadge.requested(),
         BookingStatus.proposed => const SLStatusBadge.proposed(),
         BookingStatus.declined => const SLStatusBadge.declined(),

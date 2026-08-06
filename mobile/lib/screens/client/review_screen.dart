@@ -43,9 +43,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
     final controller = context.read<BookingController>();
     final booking = controller.active;
-    final selectedTags = _selectedChips.map((i) => _chips[i]).toList();
     if (booking != null) {
-      controller.completeAndReview(
+      final selectedTags = _selectedChips.map((i) => _chips[i]).toList();
+      controller.submitClientReview(
         booking,
         rating: _stars,
         tags: selectedTags,
@@ -53,7 +53,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       );
     }
     FocusScope.of(context).unfocus();
-    slSnack(context, 'Thanks! Review submitted — job marked complete');
+    slSnack(context, 'Thanks! Review submitted');
     Navigator.maybePop(context);
   }
 

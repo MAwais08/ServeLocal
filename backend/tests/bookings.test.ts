@@ -7,6 +7,27 @@ const app = createApp();
 const clientEmail = 'booking-client@example.com';
 const workerEmail = 'booking-worker@example.com';
 
+async function cleanupTestBookings(): Promise<void> {
+  await prisma.review.deleteMany({
+    where: {
+      OR: [
+        { booking: { client: { email: { contains: 'booking' } } } },
+        { booking: { worker: { email: { contains: 'booking' } } } },
+      ],
+    },
+  });
+  await prisma.booking.deleteMany({
+    where: {
+      OR: [
+        { client: { email: { contains: 'booking' } } },
+        { worker: { email: { contains: 'booking' } } },
+      ],
+    },
+  });
+  await prisma.worker.deleteMany({ where: { email: { contains: 'booking' } } });
+  await prisma.client.deleteMany({ where: { email: { contains: 'booking' } } });
+}
+
 async function createClientAndToken(): Promise<string> {
   let client = await prisma.client.findUnique({ where: { email: clientEmail } });
   if (!client) {
@@ -31,6 +52,7 @@ async function createWorkerUserId(): Promise<string> {
     password: 'supersecret123',
     fullName: 'Booking Worker',
     phone: '+15555550039',
+    role: 'WORKER',
   });
   const workerToken = signupRes.body?.token || signToken({ userId: signupRes.body?.user?.id || 'temp', role: 'WORKER' });
   const category = await prisma.category.findUniqueOrThrow({ where: { name: 'Plumbing' } });
@@ -46,16 +68,7 @@ async function createWorkerUserId(): Promise<string> {
 
 describe('POST /api/bookings', () => {
   afterEach(async () => {
-    await prisma.booking.deleteMany({
-      where: {
-        OR: [
-          { client: { email: clientEmail } },
-          { worker: { email: workerEmail } },
-        ],
-      },
-    });
-    await prisma.worker.deleteMany({ where: { email: workerEmail } });
-    await prisma.client.deleteMany({ where: { email: clientEmail } });
+    await cleanupTestBookings();
   });
 
   afterAll(async () => {
@@ -128,9 +141,7 @@ describe('POST /api/bookings', () => {
 
 describe('GET /api/bookings/mine', () => {
   afterEach(async () => {
-    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
-    await prisma.client.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
-    await prisma.worker.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+    await cleanupTestBookings();
   });
 
   it(
@@ -168,9 +179,7 @@ describe('GET /api/bookings/mine', () => {
 
 describe('GET /api/bookings/:id', () => {
   afterEach(async () => {
-    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
-    await prisma.client.deleteMany({ where: { email: { in: [clientEmail, workerEmail, 'booking-outsider@example.com'] } } });
-    await prisma.worker.deleteMany({ where: { email: { in: [clientEmail, workerEmail, 'booking-outsider@example.com'] } } });
+    await cleanupTestBookings();
   });
 
   it('returns the booking to its own client', async () => {
@@ -232,9 +241,7 @@ describe('GET /api/bookings/:id', () => {
 
 describe('POST /api/bookings/:id/cancel', () => {
   afterEach(async () => {
-    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
-    await prisma.client.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
-    await prisma.worker.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+    await cleanupTestBookings();
   });
 
   it('cancels a pending booking for its own client', async () => {
@@ -329,9 +336,7 @@ async function loginAndGetToken(email: string): Promise<string> {
 
 describe('GET /api/bookings/worker/mine', () => {
   afterEach(async () => {
-    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
-    await prisma.client.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
-    await prisma.worker.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+    await cleanupTestBookings();
   });
 
   it(
@@ -409,9 +414,7 @@ describe('GET /api/bookings/worker/mine', () => {
 
 describe('POST /api/bookings/:id/accept', () => {
   afterEach(async () => {
-    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
-    await prisma.client.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
-    await prisma.worker.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+    await cleanupTestBookings();
   });
 
   it('confirms a pending booking for its assigned worker', async () => {
@@ -487,9 +490,7 @@ describe('POST /api/bookings/:id/accept', () => {
 
 describe('POST /api/bookings/:id/decline', () => {
   afterEach(async () => {
-    await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
-    await prisma.client.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
-    await prisma.worker.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+    await cleanupTestBookings();
   });
 
   it('cancels a pending booking when declined by its assigned worker', async () => {
@@ -565,16 +566,7 @@ describe('POST /api/bookings/:id/decline', () => {
 
 describe('POST /api/bookings/:id/complete', () => {
   afterEach(async () => {
-    await prisma.booking.deleteMany({
-      where: {
-        OR: [
-          { client: { email: clientEmail } },
-          { worker: { email: workerEmail } },
-        ],
-      },
-    });
-    await prisma.worker.deleteMany({ where: { email: workerEmail } });
-    await prisma.client.deleteMany({ where: { email: clientEmail } });
+    await cleanupTestBookings();
   });
 
   async function createConfirmedBooking(): Promise<{ bookingId: string; workerToken: string; clientToken: string }> {

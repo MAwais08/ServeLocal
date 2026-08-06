@@ -303,4 +303,54 @@ void main() {
     expect(booking.status, BookingStatus.past);
     expect(booking.reviewed, isTrue);
   });
+
+  test('BookingController.submitClientReview marks reviewed true and updates status', () {
+    final pro = Pro(id: 'w1', name: 'Marcus Johnson', initials: 'MJ', gradient: SL.avatarTeal, trade: 'Plumber', rating: '4.9', reviews: '10', distance: '1', response: '1', price: '50', bio: 'B');
+    final booking = Booking(
+      id: 'b-rev-1',
+      ref: 'BK-REV-1',
+      pro: pro,
+      service: 'Plumbing',
+      dateLabel: 'May 26',
+      timeLabel: '10:00 AM',
+      address: '123 Main St',
+      total: '75',
+      status: BookingStatus.awaitingClientReview,
+    );
+    final fakeService = FakeBookingService();
+    final controller = BookingController(bookingService: fakeService, initialBookings: [booking]);
+
+    controller.submitClientReview(booking, rating: 5, tags: ['On time'], comment: 'Great job!');
+
+    expect(booking.reviewed, isTrue);
+    expect(booking.status, BookingStatus.past);
+    expect(controller.pastBookings.first.reviewed, isTrue);
+  });
+
+  test('BookingController.clear resets bookings and loaded state', () async {
+    final fakeService = FakeBookingService();
+    final booking = Booking(
+      id: 'b-1',
+      ref: 'BK-1',
+      pro: Pro(id: 'w1', name: 'Pro', initials: 'P', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B'),
+      service: 'S',
+      dateLabel: 'D',
+      timeLabel: 'T',
+      address: 'A',
+      total: '100',
+      status: BookingStatus.pending,
+    );
+    fakeService.mockBookingsToReturn = [booking];
+    final controller = BookingController(bookingService: fakeService, initialBookings: []);
+    await controller.loadBookings();
+
+    expect(controller.hasLoadedBookings, isTrue);
+    expect(controller.upcomingBookings, isNotEmpty);
+
+    controller.clear();
+
+    expect(controller.hasLoadedBookings, isFalse);
+    expect(controller.upcomingBookings, isEmpty);
+    expect(controller.pastBookings, isEmpty);
+  });
 }

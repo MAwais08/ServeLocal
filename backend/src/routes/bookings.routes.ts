@@ -13,7 +13,7 @@ import {
   rescheduleBooking,
   acceptRescheduleBooking,
 } from '../controllers/bookings.controller';
-import { submitReview } from '../controllers/reviews.controller';
+import { submitReview, submitWorkerReview } from '../controllers/reviews.controller';
 
 export const bookingsRouter = Router();
 
@@ -28,4 +28,5 @@ bookingsRouter.post('/:id/complete', requireAuth, asyncHandler(completeBooking))
 bookingsRouter.post('/:id/reschedule', requireAuth, asyncHandler(rescheduleBooking));
 bookingsRouter.post('/:id/accept-reschedule', requireAuth, asyncHandler(acceptRescheduleBooking));
 bookingsRouter.post('/:id/review', requireAuth, asyncHandler(submitReview));
+bookingsRouter.post('/:id/worker-review', requireAuth, asyncHandler(submitWorkerReview));
 

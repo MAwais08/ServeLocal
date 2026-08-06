@@ -97,11 +97,11 @@ model Client {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  bookingsAsClient Booking[]   @relation("ClientBookings")
-  favourites       Favourite[]
-  reviewsWritten  Review[] @relation("ClientReviewsWritten")
-  reviewsReceived Review[] @relation("ClientReviewsReceived")
-  jobPosts         JobPost[]
+  bookingsAsClient  Booking[]      @relation("ClientBookings")
+  favourites        Favourite[]
+  reviewsWritten    Review[]       @relation("ClientReviewsWritten")
+  reviewsReceived   WorkerReview[] @relation("ClientReviewsReceived")
+  jobPosts          JobPost[]
 
   @@map("clients")
 }
@@ -132,12 +132,12 @@ model Worker {
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
-  bookingsAsWorker Booking[]  @relation("WorkerBookings")
-  reviewsReceived  Review[]   @relation("WorkerReviewsReceived")
-  reviewsWritten   Review[]   @relation("WorkerReviewsWritten")
-  jobOffers        JobOffer[]
-  invoices         Invoice[]
-  gigs             Gig[]
+  bookingsAsWorker  Booking[]      @relation("WorkerBookings")
+  reviewsReceived   Review[]       @relation("WorkerReviewsReceived")
+  reviewsWritten    WorkerReview[] @relation("WorkerReviewsWritten")
+  jobOffers         JobOffer[]
+  invoices          Invoice[]
+  gigs              Gig[]
 
   @@map("workers")
 }
@@ -199,7 +199,8 @@ model Booking {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  reviews Review[]
+  reviews       Review[]
+  workerReviews WorkerReview[]
 
   @@index([clientId])
   @@index([workerId])
@@ -221,25 +222,39 @@ model Review {
   id              String   @id @default(uuid())
   bookingId       String
   booking         Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  authorClientId  String?
-  authorClient    Client?  @relation("ClientReviewsWritten", fields: [authorClientId], references: [id], onDelete: Cascade)
-  authorWorkerId  String?
-  authorWorker    Worker?  @relation("WorkerReviewsWritten", fields: [authorWorkerId], references: [id], onDelete: Cascade)
-  targetWorkerId  String?
-  targetWorker    Worker?  @relation("WorkerReviewsReceived", fields: [targetWorkerId], references: [id], onDelete: Cascade)
-  targetClientId  String?
-  targetClient    Client?  @relation("ClientReviewsReceived", fields: [targetClientId], references: [id], onDelete: Cascade)
+  authorId        String
+  author          Client   @relation("ClientReviewsWritten", fields: [authorId], references: [id], onDelete: Cascade)
+  targetId        String
+  target          Worker   @relation("WorkerReviewsReceived", fields: [targetId], references: [id], onDelete: Cascade)
   targetWasWorker Boolean  @default(true)
   rating          Int
   tags            String[]
   comment         String?
   createdAt       DateTime @default(now())
 
-  @@unique([bookingId, authorClientId])
-  @@unique([bookingId, authorWorkerId])
-  @@index([targetWorkerId])
-  @@index([targetClientId])
+  @@unique([bookingId, authorId])
+  @@index([targetId])
   @@map("reviews")
+}
+
+/// Worker-authored rating of a client, stored separately because the main
+/// Review model's FK constraints only support client→worker direction.
+model WorkerReview {
+  id        String   @id @default(uuid())
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  workerId  String
+  worker    Worker   @relation("WorkerReviewsWritten", fields: [workerId], references: [id], onDelete: Cascade)
+  clientId  String
+  client    Client   @relation("ClientReviewsReceived", fields: [clientId], references: [id], onDelete: Cascade)
+  rating    Int
+  tags      String[]
+  comment   String?
+  createdAt DateTime @default(now())
+
+  @@unique([bookingId, workerId])
+  @@index([clientId])
+  @@map("worker_reviews")
 }
 
 model Invoice {

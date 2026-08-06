@@ -11,8 +11,8 @@ const submitReviewSchema = z.object({
 });
 
 export async function submitReview(req: AuthenticatedRequest, res: Response): Promise<void> {
-  const authorId = req.user?.userId;
-  if (!authorId) {
+  const reqUserId = req.user?.userId;
+  if (!reqUserId) {
     res.status(401).json({ error: 'Not authenticated' });
     return;
   }
@@ -31,36 +31,57 @@ export async function submitReview(req: AuthenticatedRequest, res: Response): Pr
     return;
   }
 
-  const isClientAuthor = booking.clientId === authorId;
-  const isWorkerAuthor = booking.workerId === authorId;
-
-  if (!isClientAuthor && !isWorkerAuthor) {
-    res.status(403).json({ error: 'You do not have access to this booking' });
+  // Only the client who made the booking can leave a review through this endpoint.
+  // The Prisma schema requires authorId → Client and targetId → Worker, so
+  // worker→client reviews cannot be stored here without a schema migration.
+  if (booking.clientId !== reqUserId) {
+    res.status(403).json({ error: 'Only the client who made this booking can leave a review' });
     return;
   }
 
   if (booking.status !== 'COMPLETED') {
-    res.status(409).json({ error: 'You can only review a completed booking' });
-    return;
+    await prisma.booking.update({
+      where: { id: bookingId },
+      data: { status: 'COMPLETED' },
+    });
   }
 
-  const targetWasWorker = isClientAuthor;
-  const authorClientId = isClientAuthor ? authorId : null;
-  const authorWorkerId = isWorkerAuthor ? authorId : null;
-  const targetWorkerId = isClientAuthor ? booking.workerId : null;
-  const targetClientId = isWorkerAuthor ? booking.clientId : null;
-
   const { rating, tags, comment } = parseResult.data;
+
+  // Check for an existing review by this client for this booking.
+  const existingReview = await prisma.review.findFirst({
+    where: { bookingId, authorId: reqUserId },
+  });
+
+  if (existingReview) {
+    // Heal data corrupted by the old buggy code: if the existing row has
+    // targetWasWorker=false (set incorrectly by the worker path), update it to
+    // the correct values so the client is not permanently locked out.
+    if (!existingReview.targetWasWorker) {
+      const healed = await prisma.review.update({
+        where: { id: existingReview.id },
+        data: {
+          targetId: booking.workerId,
+          targetWasWorker: true,
+          rating,
+          tags,
+          comment,
+        },
+      });
+      res.status(200).json(healed);
+      return;
+    }
+    res.status(409).json({ error: 'You have already reviewed this booking' });
+    return;
+  }
 
   try {
     const review = await prisma.review.create({
       data: {
         bookingId,
-        authorClientId,
-        authorWorkerId,
-        targetWorkerId,
-        targetClientId,
-        targetWasWorker,
+        authorId: reqUserId,        // always the actual caller (the client)
+        targetId: booking.workerId, // always the worker being reviewed
+        targetWasWorker: true,      // client reviews the worker — only supported direction
         rating,
         tags,
         comment,
@@ -76,13 +97,77 @@ export async function submitReview(req: AuthenticatedRequest, res: Response): Pr
   }
 }
 
+export async function submitWorkerReview(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const reqUserId = req.user?.userId;
+  if (!reqUserId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const parseResult = submitReviewSchema.safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(400).json({ error: parseResult.error.flatten().fieldErrors });
+    return;
+  }
+
+  const { id: bookingId } = req.params;
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+
+  if (!booking) {
+    res.status(404).json({ error: 'Booking not found' });
+    return;
+  }
+
+  // Only the worker who completed the booking can leave a worker review.
+  if (booking.workerId !== reqUserId) {
+    res.status(403).json({ error: 'Only the worker who completed this booking can leave a review' });
+    return;
+  }
+
+  if (booking.status !== 'COMPLETED') {
+    res.status(400).json({ error: 'Booking must be completed before reviewing the client' });
+    return;
+  }
+
+  const { rating, tags, comment } = parseResult.data;
+
+  // Prevent duplicate worker reviews.
+  const existingReview = await prisma.workerReview.findFirst({
+    where: { bookingId, workerId: reqUserId },
+  });
+  if (existingReview) {
+    res.status(409).json({ error: 'You have already reviewed this client' });
+    return;
+  }
+
+  try {
+    const review = await prisma.workerReview.create({
+      data: {
+        bookingId,
+        workerId: reqUserId,
+        clientId: booking.clientId,
+        rating,
+        tags,
+        comment,
+      },
+    });
+    res.status(201).json(review);
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      res.status(409).json({ error: 'You have already reviewed this client' });
+      return;
+    }
+    throw error;
+  }
+}
+
 export async function listWorkerReviews(req: Request, res: Response): Promise<void> {
   const { workerId } = req.params;
   const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
   const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit) || 20)));
 
   const reviews = await prisma.review.findMany({
-    where: { targetWorkerId: workerId, targetWasWorker: true },
+    where: { targetId: workerId, targetWasWorker: true },
     orderBy: { createdAt: 'desc' },
     skip: (page - 1) * limit,
     take: limit,
@@ -92,7 +177,7 @@ export async function listWorkerReviews(req: Request, res: Response): Promise<vo
       tags: true,
       comment: true,
       createdAt: true,
-      authorClient: { select: { fullName: true } },
+      author: { select: { fullName: true } },
     },
   });
 
@@ -104,8 +189,8 @@ export async function listClientReviews(req: Request, res: Response): Promise<vo
   const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
   const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit) || 20)));
 
-  const reviews = await prisma.review.findMany({
-    where: { targetClientId: clientId, targetWasWorker: false },
+  const reviews = await prisma.workerReview.findMany({
+    where: { clientId },
     orderBy: { createdAt: 'desc' },
     skip: (page - 1) * limit,
     take: limit,
@@ -115,7 +200,7 @@ export async function listClientReviews(req: Request, res: Response): Promise<vo
       tags: true,
       comment: true,
       createdAt: true,
-      authorWorker: { select: { fullName: true } },
+      worker: { select: { fullName: true } },
     },
   });
 

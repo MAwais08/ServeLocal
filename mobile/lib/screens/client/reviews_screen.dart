@@ -36,10 +36,17 @@ class ReviewsScreen extends StatelessWidget {
                   const SizedBox(height: 18),
                   Text('$total reviews', style: SL.sora(15.5)),
                   const SizedBox(height: 10),
-                  for (var i = 0; i < reviews.length; i++) ...[
-                    _ReviewCard(review: reviews[i]),
-                    if (i != reviews.length - 1) const SizedBox(height: 11),
-                  ],
+                  if (reviews.isEmpty)
+                    const SLEmptyState(
+                      icon: Icons.star_border_rounded,
+                      title: 'No reviews yet',
+                      subtitle: 'Submitted reviews will appear here.',
+                    )
+                  else
+                    for (var i = 0; i < reviews.length; i++) ...[
+                      _ReviewCard(review: reviews[i]),
+                      if (i != reviews.length - 1) const SizedBox(height: 11),
+                    ],
                 ],
               ),
             ),
@@ -58,7 +65,7 @@ class ReviewsScreen extends StatelessWidget {
           Column(
             children: [
               Text(avg.toStringAsFixed(1),
-                  style: SL.sora(38, weight: FontWeight.w800, color: SL.teal, spacing: -1)),
+                  style: SL.sora(38, weight: FontWeight.w800, color: SL.teal, spacing: -.1)),
               const SizedBox(height: 2),
               SLStars(filled: avg.round(), size: 13),
               const SizedBox(height: 5),
@@ -120,6 +127,10 @@ class _ReviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final displayName = !review.targetWasWorker && review.clientName != null
+        ? 'Client: ${review.clientName}'
+        : review.name;
+
     return SLCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,7 +143,7 @@ class _ReviewCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(review.name, style: SL.manrope(13.5, weight: FontWeight.w800)),
+                    Text(displayName, style: SL.manrope(13.5, weight: FontWeight.w800)),
                     const SizedBox(height: 2),
                     SLStars(filled: review.rating, size: 11),
                   ],

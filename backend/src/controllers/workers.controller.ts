@@ -103,7 +103,7 @@ export async function getWorkerProfile(req: AuthenticatedRequest, res: Response)
   }
 
   const ratingAgg = await prisma.review.aggregate({
-    where: { targetWorkerId: userId, targetWasWorker: true },
+    where: { targetId: userId, targetWasWorker: true },
     _avg: { rating: true },
     _count: { rating: true },
   });
@@ -156,14 +156,14 @@ export async function searchWorkers(req: Request, res: Response): Promise<void> 
   const ratingGroups =
     workerIds.length > 0
       ? await prisma.review.groupBy({
-          by: ['targetWorkerId'],
-          where: { targetWorkerId: { in: workerIds }, targetWasWorker: true },
+          by: ['targetId'],
+          where: { targetId: { in: workerIds }, targetWasWorker: true },
           _avg: { rating: true },
           _count: { rating: true },
         })
       : [];
 
-  const ratingByUserId = new Map(ratingGroups.map((g) => [g.targetWorkerId, g]));
+  const ratingByUserId = new Map(ratingGroups.map((g) => [g.targetId, g]));
 
   const workersWithRatings = workers.map((worker) => {
     const rating = ratingByUserId.get(worker.id);

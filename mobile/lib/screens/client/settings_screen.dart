@@ -86,6 +86,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Center(
                     child: GestureDetector(
                       onTap: () {
+                        context.read<BookingController>().clear();
                         context.read<SessionState>().signOut();
                         Navigator.pushNamedAndRemoveUntil(context, Routes.splash, (route) => false);
                       },
@@ -140,6 +141,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (ok == true) {
+      if (mounted) context.read<BookingController>().clear();
       session.signOut();
       if (!mounted) return;
       Navigator.pushNamedAndRemoveUntil(context, Routes.splash, (route) => false);

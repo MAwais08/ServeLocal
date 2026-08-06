@@ -219,7 +219,7 @@ class PastBooking {
 
 class Review {
   const Review(this.name, this.initials, this.gradient, this.rating, this.when, this.text,
-      {this.tags = const [], required this.workerName});
+      {this.tags = const [], required this.workerName, this.targetWasWorker = true, this.clientName});
   final String name;
   final String initials;
   final Gradient gradient;
@@ -228,6 +228,8 @@ class Review {
   final String text;
   final List<String> tags;
   final String workerName;
+  final bool targetWasWorker;
+  final String? clientName;
 }
 
 abstract final class MockData {
@@ -269,8 +271,8 @@ abstract final class MockData {
       initials: 'MJ',
       gradient: SL.avatarTeal,
       trade: 'Master Plumber',
-      rating: '4.9',
-      reviews: '127',
+      rating: '0.0',
+      reviews: '0',
       distance: '1.2 mi',
       response: '< 30 min',
       price: r'$75',
@@ -281,8 +283,8 @@ abstract final class MockData {
       initials: 'ER',
       gradient: SL.avatarPink,
       trade: 'Licensed Electrician',
-      rating: '4.8',
-      reviews: '98',
+      rating: '0.0',
+      reviews: '0',
       distance: '0.8 mi',
       response: '< 1 hr',
       price: r'$85',
@@ -293,8 +295,8 @@ abstract final class MockData {
       initials: 'AW',
       gradient: SL.avatarPurple,
       trade: 'House Cleaner',
-      rating: '4.9',
-      reviews: '201',
+      rating: '0.0',
+      reviews: '0',
       distance: '2.1 mi',
       response: 'same day',
       price: r'$65',
@@ -305,8 +307,8 @@ abstract final class MockData {
       initials: 'SC',
       gradient: SL.avatarBlue,
       trade: 'Math & Science Tutor',
-      rating: '5.0',
-      reviews: '88',
+      rating: '0.0',
+      reviews: '0',
       distance: '3.0 mi',
       response: '< 2 hrs',
       price: r'$50',
@@ -318,8 +320,8 @@ abstract final class MockData {
       initials: 'JK',
       gradient: SL.avatarGreen,
       trade: 'Master Carpenter',
-      rating: '4.9',
-      reviews: '64',
+      rating: '0.0',
+      reviews: '0',
       distance: '2.8 mi',
       response: 'same day',
       price: r'$90',
@@ -330,8 +332,8 @@ abstract final class MockData {
       initials: 'DP',
       gradient: SL.avatarOrange,
       trade: 'Plumber',
-      rating: '4.7',
-      reviews: '54',
+      rating: '0.0',
+      reviews: '0',
       distance: '2.8 mi',
       response: '< 2 hrs',
       price: r'$70',
@@ -342,8 +344,8 @@ abstract final class MockData {
       initials: 'CM',
       gradient: SL.avatarTeal,
       trade: 'AC & HVAC Specialist',
-      rating: '4.9',
-      reviews: '112',
+      rating: '0.0',
+      reviews: '0',
       distance: '1.5 mi',
       response: '< 30 min',
       price: r'$80',
@@ -354,8 +356,8 @@ abstract final class MockData {
       initials: 'RV',
       gradient: SL.avatarPink,
       trade: 'Interior & Exterior Painter',
-      rating: '4.8',
-      reviews: '79',
+      rating: '0.0',
+      reviews: '0',
       distance: '2.4 mi',
       response: '< 1 hr',
       price: r'$60',
@@ -366,8 +368,8 @@ abstract final class MockData {
       initials: 'DM',
       gradient: SL.avatarGreen,
       trade: 'Lawn Care & Landscaping',
-      rating: '4.9',
-      reviews: '87',
+      rating: '0.0',
+      reviews: '0',
       distance: '1.9 mi',
       response: 'same day',
       price: r'$55',
@@ -378,8 +380,8 @@ abstract final class MockData {
       initials: 'TR',
       gradient: SL.avatarPurple,
       trade: 'Appliance Repair Tech',
-      rating: '5.0',
-      reviews: '143',
+      rating: '0.0',
+      reviews: '0',
       distance: '3.1 mi',
       response: '< 2 hrs',
       price: r'$75',
@@ -711,26 +713,98 @@ abstract final class MockData {
   static const weekBars = [.26, .44, .18, .70, 1.0, .12, .06];
   static const weekDays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-  static const reviews = [
-    Review('Jenna Torres', 'JT', SL.avatarOrange, 5, '2 days ago',
-        'Showed up early, fixed our kitchen leak in 30 minutes, and cleaned up after. Paid in cash — no fees, no surprises.',
-        tags: ['On time', 'Tidy'], workerName: 'Marcus Johnson'),
-    Review('Robert Kim', 'RK', SL.avatarBlue, 5, '1 week ago',
-        'Replaced our water heater the same day. Fair quote, no upsell — exactly what he said it would cost.',
-        tags: ['Fair price', 'Fast'], workerName: 'Marcus Johnson'),
-    Review('Maria Garcia', 'MG', SL.avatarPink, 4, '2 weeks ago',
-        'Good work on the bathroom sink. Ran a little late but messaged me well ahead of time.',
-        tags: ['Communicative'], workerName: 'Marcus Johnson'),
-    Review('Tom Bradley', 'TB', SL.avatarGreen, 5, '3 weeks ago',
-        'Emergency pipe burst near midnight — arrived within the hour and sorted it. A total lifesaver.',
-        tags: ['Emergency', 'Reliable'], workerName: 'Marcus Johnson'),
-    Review('Lisa Moore', 'LM', SL.avatarPurple, 5, 'last month',
-        'Professional and friendly. Explained every step clearly before starting the job.',
-        tags: ['Professional'], workerName: 'Sarah Chen'),
-    Review('Dana Price', 'DP', SL.avatarTeal, 4, 'last month',
-        'Solid job installing the new faucet. Clean finish — would happily book again.',
-        tags: ['Quality work'], workerName: 'Daniel Park'),
-  ];
+  static final List<Review> reviews = [];
+
+  static Pro? _findPro(String workerName, String? loggedInWorkerName) {
+    final targets = <String>{
+      workerName.trim().toLowerCase(),
+      if (loggedInWorkerName != null && loggedInWorkerName.isNotEmpty) loggedInWorkerName.trim().toLowerCase(),
+    }.where((t) => t.isNotEmpty).toSet();
+
+    if (targets.isEmpty) return null;
+    return pros.cast<Pro?>().firstWhere(
+      (p) => p != null && targets.contains(p.name.trim().toLowerCase()),
+      orElse: () => null,
+    );
+  }
+
+  static double getWorkerRating(String workerName, {String? loggedInWorkerName}) {
+    final targets = <String>{
+      workerName.trim().toLowerCase(),
+      if (loggedInWorkerName != null && loggedInWorkerName.isNotEmpty) loggedInWorkerName.trim().toLowerCase(),
+    }.where((t) => t.isNotEmpty).toSet();
+
+    final matching = reviews
+        .where((r) => r.targetWasWorker && (targets.contains(r.workerName.toLowerCase()) || targets.isEmpty))
+        .toList();
+
+    if (matching.isNotEmpty) {
+      return matching.fold<int>(0, (s, r) => s + r.rating) / matching.length;
+    }
+
+    final pro = _findPro(workerName, loggedInWorkerName);
+    if (pro != null) {
+      return double.tryParse(pro.rating.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0.0;
+    }
+
+    return 0.0;
+  }
+
+  static int getWorkerReviewCount(String workerName, {String? loggedInWorkerName}) {
+    final targets = <String>{
+      workerName.trim().toLowerCase(),
+      if (loggedInWorkerName != null && loggedInWorkerName.isNotEmpty) loggedInWorkerName.trim().toLowerCase(),
+    }.where((t) => t.isNotEmpty).toSet();
+
+    final matching = reviews
+        .where((r) => r.targetWasWorker && (targets.contains(r.workerName.toLowerCase()) || targets.isEmpty))
+        .toList();
+
+    if (matching.isNotEmpty) {
+      return matching.length;
+    }
+
+    final pro = _findPro(workerName, loggedInWorkerName);
+    if (pro != null) {
+      final parsed = int.tryParse(pro.reviews.replaceAll(RegExp(r'[^\d]'), ''));
+      if (parsed != null && parsed > 0) return parsed;
+    }
+
+    return 0;
+  }
+
+  static String getWorkerRatingFormatted(String workerName, {String? loggedInWorkerName}) {
+    final rating = getWorkerRating(workerName, loggedInWorkerName: loggedInWorkerName);
+    return rating.toStringAsFixed(1);
+  }
+
+  static double getClientRating(String clientName) {
+    if (clientName.trim().isEmpty) return 0.0;
+    final cName = clientName.trim().toLowerCase();
+    final matching = reviews
+        .where((r) => !r.targetWasWorker && r.clientName != null && r.clientName!.trim().toLowerCase() == cName)
+        .toList();
+
+    if (matching.isNotEmpty) {
+      return matching.fold<int>(0, (s, r) => s + r.rating) / matching.length;
+    }
+    return 0.0;
+  }
+
+  static int getClientReviewCount(String clientName) {
+    if (clientName.trim().isEmpty) return 0;
+    final cName = clientName.trim().toLowerCase();
+    final matching = reviews
+        .where((r) => !r.targetWasWorker && r.clientName != null && r.clientName!.trim().toLowerCase() == cName)
+        .toList();
+
+    return matching.length;
+  }
+
+  static String getClientRatingFormatted(String clientName) {
+    final rating = getClientRating(clientName);
+    return rating.toStringAsFixed(1);
+  }
 
   // Per-period earnings breakdowns (This Week / This Month / All Time).
   static const monthBars = [.55, .82, .48, 1.0];

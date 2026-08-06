@@ -83,16 +83,32 @@ class SignupDraft {
   AppUser toUser(UserRole role) => AppUser(name: name, email: email, phone: phone, role: role);
 }
 
-enum BookingStatus { pending, confirmed, proposed, declined, awaitingClientReview, past }
+enum BookingStatus { pending, confirmed, inProgress, proposed, declined, awaitingClientReview, past }
+
+/// Dynamic helper for displaying a client's real average rating (calculated from worker reviews).
+String displayClientRating(Booking b) {
+  final rating = MockData.getClientRating(b.clientName);
+  final count = MockData.getClientReviewCount(b.clientName);
+  if (count > 0 && rating > 0) {
+    return '${rating.toStringAsFixed(1)} rating';
+  }
+  if (b.workerRatingOfClient != null && b.workerRatingOfClient! > 0) {
+    return '${b.workerRatingOfClient!.toDouble().toStringAsFixed(1)} rating';
+  }
+  return '0.0 rating';
+}
+
 
 /// Mutable draft accumulated across the 3-step booking flow.
 class BookingDraft {
   BookingDraft({this.pro});
 
   Pro? pro;
+  DateTime? selectedDateTime;
   String dateLabel = '';
   String timeLabel = '';
   String address = '142 Market St, San Francisco';
+
   String issueType = '';
   String description = '';
   double visitFee = 75;
@@ -143,7 +159,9 @@ class Booking {
     final workerObj = json['worker'] as Map<String, dynamic>?;
     final rawStatus = json['status']?.toString().toUpperCase() ?? 'PENDING';
     final status = switch (rawStatus) {
+      'CONFIRMED' => BookingStatus.confirmed,
       'ACCEPTED' => BookingStatus.confirmed,
+      'IN_PROGRESS' => BookingStatus.inProgress,
       'COMPLETED' => BookingStatus.past,
       'DECLINED' => BookingStatus.declined,
       'CANCELLED' => BookingStatus.declined,
@@ -203,8 +221,8 @@ class Booking {
         initials: _initials(workerObj?['fullName'] as String? ?? 'SP'),
         gradient: SL.avatarTeal,
         trade: workerObj?['trade'] as String? ?? 'General Pro',
-        rating: '4.9',
-        reviews: '12 reviews',
+        rating: '0.0',
+        reviews: '0 reviews',
         distance: '2.5 mi',
         response: '< 2 hrs',
         price: '\$${workerObj?['visitFee'] ?? '50'}',
@@ -225,8 +243,57 @@ class Booking {
     );
     b.proposedDate = pDate;
     b.proposedTime = pTime;
+
+    // Parse client→worker reviews (Review table).
+    final reviewsList = json['reviews'] as List<dynamic>?;
+    if (reviewsList != null) {
+      for (final r in reviewsList) {
+        if (r is Map<String, dynamic>) {
+          final targetWasWorker = r['targetWasWorker'] as bool? ?? true;
+          final rating = r['rating'] as int? ?? 5;
+          final comment = r['comment'] as String? ?? '';
+          final tagsList = (r['tags'] as List<dynamic>?)?.cast<String>() ?? <String>[];
+          final authorObj = r['author'] as Map<String, dynamic>?;
+          final authorName = authorObj?['fullName'] as String? ?? (targetWasWorker ? cName : b.pro.name);
+
+          b.parsedReviews.add(
+            Review(
+              authorName,
+              _initials(authorName),
+              targetWasWorker ? SL.avatarOrange : SL.avatarTeal,
+              rating,
+              'Recently',
+              comment,
+              tags: tagsList,
+              workerName: b.pro.name,
+              targetWasWorker: targetWasWorker,
+              clientName: cName,
+            ),
+          );
+
+          if (targetWasWorker) {
+            b.reviewed = true;
+          }
+        }
+      }
+    }
+
+    // Parse worker→client reviews (WorkerReview table — new separate model).
+    final workerReviewsList = json['workerReviews'] as List<dynamic>?;
+    if (workerReviewsList != null && workerReviewsList.isNotEmpty) {
+      final wr = workerReviewsList.first;
+      if (wr is Map<String, dynamic>) {
+        final rating = wr['rating'] as int? ?? 0;
+        final comment = wr['comment'] as String? ?? '';
+        b.workerReviewed = true;
+        b.workerRatingOfClient = rating;
+        b.workerReviewNote = comment;
+      }
+    }
+
     return b;
   }
+
 
   final String id;
   final String ref;
@@ -250,6 +317,7 @@ class Booking {
   String? workerReviewNote;
   double? cashReceived; // what the worker actually logged as collected
   final DateTime? scheduledAt; // when the appointment is scheduled for; null if unknown
+  final List<Review> parsedReviews = [];
 
   bool get hasProposal => proposedDate.isNotEmpty || proposedTime.isNotEmpty;
 }
@@ -344,8 +412,8 @@ class ServiceGig {
     this.isActive = true,
     required this.workerName,
     required this.workerAvatar,
-    this.workerRating = 4.9,
-    this.reviewCount = 127,
+    this.workerRating = 0.0,
+    this.reviewCount = 0,
     this.workerId = '',
     this.workerBio = 'Licensed Master Professional with 10+ years experience in emergency local repairs.',
     this.viewsCount = 142,
@@ -406,8 +474,8 @@ class ServiceGig {
       isActive: json['active'] as bool? ?? true,
       workerName: workerObj?['fullName'] as String? ?? 'Service Worker',
       workerAvatar: _initials(workerObj?['fullName'] as String? ?? 'SW'),
-      workerRating: 4.9,
-      reviewCount: 12,
+      workerRating: 0.0,
+      reviewCount: 0,
       workerId: json['workerId'] as String? ?? '',
       workerBio: workerObj?['trade'] as String? ?? 'Verified Service Pro',
       viewsCount: json['viewsCount'] as int? ?? 0,

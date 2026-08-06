@@ -281,12 +281,26 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                   children: [
                     Text(b.clientName, style: SL.sora(14.5, weight: FontWeight.w800, color: SL.ink)),
                     const SizedBox(height: 2),
-                    Text(b.service, style: SL.manrope(12, color: SL.muted, weight: FontWeight.w600)),
+                    Text.rich(
+                      TextSpan(children: [
+                        const WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Icon(Icons.star_rounded, size: 11, color: SL.gold),
+                        ),
+                        TextSpan(text: ' ${displayClientRating(b)} · '),
+                        TextSpan(text: b.service),
+                      ]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: SL.manrope(12, color: SL.muted, weight: FontWeight.w600),
+                    ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              const SLStatusBadge.confirmed(),
+              b.status == BookingStatus.inProgress
+                  ? const SLStatusBadge.inProgress()
+                  : const SLStatusBadge.confirmed(),
             ],
           ),
           const SizedBox(height: 12),
@@ -355,15 +369,25 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
           Row(
             children: [
               Expanded(
-                child: _actionBtn(
-                  label: 'Complete Job',
-                  icon: Icons.check_circle_outline_rounded,
-                  filled: true,
-                  onTap: () {
-                    controller.select(b);
-                    Navigator.pushNamed(context, Routes.completeJob);
-                  },
-                ),
+                child: b.status == BookingStatus.inProgress
+                    ? _actionBtn(
+                        label: 'Complete Job',
+                        icon: Icons.check_circle_outline_rounded,
+                        filled: true,
+                        onTap: () {
+                          controller.select(b);
+                          Navigator.pushNamed(context, Routes.completeJob, arguments: b);
+                        },
+                      )
+                    : _actionBtn(
+                        label: 'Start Job',
+                        icon: Icons.play_circle_outline_rounded,
+                        filled: true,
+                        onTap: () {
+                          controller.startJob(b);
+                          slSnack(context, 'Job started! Mark complete when finished.');
+                        },
+                      ),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -421,7 +445,19 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                   children: [
                     Text(b.clientName, style: SL.sora(14.5, weight: FontWeight.w800, color: SL.ink)),
                     const SizedBox(height: 2),
-                    Text(b.service, style: SL.manrope(12, color: SL.muted, weight: FontWeight.w600)),
+                    Text.rich(
+                      TextSpan(children: [
+                        const WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Icon(Icons.star_rounded, size: 11, color: SL.gold),
+                        ),
+                        TextSpan(text: ' ${displayClientRating(b)} · '),
+                        TextSpan(text: b.service),
+                      ]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: SL.manrope(12, color: SL.muted, weight: FontWeight.w600),
+                    ),
                   ],
                 ),
               ),
@@ -498,16 +534,22 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
             children: [
               Expanded(
                 flex: 5,
-                child: _actionBtn(
-                  label: 'Accept',
-                  icon: Icons.check_rounded,
-                  filled: true,
-                  onTap: () {
-                    controller.accept(b);
-                    slSnack(context, 'Booking request accepted!');
-                  },
-                ),
+                child: () {
+                  final isAccepting = controller.isAccepting(b.id) || controller.isAccepting(b.ref);
+                  return _actionBtn(
+                    label: isAccepting ? 'Accepting...' : 'Accept',
+                    icon: isAccepting ? null : Icons.check_rounded,
+                    filled: true,
+                    onTap: isAccepting
+                        ? null
+                        : () {
+                            controller.accept(b);
+                            slSnack(context, 'Booking request accepted!');
+                          },
+                  );
+                }(),
               ),
+
               const SizedBox(width: 8),
               Expanded(
                 flex: 6,
@@ -542,10 +584,10 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
 
   Widget _actionBtn({
     required String label,
-    required IconData icon,
+    IconData? icon,
     bool filled = false,
     bool danger = false,
-    required VoidCallback onTap,
+    VoidCallback? onTap,
   }) {
     final fg = filled
         ? Colors.white
@@ -560,7 +602,7 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: filled
-              ? SL.teal
+              ? (onTap == null ? SL.teal.withValues(alpha: .6) : SL.teal)
               : danger
                   ? const Color(0xFFFFEBEE)
                   : Colors.white,
@@ -568,7 +610,7 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
               ? null
               : Border.all(color: danger ? SL.redBorder : SL.border, width: 1.4),
           borderRadius: BorderRadius.circular(12),
-          boxShadow: filled
+          boxShadow: filled && onTap != null
               ? [
                   BoxShadow(
                     color: SL.teal.withValues(alpha: .28),
@@ -581,14 +623,17 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 15, color: fg),
-            const SizedBox(width: 4),
+            if (icon != null) ...[
+              Icon(icon, size: 15, color: fg),
+              const SizedBox(width: 4),
+            ],
             Text(label, style: SL.sora(12, weight: FontWeight.w800, color: fg)),
           ],
         ),
       ),
     );
   }
+
 
   Widget _completedList(List<Booking> completed) {
     if (completed.isEmpty) {

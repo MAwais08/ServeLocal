@@ -30,9 +30,11 @@ class BookingService {
     final results = await Future.wait([
       _api.get('/bookings/mine').catchError((_) => <String, dynamic>{}),
       _api.get('/bookings/mine?status=past').catchError((_) => <String, dynamic>{}),
+      _api.get('/bookings/mine?status=all').catchError((_) => <String, dynamic>{}),
       _api.get('/bookings/worker/mine').catchError((_) => <String, dynamic>{}),
       _api.get('/bookings/worker/mine?status=pending').catchError((_) => <String, dynamic>{}),
       _api.get('/bookings/worker/mine?status=completed').catchError((_) => <String, dynamic>{}),
+      _api.get('/bookings/worker/mine?status=all').catchError((_) => <String, dynamic>{}),
     ]);
     final List<Booking> all = [];
     final Set<String> seenIds = {};
@@ -87,6 +89,36 @@ class BookingService {
   Future<Booking> acceptReschedule(String bookingId) async {
     final res = await _api.post('/bookings/$bookingId/accept-reschedule', {});
     return Booking.fromJson(res as Map<String, dynamic>);
+  }
+
+  Future<Map<String, dynamic>> submitReview(
+    String bookingId, {
+    required int rating,
+    List<String> tags = const [],
+    String? comment,
+  }) async {
+    final res = await _api.post('/bookings/$bookingId/review', {
+      'rating': rating,
+      'tags': tags,
+      if (comment != null && comment.isNotEmpty) 'comment': comment,
+    });
+    return res as Map<String, dynamic>;
+  }
+
+  /// Worker rates the client — hits the separate /worker-review endpoint
+  /// which uses the WorkerReview table (correct FK: workerId→Worker, clientId→Client).
+  Future<Map<String, dynamic>> submitWorkerReview(
+    String bookingId, {
+    required int rating,
+    List<String> tags = const [],
+    String? comment,
+  }) async {
+    final res = await _api.post('/bookings/$bookingId/worker-review', {
+      'rating': rating,
+      'tags': tags,
+      if (comment != null && comment.isNotEmpty) 'comment': comment,
+    });
+    return res as Map<String, dynamic>;
   }
 
   Future<Booking> submit(BookingDraft draft, String ref, {String? clientName, String? clientInitials}) async {
