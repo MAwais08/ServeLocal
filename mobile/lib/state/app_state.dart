@@ -378,31 +378,39 @@ class BookingController extends ChangeNotifier {
 
     try {
       final workerId = draft.pro?.id ?? '';
-      final datePart = draft.dateLabel.isNotEmpty ? draft.dateLabel : 'Tomorrow';
-      final timePart = draft.timeLabel.isNotEmpty ? draft.timeLabel : '10:00 AM';
-
-      // Assemble ISO 8601 scheduledAt safely
       final now = DateTime.now();
-      int addDays = 0;
-      if (datePart.toLowerCase().contains('tomorrow')) {
-        addDays = 1;
-      } else if (!datePart.toLowerCase().contains('today')) {
-        final parsed = DateTime.tryParse(datePart);
-        if (parsed != null) {
-          addDays = parsed.difference(DateTime(now.year, now.month, now.day)).inDays;
+
+      DateTime scheduledDate;
+      if (draft.selectedDateTime != null) {
+        scheduledDate = draft.selectedDateTime!;
+      } else {
+        final datePart = draft.dateLabel.isNotEmpty ? draft.dateLabel : 'Tomorrow';
+        final timePart = draft.timeLabel.isNotEmpty ? draft.timeLabel : '10:00 AM';
+
+        int addDays = 1;
+        if (datePart.toLowerCase().contains('today')) {
+          addDays = 0;
+        } else if (datePart.toLowerCase().contains('tomorrow')) {
+          addDays = 1;
         }
+
+        final timeLower = timePart.toLowerCase();
+        int hour = 10;
+        int minute = 0;
+        final timeMatch = RegExp(r'(\d+)(?::(\d+))?').firstMatch(timePart);
+        if (timeMatch != null) {
+          hour = int.parse(timeMatch.group(1)!);
+          if (timeMatch.group(2) != null) {
+            minute = int.parse(timeMatch.group(2)!);
+          }
+          if (timeLower.contains('pm') && hour < 12) hour += 12;
+          if (timeLower.contains('am') && hour == 12) hour = 0;
+        }
+        scheduledDate = DateTime(now.year, now.month, now.day + addDays, hour, minute);
       }
 
-      final timeLower = timePart.toLowerCase();
-      int hour = 10;
-      final hourMatch = RegExp(r'(\d+)').firstMatch(timePart);
-      if (hourMatch != null) {
-        hour = int.parse(hourMatch.group(1)!);
-        if (timeLower.contains('pm') && hour < 12) hour += 12;
-        if (timeLower.contains('am') && hour == 12) hour = 0;
-      }
-      final scheduledDate = DateTime(now.year, now.month, now.day + addDays, hour, 0);
       final scheduledAtIso = scheduledDate.toUtc().toIso8601String();
+
 
       // ALWAYS create real booking in DB — never generate fake local bookings
       Booking newBooking = await _bookingService.createBooking(

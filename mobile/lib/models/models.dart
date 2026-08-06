@@ -104,9 +104,11 @@ class BookingDraft {
   BookingDraft({this.pro});
 
   Pro? pro;
+  DateTime? selectedDateTime;
   String dateLabel = '';
   String timeLabel = '';
   String address = '142 Market St, San Francisco';
+
   String issueType = '';
   String description = '';
   double visitFee = 75;
