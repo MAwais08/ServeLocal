@@ -96,7 +96,7 @@ class WorkerProfileScreen extends StatelessWidget {
                           children: [
                             const Icon(Icons.star_rounded, size: 12, color: SL.yellow),
                             const SizedBox(width: 5),
-                            Text('4.9 · 127 reviews',
+                            Text('${MockData.getWorkerRatingFormatted(name)} · ${MockData.getWorkerReviewCount(name)} reviews',
                                 style: SL.manrope(11.5,
                                     weight: FontWeight.w800, color: Colors.white)),
                           ],
@@ -147,6 +147,7 @@ class WorkerProfileScreen extends StatelessWidget {
                       const SizedBox(height: 18),
                       GestureDetector(
                         onTap: () {
+                          context.read<BookingController>().clear();
                           context.read<SessionState>().signOut();
                           Navigator.pushNamedAndRemoveUntil(context, Routes.splash, (route) => false);
                         },

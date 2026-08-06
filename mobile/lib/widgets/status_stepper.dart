@@ -90,6 +90,8 @@ int? bookingStepperStage(Booking b) {
         return 2;
       }
       return 1;
+    case BookingStatus.inProgress:
+      return 2;
     case BookingStatus.awaitingClientReview:
     case BookingStatus.past:
       return 3;

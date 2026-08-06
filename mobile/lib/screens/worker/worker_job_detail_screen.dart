@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:provider/provider.dart';
+
 import '../../models/models.dart';
 import '../../routes.dart';
+import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 
@@ -47,7 +50,7 @@ class WorkerJobDetailScreen extends StatelessWidget {
                           const BoxDecoration(color: SL.greenDot, shape: BoxShape.circle),
                     ),
                     const SizedBox(width: 5),
-                    Text('Confirmed',
+                    Text(b?.status == BookingStatus.inProgress ? 'In Progress' : 'Confirmed',
                         style: SL.manrope(11, weight: FontWeight.w800, color: Colors.white)),
                   ],
                 ),
@@ -77,7 +80,7 @@ class WorkerJobDetailScreen extends StatelessWidget {
                                     child: Icon(Icons.star_rounded,
                                         size: 11, color: SL.gold),
                                   ),
-                                  const TextSpan(text: ' 5.0 rating'),
+                                  TextSpan(text: b != null ? ' ${displayClientRating(b)}' : ' 0.0 rating'),
                                 ]),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -170,8 +173,19 @@ class WorkerJobDetailScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  SLPrimaryButton('Complete Job & Log Earnings →',
-                      onTap: () => Navigator.pushNamed(context, Routes.completeJob, arguments: b)),
+                  SLPrimaryButton(
+                    (b?.status == BookingStatus.inProgress)
+                        ? 'Complete Job & Log Earnings →'
+                        : 'Start Job →',
+                    onTap: () {
+                      if (b != null && b.status != BookingStatus.inProgress) {
+                        context.read<BookingController>().startJob(b);
+                        slSnack(context, 'Job started! Mark complete when done.');
+                      } else {
+                        Navigator.pushNamed(context, Routes.completeJob, arguments: b);
+                      }
+                    },
+                  ),
                 ],
               ),
             ),

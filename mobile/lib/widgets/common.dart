@@ -352,6 +352,10 @@ class SLStatusBadge extends StatelessWidget {
       : label = 'Confirmed',
         color = SL.green,
         background = const Color(0x1A22C55E);
+  const SLStatusBadge.inProgress({super.key})
+      : label = 'In Progress',
+        color = SL.tealDeep,
+        background = const Color(0x1A0097A7);
   const SLStatusBadge.pending({super.key})
       : label = 'Pending',
         color = SL.amber,

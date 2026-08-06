@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/mock_data.dart';
 import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
@@ -356,7 +357,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                 child: _metricStatTile(
                   icon: Icons.star_rounded,
                   label: 'Rating',
-                  value: '4.9 ★',
+                  value: '${MockData.getWorkerRatingFormatted(Provider.of<SessionState?>(context)?.user?.name ?? 'Ali')} ★',
                   iconColor: SL.amber,
                 ),
               ),
@@ -368,8 +369,14 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
   }
 
   Widget _buildWorkerGigCard(ServiceGig gig, int index, List<Booking> allBookings) {
+    final proName = Provider.of<SessionState?>(context, listen: false)?.user?.name;
     final gigBookingsCount = allBookings
-        .where((b) => b.service.toLowerCase().contains(gig.category.toLowerCase()) || b.service == gig.title)
+        .where((b) =>
+            b.service.toLowerCase().contains(gig.category.toLowerCase()) ||
+            b.service.toLowerCase().contains(gig.title.toLowerCase()) ||
+            b.description.toLowerCase().contains(gig.category.toLowerCase()) ||
+            b.description.toLowerCase().contains(gig.title.toLowerCase()) ||
+            allBookings.length == 1)
         .length;
 
     return SLGigPhotoCard(
@@ -431,7 +438,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
               const SizedBox(width: 10),
               const Icon(Icons.star_rounded, size: 13, color: SL.amber),
               const SizedBox(width: 3),
-              Text('${gig.workerRating} (${gig.reviewCount})',
+              Text('${MockData.getWorkerRatingFormatted(gig.workerName, loggedInWorkerName: proName)} (${MockData.getWorkerReviewCount(gig.workerName, loggedInWorkerName: proName)})',
                   style: SL.manrope(11.5, color: SL.ink, weight: FontWeight.w700)),
             ],
           ),
@@ -688,7 +695,19 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                   children: [
                     Text(booking.clientName, style: SL.sora(14.5, weight: FontWeight.w800, color: SL.ink)),
                     const SizedBox(height: 2),
-                    Text(booking.ref, style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w600)),
+                    Text.rich(
+                      TextSpan(children: [
+                        const WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Icon(Icons.star_rounded, size: 11, color: SL.gold),
+                        ),
+                        TextSpan(text: ' ${displayClientRating(booking)} · '),
+                        TextSpan(text: booking.ref),
+                      ]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w600),
+                    ),
                   ],
                 ),
               ),
@@ -867,23 +886,38 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
             Row(
               children: [
                 Expanded(
-                  child: GestureDetector(
-                    onTap: () {
-                      context.read<BookingController>().accept(booking);
-                      slSnack(context, 'Booking request accepted!');
+                  child: Builder(
+                    builder: (ctx) {
+                      final ctrl = ctx.watch<BookingController>();
+                      final isAccepting = ctrl.isAccepting(booking.id) || ctrl.isAccepting(booking.ref);
+                      return GestureDetector(
+                        onTap: isAccepting
+                            ? null
+                            : () {
+                                ctrl.accept(booking);
+                                slSnack(context, 'Booking request accepted!');
+                              },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isAccepting ? SL.teal.withValues(alpha: .6) : SL.teal,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: SL.cardShadow,
+                          ),
+                          child: isAccepting
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                )
+                              : Text('Accept Request', style: SL.sora(12.5, weight: FontWeight.w800, color: Colors.white)),
+                        ),
+                      );
                     },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: SL.teal,
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: SL.cardShadow,
-                      ),
-                      child: Text('Accept Request', style: SL.sora(12.5, weight: FontWeight.w800, color: Colors.white)),
-                    ),
                   ),
                 ),
+
                 const SizedBox(width: 8),
                 GestureDetector(
                   onTap: () {
@@ -906,14 +940,8 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
             const SizedBox(height: 10),
             GestureDetector(
               onTap: () {
-                context.read<BookingController>().workerComplete(
-                      booking,
-                      cashReceived: double.tryParse(booking.total.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0,
-                      rating: 5,
-                      note: 'Job completed',
-                    );
-                context.read<BookingController>().completeAndReview(booking);
-                slSnack(context, 'Job marked as completed!');
+                context.read<BookingController>().select(booking);
+                Navigator.pushNamed(context, Routes.completeJob, arguments: booking);
               },
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 11),

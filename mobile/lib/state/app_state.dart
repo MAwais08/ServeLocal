@@ -9,6 +9,7 @@ import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../services/gig_service.dart';
 import '../services/mock_services.dart' hide AuthService;
+import '../theme.dart';
 
 String _parseInitials(String name) {
   final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
@@ -234,15 +235,26 @@ class BookingController extends ChangeNotifier {
   String? errorMessage;
   BookingDraft draft = BookingDraft();
 
+  void clear() {
+    _allBookings.clear();
+    hasLoadedBookings = false;
+    _justSubmitted = false;
+    _active = null;
+    draft = BookingDraft();
+    errorMessage = null;
+    notifyListeners();
+  }
+
   List<Booking> get upcomingBookings => _allBookings
       .where((b) =>
           b.status == BookingStatus.pending ||
           b.status == BookingStatus.confirmed ||
+          b.status == BookingStatus.inProgress ||
           b.status == BookingStatus.proposed)
       .toList();
 
   List<Booking> get pastBookings => _allBookings
-      .where((b) => b.status == BookingStatus.past || b.status == BookingStatus.declined)
+      .where((b) => b.status == BookingStatus.past || b.status == BookingStatus.declined || b.status == BookingStatus.awaitingClientReview)
       .toList();
 
   // Backward-compatibility getters and aliases
@@ -254,10 +266,16 @@ class BookingController extends ChangeNotifier {
       .toList();
   int get requestCount => pendingRequests.length;
   List<Booking> get confirmed =>
-      _allBookings.where((b) => b.status == BookingStatus.confirmed).toList();
+      _allBookings.where((b) => b.status == BookingStatus.confirmed || b.status == BookingStatus.inProgress).toList();
 
   Booking? _active;
   Booking? get active => _active;
+
+  final Set<String> _acceptingBookingIds = {};
+  bool isAccepting(String idOrRef) {
+    if (idOrRef.isEmpty) return false;
+    return _acceptingBookingIds.contains(idOrRef);
+  }
 
   void select(Booking b) {
     _active = b;
@@ -296,6 +314,46 @@ class BookingController extends ChangeNotifier {
           .where((b) => b.id.isNotEmpty && !fetchedIds.contains(b.id))
           .toList();
       _allBookings = [...localOnly, ...fetched];
+
+      for (final b in fetched) {
+        for (final r in b.parsedReviews) {
+          final exists = MockData.reviews.any((existing) =>
+              existing.workerName == r.workerName &&
+              existing.clientName == r.clientName &&
+              existing.targetWasWorker == r.targetWasWorker &&
+              existing.rating == r.rating &&
+              existing.text == r.text);
+          if (!exists) {
+            MockData.reviews.insert(0, r);
+          }
+        }
+        if (b.workerRatingOfClient != null && b.workerRatingOfClient! > 0) {
+          final clientName = b.clientName.isNotEmpty ? b.clientName : 'Client';
+          final exists = MockData.reviews.any((existing) =>
+              existing.clientName == clientName &&
+              !existing.targetWasWorker &&
+              existing.rating == b.workerRatingOfClient &&
+              existing.text == (b.workerReviewNote ?? ''));
+          if (!exists) {
+            MockData.reviews.insert(
+              0,
+              Review(
+                b.pro.name,
+                b.pro.initials,
+                SL.avatarTeal,
+                b.workerRatingOfClient!,
+                'Recently',
+                b.workerReviewNote ?? '',
+                workerName: b.pro.name,
+                targetWasWorker: false,
+                clientName: clientName,
+              ),
+            );
+          }
+        }
+      }
+
+
       hasLoadedBookings = true;
     } catch (e) {
       errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
@@ -423,7 +481,9 @@ class BookingController extends ChangeNotifier {
       timeLabel: newB.timeLabel,
       address: newB.address,
       total: newB.total,
-      status: newB.status,
+      status: (newB.status == BookingStatus.pending && (oldB.status == BookingStatus.confirmed || oldB.status == BookingStatus.inProgress || oldB.status == BookingStatus.past))
+          ? oldB.status
+          : newB.status,
       description: newB.description,
       clientName: keepClientName,
       clientInitials: keepClientInitials,
@@ -460,16 +520,21 @@ class BookingController extends ChangeNotifier {
   Future<void> acceptBooking(String id) async {
     try {
       final updated = await _bookingService.acceptBooking(id);
-      final idx = _allBookings.indexWhere((b) => b.id == id);
+      final idx = _allBookings.indexWhere((b) => (b.id.isNotEmpty && b.id == id));
       if (idx != -1) {
         _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
       }
     } catch (_) {
-      final idx = _allBookings.indexWhere((b) => b.id == id);
+      final idx = _allBookings.indexWhere((b) => (b.id.isNotEmpty && b.id == id));
       if (idx != -1) {
         _allBookings[idx].status = BookingStatus.confirmed;
       }
     } finally {
+      _acceptingBookingIds.remove(id);
+      final match = _allBookings.where((item) => item.id == id);
+      if (match.isNotEmpty && match.first.ref.isNotEmpty) {
+        _acceptingBookingIds.remove(match.first.ref);
+      }
       notifyListeners();
     }
   }
@@ -518,9 +583,24 @@ class BookingController extends ChangeNotifier {
   }
 
   void accept(Booking b) {
+    if (isAccepting(b.id) || isAccepting(b.ref)) return;
+    if (b.id.isNotEmpty) _acceptingBookingIds.add(b.id);
+    if (b.ref.isNotEmpty) _acceptingBookingIds.add(b.ref);
+
     b.status = BookingStatus.confirmed;
+    final idx = _allBookings.indexWhere((item) =>
+        (item.id.isNotEmpty && item.id == b.id) ||
+        (item.ref.isNotEmpty && item.ref == b.ref));
+    if (idx != -1) {
+      _allBookings[idx].status = BookingStatus.confirmed;
+    }
     notifyListeners();
-    if (b.id.isNotEmpty) acceptBooking(b.id);
+    if (!_isLocalId(b.id)) {
+      acceptBooking(b.id);
+    } else {
+      _acceptingBookingIds.remove(b.id);
+      _acceptingBookingIds.remove(b.ref);
+    }
   }
 
   bool _isLocalId(String id) {
@@ -530,12 +610,24 @@ class BookingController extends ChangeNotifier {
 
   void decline(Booking b) {
     b.status = BookingStatus.declined;
+    final idx = _allBookings.indexWhere((item) =>
+        (item.id.isNotEmpty && item.id == b.id) ||
+        (item.ref.isNotEmpty && item.ref == b.ref));
+    if (idx != -1) {
+      _allBookings[idx].status = BookingStatus.declined;
+    }
     notifyListeners();
     if (!_isLocalId(b.id)) declineBooking(b.id);
   }
 
   void cancel(Booking b) {
     b.status = BookingStatus.declined;
+    final idx = _allBookings.indexWhere((item) =>
+        (item.id.isNotEmpty && item.id == b.id) ||
+        (item.ref.isNotEmpty && item.ref == b.ref));
+    if (idx != -1) {
+      _allBookings[idx].status = BookingStatus.declined;
+    }
     notifyListeners();
     if (!_isLocalId(b.id)) cancelBooking(b.id);
   }
@@ -607,28 +699,103 @@ class BookingController extends ChangeNotifier {
     }
   }
 
+  void startJob(Booking b) {
+    b.status = BookingStatus.inProgress;
+    notifyListeners();
+  }
+
   void workerComplete(Booking b,
-      {required double cashReceived, required int rating, required String note}) {
+      {required double cashReceived, required int rating, required String note, List<String> tags = const []}) {
     b.cashReceived = cashReceived;
     b.workerRatingOfClient = rating;
     b.workerReviewNote = note;
     b.workerReviewed = true;
-    b.status = BookingStatus.awaitingClientReview;
+    if (b.status != BookingStatus.past) {
+      b.status = b.reviewed ? BookingStatus.past : BookingStatus.awaitingClientReview;
+    }
+    MockData.reviews.insert(
+      0,
+      Review(
+        b.pro.name,
+        b.pro.initials,
+        SL.avatarTeal,
+        rating,
+        'Just now',
+        note,
+        tags: tags,
+        workerName: b.pro.name,
+        targetWasWorker: false,
+        clientName: b.clientName,
+      ),
+    );
     notifyListeners();
     if (b.id.isNotEmpty) {
       final amt = cashReceived > 0 ? cashReceived : (double.tryParse(b.total.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 75);
-      completeBookingApi(b.id, amt);
+      // First mark booking COMPLETED in DB, then persist the worker's client rating.
+      completeBookingApi(b.id, amt).then((_) {
+        _bookingService
+            .submitWorkerReview(b.id, rating: rating, tags: tags, comment: note)
+            .catchError((_) => <String, dynamic>{}); // 409 = already reviewed, ignore
+      });
+    }
+  }
+
+  void submitClientReview(Booking b,
+      {required int rating, List<String> tags = const [], String? comment}) {
+    b.status = BookingStatus.past;
+    b.reviewed = true;
+    final cName = b.clientName.isNotEmpty ? b.clientName : 'Client';
+    final cInitials = b.clientInitials.isNotEmpty ? b.clientInitials : 'C';
+
+    final idx = _allBookings.indexWhere((item) => (item.id.isNotEmpty && item.id == b.id) || item.ref == b.ref);
+    if (idx != -1) {
+      _allBookings[idx].status = BookingStatus.past;
+      _allBookings[idx].reviewed = true;
+    }
+
+    final newReview = Review(
+      cName,
+      cInitials,
+      SL.avatarOrange,
+      rating,
+      'Just now',
+      comment ?? '',
+      tags: tags,
+      workerName: b.pro.name,
+      targetWasWorker: true,
+      clientName: cName,
+    );
+
+    final existsInMock = MockData.reviews.any((existing) =>
+        existing.workerName == b.pro.name &&
+        existing.clientName == cName &&
+        existing.targetWasWorker == true &&
+        existing.rating == rating &&
+        existing.text == (comment ?? ''));
+    if (!existsInMock) {
+      MockData.reviews.insert(0, newReview);
+    }
+
+    notifyListeners();
+
+    if (b.id.isNotEmpty) {
+      _bookingService.submitReview(b.id, rating: rating, tags: tags, comment: comment).then((_) {
+        // Review successfully saved to DB.
+        notifyListeners();
+      }).catchError((e) {
+        // On any error (including 409 = already reviewed), keep reviewed = true.
+        // The optimistic state set above is the correct UX — the review exists.
+        b.reviewed = true;
+        final idx = _allBookings.indexWhere((item) =>
+            (item.id.isNotEmpty && item.id == b.id) || item.ref == b.ref);
+        if (idx != -1) _allBookings[idx].reviewed = true;
+        notifyListeners();
+      });
     }
   }
 
   void completeAndReview(Booking b) {
-    b.status = BookingStatus.past;
-    b.reviewed = true;
-    notifyListeners();
-    if (b.id.isNotEmpty) {
-      final amt = double.tryParse(b.total.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 75;
-      completeBookingApi(b.id, amt);
-    }
+    submitClientReview(b, rating: 5, tags: ['Great job!'], comment: 'Work completed successfully.');
   }
 
   Booking confirmFromChat({

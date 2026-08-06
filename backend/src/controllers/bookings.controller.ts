@@ -81,17 +81,25 @@ export async function listMyBookings(req: AuthenticatedRequest, res: Response): 
     return;
   }
 
-  const statusGroup = req.query.status === 'past' ? 'past' : 'upcoming';
-  const statuses: BookingStatus[] =
-    statusGroup === 'upcoming' ? ['PENDING', 'ACCEPTED'] : ['COMPLETED', 'CANCELLED'];
+  const statusParam = typeof req.query.status === 'string' ? req.query.status.toLowerCase() : undefined;
+  const statusGroup = statusParam === 'past' ? 'past' : (statusParam === 'all' ? 'all' : 'upcoming');
+
+  const whereClause: any = { clientId };
+  if (statusGroup === 'past') {
+    whereClause.status = { in: ['COMPLETED', 'CANCELLED'] };
+  } else if (statusGroup === 'upcoming') {
+    whereClause.status = { in: ['PENDING', 'ACCEPTED', 'IN_PROGRESS'] };
+  }
 
   const bookings = await prisma.booking.findMany({
-    where: { clientId, status: { in: statuses } },
+    where: whereClause,
     include: {
       worker: true,
       client: true,
+      reviews: true,
+      workerReviews: true,
     },
-    orderBy: { scheduledAt: statusGroup === 'upcoming' ? 'asc' : 'desc' },
+    orderBy: { scheduledAt: statusGroup === 'past' ? 'desc' : 'asc' },
   });
 
   const serialized = bookings.map((b) => ({
@@ -112,18 +120,29 @@ export async function listWorkerJobs(req: AuthenticatedRequest, res: Response): 
     return;
   }
 
-  const statusParam = req.query.status;
-  const statusGroup = statusParam === 'pending' || statusParam === 'completed' ? statusParam : 'upcoming';
-  const statuses: BookingStatus[] =
-    statusGroup === 'pending' ? ['PENDING'] : statusGroup === 'upcoming' ? ['ACCEPTED'] : ['COMPLETED', 'CANCELLED'];
+  const statusParam = typeof req.query.status === 'string' ? req.query.status.toLowerCase() : undefined;
+  const statusGroup = statusParam === 'pending' || statusParam === 'completed' || statusParam === 'past' || statusParam === 'all'
+    ? statusParam
+    : 'upcoming';
+
+  const whereClause: any = { workerId };
+  if (statusGroup === 'pending') {
+    whereClause.status = { in: ['PENDING'] };
+  } else if (statusGroup === 'upcoming') {
+    whereClause.status = { in: ['ACCEPTED', 'IN_PROGRESS'] };
+  } else if (statusGroup === 'completed' || statusGroup === 'past') {
+    whereClause.status = { in: ['COMPLETED', 'CANCELLED'] };
+  }
 
   const bookings = await prisma.booking.findMany({
-    where: { workerId, status: { in: statuses } },
+    where: whereClause,
     include: {
       worker: true,
       client: true,
+      reviews: true,
+      workerReviews: true,
     },
-    orderBy: { scheduledAt: statusGroup === 'completed' ? 'desc' : 'asc' },
+    orderBy: { scheduledAt: (statusGroup === 'completed' || statusGroup === 'past') ? 'desc' : 'asc' },
   });
 
   const serialized = bookings.map((b) => ({
@@ -145,7 +164,10 @@ export async function getBooking(req: AuthenticatedRequest, res: Response): Prom
   }
 
   const { id } = req.params;
-  const booking = await prisma.booking.findUnique({ where: { id } });
+  const booking = await prisma.booking.findUnique({
+    where: { id },
+    include: { worker: true, client: true, reviews: true },
+  });
 
   if (!booking) {
     res.status(404).json({ error: 'Booking not found' });
@@ -214,19 +236,36 @@ export async function acceptBooking(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
-  if (booking.status !== 'PENDING') {
+  if (booking.status !== 'PENDING' && booking.status !== 'ACCEPTED') {
     res.status(409).json({ error: `Cannot accept a booking with status ${booking.status}` });
     return;
   }
 
-  const updated = await prisma.booking.update({
-    where: { id },
-    data: { status: 'ACCEPTED' },
-    include: { worker: true, client: true },
-  });
+  const updated = booking.status === 'ACCEPTED'
+      ? await prisma.booking.findUnique({
+          where: { id },
+          include: { worker: true, client: true },
+        })
+      : await prisma.booking.update({
+          where: { id },
+          data: { status: 'ACCEPTED' },
+          include: { worker: true, client: true },
+        });
 
-  res.status(200).json(updated);
+  if (!updated) {
+    res.status(404).json({ error: 'Booking not found' });
+    return;
+  }
+
+  const serialized = {
+    ...updated,
+    status: 'CONFIRMED',
+    finalAmount: updated.finalAmount ? updated.finalAmount.toString() : null,
+  };
+
+  res.status(200).json(serialized);
 }
+
 
 export async function declineBooking(req: AuthenticatedRequest, res: Response): Promise<void> {
   const userId = req.user?.userId;
@@ -295,7 +334,7 @@ export async function completeBooking(req: AuthenticatedRequest, res: Response):
     return;
   }
 
-  if (booking.status !== 'ACCEPTED' && booking.status !== 'PENDING') {
+  if (booking.status !== 'ACCEPTED' && booking.status !== 'IN_PROGRESS') {
     res.status(409).json({ error: `Cannot complete a booking with status ${booking.status}` });
     return;
   }

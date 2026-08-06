@@ -225,7 +225,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                       alignment: PlaceholderAlignment.middle,
                       child: Icon(Icons.star_rounded, size: 11, color: SL.yellow),
                     ),
-                    const TextSpan(text: ' 4.9 (127)'),
+                    TextSpan(text: ' ${MockData.getWorkerRatingFormatted(name)} (${MockData.getWorkerReviewCount(name)})'),
                   ]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

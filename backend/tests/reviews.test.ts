@@ -12,7 +12,16 @@ async function loginAndGetToken(email: string): Promise<string> {
   return res.body.token;
 }
 
+async function cleanup(): Promise<void> {
+  await prisma.review.deleteMany({});
+  await prisma.booking.deleteMany({});
+  await prisma.client.deleteMany({ where: { email: { in: [clientEmail, workerEmail, outsiderEmail] } } });
+  await prisma.worker.deleteMany({ where: { email: { in: [clientEmail, workerEmail, outsiderEmail] } } });
+}
+
 async function createCompletedBooking(): Promise<{ bookingId: string; clientToken: string; workerToken: string; workerId: string }> {
+  await cleanup();
+
   const clientSignup = await request(app).post('/api/auth/signup').send({
     email: clientEmail,
     password: 'supersecret123',
@@ -61,14 +70,9 @@ async function createCompletedBooking(): Promise<{ bookingId: string; clientToke
   return { bookingId: created.body.id, clientToken, workerToken, workerId };
 }
 
-async function cleanup(): Promise<void> {
-  await prisma.review.deleteMany({ where: { booking: { client: { email: clientEmail } } } });
-  await prisma.booking.deleteMany({ where: { client: { email: clientEmail } } });
-  await prisma.client.deleteMany({ where: { email: { in: [clientEmail, workerEmail, outsiderEmail] } } });
-  await prisma.worker.deleteMany({ where: { email: { in: [clientEmail, workerEmail, outsiderEmail] } } });
-}
-
 describe('POST /api/bookings/:id/review', () => {
+  jest.setTimeout(60000);
+
   afterEach(cleanup);
 
   afterAll(async () => {

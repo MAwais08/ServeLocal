@@ -194,6 +194,7 @@ class AccountScreen extends StatelessWidget {
                       Center(
                         child: GestureDetector(
                           onTap: () {
+                            context.read<BookingController>().clear();
                             context.read<SessionState>().signOut();
                             Navigator.pushNamedAndRemoveUntil(context, Routes.splash, (route) => false);
                           },
