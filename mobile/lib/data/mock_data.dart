@@ -131,8 +131,44 @@ class JobOffer {
     required this.time,
     required this.message,
     this.highlighted = false,
+    this.id = '',
+    this.workerId = '',
+    this.status = 'PENDING',
   });
 
+  factory JobOffer.fromJson(Map<String, dynamic> json) {
+    final worker = json['worker'] as Map<String, dynamic>?;
+    final workerName = worker?['fullName'] as String? ?? 'Service Pro';
+    final trade = worker?['trade'] as String? ?? 'Licensed Professional';
+    final rawPrice = json['price'];
+    final priceStr = rawPrice != null ? '\$$rawPrice' : '\$0';
+    final estMins = json['estimatedMinutes'] as int? ?? 30;
+    final timeStr = '$estMins min';
+
+    final parts = workerName.trim().split(RegExp(r'\s+'));
+    final initials = parts.length > 1
+        ? '${parts.first[0]}${parts.last[0]}'.toUpperCase()
+        : (parts.isNotEmpty ? parts.first[0].toUpperCase() : 'SP');
+
+    final statusStr = json['status'] as String? ?? 'PENDING';
+
+    return JobOffer(
+      id: json['id'] as String? ?? '',
+      workerId: json['workerId'] as String? ?? '',
+      name: workerName,
+      initials: initials,
+      gradient: SL.avatarTeal,
+      meta: '$trade · 5.0 ★',
+      price: priceStr,
+      time: timeStr,
+      message: json['message'] as String? ?? '',
+      status: statusStr,
+      highlighted: statusStr == 'ACCEPTED',
+    );
+  }
+
+  final String id;
+  final String workerId;
   final String name;
   final String initials;
   final Gradient gradient;
@@ -140,6 +176,7 @@ class JobOffer {
   final String price;
   final String time;
   final String message;
+  final String status;
   final bool highlighted;
 }
 

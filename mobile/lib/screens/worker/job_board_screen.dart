@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
+import '../../models/models.dart';
 import '../../routes.dart';
+import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/nav_bars.dart';
@@ -20,23 +22,29 @@ class _JobBoardScreenState extends State<JobBoardScreen> {
   static const _filters = ['All Jobs', 'Plumbing', '≤ 5 mi', 'Newest'];
   int _filter = 0;
 
-  List<BoardJob> get _visible {
-    const jobs = MockData.boardJobs;
-    switch (_filter) {
-      case 1:
-        return jobs.where((j) => j.category == 'Plumbing').toList();
-      case 2:
-        return jobs.where((j) => j.miles <= 5).toList();
-      case 3:
-        return [...jobs]..sort((a, b) => a.hoursAgo.compareTo(b.hoursAgo));
-      default:
-        return jobs;
-    }
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<JobController>().loadJobBoard();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final jobs = _visible;
+    final jobController = context.watch<JobController>();
+    final realJobs = jobController.boardJobs;
+
+    List<JobPost> visibleJobs;
+    switch (_filter) {
+      case 1:
+        visibleJobs = realJobs.where((j) => j.category.toLowerCase().contains('plumb')).toList();
+        break;
+      default:
+        visibleJobs = realJobs;
+        break;
+    }
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -46,7 +54,7 @@ class _JobBoardScreenState extends State<JobBoardScreen> {
               children: [
                 SLHeader(
                   title: 'Job board',
-                  subtitle: '${jobs.length} open job${jobs.length == 1 ? '' : 's'} near you',
+                  subtitle: '${visibleJobs.length} open job${visibleJobs.length == 1 ? '' : 's'} near you',
                   bottom: SizedBox(
                     height: 33,
                     child: ListView.separated(
@@ -62,16 +70,16 @@ class _JobBoardScreenState extends State<JobBoardScreen> {
                   ),
                 ),
                 Expanded(
-                  child: jobs.isEmpty
+                  child: visibleJobs.isEmpty
                       ? Center(
                           child: Text('No jobs match this filter',
                               style: SL.manrope(13.5, weight: FontWeight.w700, color: SL.hint)),
                         )
                       : ListView.separated(
                           padding: const EdgeInsets.fromLTRB(22, 18, 22, 110),
-                          itemCount: jobs.length,
+                          itemCount: visibleJobs.length,
                           separatorBuilder: (_, index) => const SizedBox(height: 12),
-                          itemBuilder: (context, i) => _JobCard(job: jobs[i]),
+                          itemBuilder: (context, i) => _RealJobCard(job: visibleJobs[i]),
                         ),
                 ),
               ],
@@ -87,9 +95,9 @@ class _JobBoardScreenState extends State<JobBoardScreen> {
   }
 }
 
-class _JobCard extends StatelessWidget {
-  const _JobCard({required this.job});
-  final BoardJob job;
+class _RealJobCard extends StatelessWidget {
+  const _RealJobCard({required this.job});
+  final JobPost job;
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +117,7 @@ class _JobCard extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(job.icon, size: 11, color: SL.tealDeep),
+                    const Icon(Icons.handyman_outlined, size: 11, color: SL.tealDeep),
                     const SizedBox(width: 6),
                     Text(job.category,
                         style: SL.manrope(11, weight: FontWeight.w800, color: SL.tealDeep)),
@@ -117,25 +125,23 @@ class _JobCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              Text(job.posted, style: SL.manrope(11, color: SL.hint)),
+              Text(job.postedTime, style: SL.manrope(11, color: SL.hint)),
             ],
           ),
           const SizedBox(height: 9),
           Text(job.title, style: SL.manrope(14.5, weight: FontWeight.w800)),
           const SizedBox(height: 4),
-          Text(job.desc, style: SL.manrope(12.5, color: SL.body, height: 1.5)),
+          Text(job.description, style: SL.manrope(12.5, color: SL.body, height: 1.5)),
           const SizedBox(height: 9),
           Wrap(
             spacing: 10,
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(job.where, style: SL.manrope(11.5, color: SL.muted)),
-              Text('·', style: SL.manrope(11.5, color: SL.muted)),
-              Text(job.client, style: SL.manrope(11.5, color: SL.muted)),
+              Text(job.location, style: SL.manrope(11.5, color: SL.muted)),
               Text('·', style: SL.manrope(11.5, color: SL.muted)),
               Text(job.urgency,
-                  style: SL.manrope(11.5, weight: FontWeight.w800, color: job.urgencyColor)),
+                  style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.red)),
             ],
           ),
           const SizedBox(height: 12),
@@ -154,15 +160,20 @@ class _JobCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Text(job.offers, style: SL.manrope(11.5, color: SL.hint)),
+                Text('${job.offers} offers', style: SL.manrope(11.5, color: SL.hint)),
                 const SizedBox(width: 12),
                 GestureDetector(
-                  onTap: () => Navigator.pushNamed(context, Routes.sendOffer),
+                  onTap: () {
+                    context.read<JobController>().select(job);
+                    Navigator.pushNamed(context, Routes.sendOffer, arguments: job);
+                  },
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                     decoration: BoxDecoration(
-                        color: SL.teal, borderRadius: BorderRadius.circular(11)),
-                    child: Text('Send Offer', style: SL.sora(12.5, color: Colors.white)),
+                        color: job.hasOffered ? SL.muted : SL.teal,
+                        borderRadius: BorderRadius.circular(11)),
+                    child: Text(job.hasOffered ? 'Offer Sent ✓' : 'Send Offer',
+                        style: SL.sora(12.5, color: Colors.white)),
                   ),
                 ),
               ],

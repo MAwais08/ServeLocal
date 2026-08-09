@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
+import { signToken } from '../src/utils/jwt';
 
 const app = createApp();
 const clientEmail = 'jobpost-client@example.com';
@@ -20,10 +21,10 @@ const JOB_POST_TEST_PHONES: Record<string, string> = {
   [otherClientEmail]: '+15555559093',
 };
 
-async function createUserAndToken(email: string, fullName: string): Promise<{ token: string; userId: string }> {
+async function createUserAndToken(email: string, fullName: string, role?: string): Promise<{ token: string; userId: string }> {
   const res = await request(app)
     .post('/api/auth/signup')
-    .send({ email, password: 'supersecret123', fullName, phone: JOB_POST_TEST_PHONES[email] ?? '+15555559099' });
+    .send({ email, password: 'supersecret123', fullName, phone: JOB_POST_TEST_PHONES[email] ?? '+15555559099', role });
   return { token: res.body.token, userId: res.body.user.id };
 }
 
@@ -31,9 +32,9 @@ async function createAdminAndToken(): Promise<{ token: string; userId: string }>
   const signup = await request(app)
     .post('/api/auth/signup')
     .send({ email: adminEmail, password: 'supersecret123', fullName: 'Job Admin', phone: '+15555559098' });
-  await prisma.client.update({ where: { email: adminEmail }, data: {} });
-  const login = await request(app).post('/api/auth/login').send({ email: adminEmail, password: 'supersecret123' });
-  return { token: login.body.token, userId: signup.body.user.id };
+  const userId = signup.body.user.id;
+  const token = signToken({ userId, role: 'ADMIN' });
+  return { token, userId };
 }
 
 async function createEligibleWorkerAndToken(
@@ -284,6 +285,35 @@ describe('GET /api/job-posts/:id', () => {
   });
 });
 
+describe('GET /api/job-posts/my-jobs (Client Job Posts)', () => {
+  afterEach(cleanupJobPostFixtures);
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  it('lists all job posts belonging to the authenticated client', async () => {
+    const plumbingId = await getCategoryId('Plumbing');
+    const client = await createUserAndToken(clientEmail, 'Jenna Client');
+    const otherClient = await createUserAndToken(otherClientEmail, 'Other Client');
+    await request(app)
+      .post('/api/job-posts')
+      .set('Authorization', `Bearer ${client.token}`)
+      .send(validJobPostPayload(plumbingId));
+    await request(app)
+      .post('/api/job-posts')
+      .set('Authorization', `Bearer ${otherClient.token}`)
+      .send(validJobPostPayload(plumbingId));
+
+    const response = await request(app)
+      .get('/api/job-posts/my-jobs')
+      .set('Authorization', `Bearer ${client.token}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.jobPosts).toHaveLength(1);
+    expect(response.body.jobPosts[0].clientId).toBe(client.userId);
+  });
+});
+
 describe('GET /api/job-posts (Job Board)', () => {
   afterEach(cleanupJobPostFixtures);
   afterAll(async () => {
@@ -333,7 +363,7 @@ describe('GET /api/job-posts (Job Board)', () => {
 
   it('rejects a worker who is not yet verified', async () => {
     const categoryId = await getCategoryId('Plumbing');
-    const { token, userId } = await createUserAndToken(workerEmail, 'Marcus Worker');
+    const { token, userId } = await createUserAndToken(workerEmail, 'Marcus Worker', 'WORKER');
     await request(app)
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${token}`)

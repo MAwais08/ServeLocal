@@ -59,4 +59,34 @@ void main() {
 
     expect(booking.scheduledAt, isNull);
   });
+
+  group('JobPost.fromJson', () {
+    test('parses string-serialized budgetMin and budgetMax safely', () {
+      final job = JobPost.fromJson({
+        'id': 'job-123',
+        'title': 'Leaky pipe',
+        'budgetMode': 'SET_RANGE',
+        'budgetMin': '150',
+        'budgetMax': '250',
+      });
+
+      expect(job.budgetMin, equals(150.0));
+      expect(job.budgetMax, equals(250.0));
+      expect(job.budget, equals(r'$150 - $250'));
+    });
+
+    test('parses numeric budgetMin and budgetMax', () {
+      final job = JobPost.fromJson({
+        'id': 'job-456',
+        'title': 'Leaky pipe',
+        'budgetMode': 'SET_RANGE',
+        'budgetMin': 100,
+        'budgetMax': 200,
+      });
+
+      expect(job.budgetMin, equals(100.0));
+      expect(job.budgetMax, equals(200.0));
+      expect(job.budget, equals(r'$100 - $200'));
+    });
+  });
 }

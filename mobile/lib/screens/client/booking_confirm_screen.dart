@@ -29,9 +29,9 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
     try {
       final newBooking = await controller.submitBooking(controller.draft, clientName: clientName);
       if (!mounted) return;
-      slSnack(context, 'Booking confirmed with ${newBooking.pro.name}!');
-      Navigator.pushNamedAndRemoveUntil(
-          context, Routes.myBookings, (route) => route.isFirst);
+      slSnack(context, 'Booking request sent to ${newBooking.pro.name}!');
+      controller.select(newBooking);
+      Navigator.pushNamed(context, Routes.bookingConfirmed);
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);

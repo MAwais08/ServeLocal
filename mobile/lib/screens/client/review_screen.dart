@@ -60,17 +60,20 @@ class _ReviewScreenState extends State<ReviewScreen> {
   @override
   Widget build(BuildContext context) {
     final booking = context.watch<BookingController>().active;
+    final job = context.watch<JobController>().current;
+
     final pro = booking?.pro ?? MockData.marcus;
     final firstName = pro.name.split(' ').first;
-    final jobLabel = booking?.service ?? 'Kitchen sink repair';
-    final dateLabel = booking?.dateLabel ?? 'May 26';
+    final jobLabel = booking?.service ?? job?.title ?? 'Kitchen sink repair';
+    final dateLabel = booking?.dateLabel ?? (job != null ? 'Posted ${job.postedTime}' : 'Today');
+    final totalAmount = booking?.total ?? job?.budget ?? '\$0';
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         body: Column(
           children: [
-            SLHeader(title: 'Leave a review', subtitle: '$jobLabel · $dateLabel'),
+            SLHeader(title: 'Receipt & Review', subtitle: '$jobLabel · $dateLabel', showBack: true),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
@@ -90,6 +93,64 @@ class _ReviewScreenState extends State<ReviewScreen> {
                             Text(pro.name, style: SL.sora(14.5, weight: FontWeight.w800, color: SL.ink)),
                             Text('${pro.trade}${booking != null ? ' · ${booking.ref}' : ''}',
                                 style: SL.manrope(12, color: SL.muted, weight: FontWeight.w600)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Job Receipt & Summary Card
+                  SLCard(
+                    padding: const EdgeInsets.all(16),
+                    radius: 18,
+                    shadow: SL.cardShadow,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.receipt_long_rounded, size: 18, color: SL.teal),
+                            const SizedBox(width: 8),
+                            Text('Job Receipt & Summary', style: SL.sora(14, weight: FontWeight.w800, color: SL.navy)),
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: SL.green.withValues(alpha: .12),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text('Completed ✓', style: SL.manrope(11, weight: FontWeight.w800, color: SL.green)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Service', style: SL.manrope(12.5, color: SL.muted)),
+                            Flexible(
+                              child: Text(jobLabel,
+                                  style: SL.manrope(12.5, weight: FontWeight.w700),
+                                  textAlign: TextAlign.end,
+                                  overflow: TextOverflow.ellipsis),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Total Cash Paid', style: SL.manrope(12.5, color: SL.muted)),
+                            Text(totalAmount, style: SL.sora(14, weight: FontWeight.w800, color: SL.teal)),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Platform Fee', style: SL.manrope(12.5, color: SL.muted)),
+                            Text('\$0 (Cash Direct)', style: SL.manrope(12, weight: FontWeight.w700, color: SL.green)),
                           ],
                         ),
                       ],

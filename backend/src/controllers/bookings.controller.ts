@@ -59,6 +59,7 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
       description,
       photoUrl,
       finalAmount: amountVal !== undefined && !isNaN(amountVal) ? amountVal : worker.visitFee,
+      status: BookingStatus.PENDING,
     },
     include: {
       worker: true,
@@ -236,21 +237,16 @@ export async function acceptBooking(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
-  if (booking.status !== 'PENDING' && booking.status !== 'ACCEPTED') {
+  if (booking.status !== 'PENDING') {
     res.status(409).json({ error: `Cannot accept a booking with status ${booking.status}` });
     return;
   }
 
-  const updated = booking.status === 'ACCEPTED'
-      ? await prisma.booking.findUnique({
-          where: { id },
-          include: { worker: true, client: true },
-        })
-      : await prisma.booking.update({
-          where: { id },
-          data: { status: 'ACCEPTED' },
-          include: { worker: true, client: true },
-        });
+  const updated = await prisma.booking.update({
+    where: { id },
+    data: { status: 'ACCEPTED' },
+    include: { worker: true, client: true },
+  });
 
   if (!updated) {
     res.status(404).json({ error: 'Booking not found' });
@@ -344,6 +340,22 @@ export async function completeBooking(req: AuthenticatedRequest, res: Response):
     data: { status: 'COMPLETED', finalAmount, cashConfirmed },
     include: { worker: true, client: true },
   });
+
+  const acceptedOffer = await prisma.jobOffer.findFirst({
+    where: {
+      workerId: booking.workerId,
+      status: 'ACCEPTED',
+      jobPost: { clientId: booking.clientId, status: { in: ['FILLED', 'IN_PROGRESS', 'ACTIVE'] } },
+    },
+    select: { jobPostId: true },
+  });
+
+  if (acceptedOffer) {
+    await prisma.jobPost.update({
+      where: { id: acceptedOffer.jobPostId },
+      data: { status: 'COMPLETED' },
+    });
+  }
 
   res.status(200).json(updated);
 }

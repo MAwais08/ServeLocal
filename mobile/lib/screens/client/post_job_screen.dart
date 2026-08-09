@@ -29,6 +29,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
   final _description = TextEditingController(
       text: 'Leaky pipe under the kitchen sink — dripping constantly into the cabinet. Started yesterday. Need it fixed ASAP.');
   final _location = TextEditingController(text: '142 Market St, San Francisco');
+  final _budgetMin = TextEditingController(text: '100');
+  final _budgetMax = TextEditingController(text: '200');
   int _category = 0;
   int _when = 0;
   int _budget = 0;
@@ -39,6 +41,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
   void initState() {
     super.initState();
     _photos = context.read<JobController>().draft.photos;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<GigController>().loadCategories();
+    });
   }
 
   @override
@@ -46,26 +51,74 @@ class _PostJobScreenState extends State<PostJobScreen> {
     _title.dispose();
     _description.dispose();
     _location.dispose();
+    _budgetMin.dispose();
+    _budgetMax.dispose();
     super.dispose();
   }
 
   Future<void> _post() async {
+    if (_busy) return;
     if (!_formKey.currentState!.validate()) return;
-    final jobs = context.read<JobController>();
-    jobs.update((d) {
-      d.category = _categories[_category];
-      d.title = _title.text.trim();
-      d.description = _description.text.trim();
-      d.location = _location.text.trim();
-      d.urgency = _urgencies[_when];
-      d.budget = _budgets[_budget];
-    });
+    final gigController = context.read<GigController>();
+    final jobController = context.read<JobController>();
+    if (gigController.categoryNames.isEmpty) {
+      await gigController.loadCategories();
+    }
+    if (!mounted) return;
+
+    final categoryName = _categories[_category];
+    var categoryId = gigController.getCategoryId(categoryName);
+    if (categoryId == null && gigController.categoryNames.isNotEmpty) {
+      categoryId = gigController.getCategoryId(gigController.categoryNames.first);
+    }
+    if (categoryId == null) {
+      slSnack(context, 'Please select a valid category');
+      return;
+    }
+
+    final urgencyApi = switch (_urgencies[_when]) {
+      'This week' => 'THIS_WEEK',
+      'Flexible' => 'FLEXIBLE',
+      _ => 'ASAP',
+    };
+
+    final budgetModeApi = _budget == 1 ? 'SET_RANGE' : 'OPEN_TO_QUOTES';
+    final minVal = _budget == 1 ? double.tryParse(_budgetMin.text.trim()) : null;
+    final maxVal = _budget == 1 ? double.tryParse(_budgetMax.text.trim()) : null;
+
+    if (_budget == 1) {
+      if (minVal == null || maxVal == null || minVal <= 0 || maxVal <= 0) {
+        slSnack(context, 'Please enter valid minimum and maximum budget values');
+        return;
+      }
+      if (maxVal <= minVal) {
+        slSnack(context, 'Max budget must be greater than min budget');
+        return;
+      }
+    }
+
     FocusScope.of(context).unfocus();
     setState(() => _busy = true);
-    await jobs.post();
-    if (!mounted) return;
-    setState(() => _busy = false);
-    Navigator.pushNamed(context, Routes.jobOffers);
+
+    try {
+      await jobController.createJobPost(
+        categoryId: categoryId,
+        title: _title.text.trim(),
+        description: _description.text.trim(),
+        address: _location.text.trim(),
+        areaLabel: _location.text.trim().split(',').first,
+        urgency: urgencyApi,
+        budgetMode: budgetModeApi,
+        budgetMin: minVal,
+        budgetMax: maxVal,
+      );
+      if (!mounted) return;
+      Navigator.pushReplacementNamed(context, Routes.clientJobs);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      slSnack(context, 'Failed to post job: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}');
+    }
   }
 
   @override
@@ -219,6 +272,58 @@ class _PostJobScreenState extends State<PostJobScreen> {
                         Expanded(child: _budgetChip(_budgets[1], 1)),
                       ],
                     ),
+                    if (_budget == 1) ...[
+                      const SizedBox(height: 12),
+                      Builder(
+                        builder: (context) {
+                          final minVal = double.tryParse(_budgetMin.text.trim());
+                          final maxVal = double.tryParse(_budgetMax.text.trim());
+                          final isMinErr = _budgetMin.text.trim().isNotEmpty && (minVal == null || minVal <= 0);
+                          final isMaxErr = _budgetMax.text.trim().isNotEmpty &&
+                              (maxVal == null || maxVal <= 0 || (minVal != null && maxVal <= minVal));
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const SLFieldLabel('Min budget (\$)'),
+                                    SLTextField(
+                                      controller: _budgetMin,
+                                      prefixText: '\$ ',
+                                      hint: '100',
+                                      hasError: isMinErr,
+                                      keyboardType: TextInputType.number,
+                                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                      onChanged: (_) => setState(() {}),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const SLFieldLabel('Max budget (\$)'),
+                                    SLTextField(
+                                      controller: _budgetMax,
+                                      prefixText: '\$ ',
+                                      hint: '200',
+                                      hasError: isMaxErr,
+                                      keyboardType: TextInputType.number,
+                                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                      onChanged: (_) => setState(() {}),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     const SLBanner('can send offers. You choose who to hire.',
                         bold: 'Only verified pros', icon: Icons.shield_outlined),
