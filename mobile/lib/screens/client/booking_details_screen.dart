@@ -8,7 +8,6 @@ import '../../services/location_service.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../utils/image_pick.dart';
-import '../../utils/validators.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sl_text_field.dart';
 
@@ -37,6 +36,10 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   late final List<Uint8List> _photos;
   bool _locating = false;
 
+  void _onFieldChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
@@ -51,10 +54,17 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           ? 'Leaky pipe under the kitchen sink — dripping constantly into the cabinet. Started yesterday. Need it fixed ASAP before it warps the wood.'
           : draft.description,
     );
+
+    _addressCtl.addListener(_onFieldChanged);
+    _issueCtl.addListener(_onFieldChanged);
+    _descriptionCtl.addListener(_onFieldChanged);
   }
 
   @override
   void dispose() {
+    _addressCtl.removeListener(_onFieldChanged);
+    _issueCtl.removeListener(_onFieldChanged);
+    _descriptionCtl.removeListener(_onFieldChanged);
     _addressCtl.dispose();
     _issueCtl.dispose();
     _descriptionCtl.dispose();
@@ -211,7 +221,11 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                             controller: _addressCtl,
                             icon: Icons.location_on_outlined,
                             hint: 'Enter service address (e.g. 142 Market St, SF)',
-                            validator: (v) => Validators.required(v, 'Address'),
+                            validator: (v) {
+                              if (v == null || v.trim().isEmpty) return 'Service address is required';
+                              if (v.trim().length < 5) return 'Address must be at least 5 characters';
+                              return null;
+                            },
                           ),
                         ],
                       ),
@@ -227,15 +241,30 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Icon(Icons.build_circle_rounded, size: 18, color: SL.teal),
-                              const SizedBox(width: 8),
-                              Text("What's the issue?",
-                                  style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                              Row(
+                                children: [
+                                  const Icon(Icons.build_circle_rounded, size: 18, color: SL.teal),
+                                  const SizedBox(width: 8),
+                                  Text("What's the issue?",
+                                      style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                                ],
+                              ),
+                              Text(
+                                '${_issueCtl.text.length}/60 chars',
+                                style: SL.manrope(11.5,
+                                    weight: FontWeight.w600,
+                                    color: _issueCtl.text.length > 60 || (_issueCtl.text.isNotEmpty && _issueCtl.text.trim().length < 3)
+                                        ? SL.redDark
+                                        : _issueCtl.text.trim().length >= 3
+                                            ? SL.tealDeep
+                                            : SL.muted),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 6),
-                          Text('Type custom issue below or select a common suggestion hint:',
+                          Text('Type custom issue below or tap a common hint suggestion to auto-fill:',
                               style: SL.manrope(11.5, color: SL.muted)),
                           const SizedBox(height: 12),
 
@@ -244,7 +273,12 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                             controller: _issueCtl,
                             icon: Icons.construction_rounded,
                             hint: 'Type issue title (e.g. Leaky faucet, Water heater fault)...',
-                            validator: (v) => Validators.required(v, 'Issue title'),
+                            validator: (v) {
+                              if (v == null || v.trim().isEmpty) return 'Issue title is required';
+                              if (v.trim().length < 3) return 'Issue title must be at least 3 characters';
+                              if (v.trim().length > 60) return 'Issue title cannot exceed 60 characters';
+                              return null;
+                            },
                           ),
                           const SizedBox(height: 12),
 
@@ -269,10 +303,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      if (isSelected) ...[
-                                        const Icon(Icons.check_circle_rounded, size: 13, color: SL.tealDeep),
-                                        const SizedBox(width: 4),
-                                      ],
+                                      const Text('💡', style: TextStyle(fontSize: 12)),
+                                      const SizedBox(width: 5),
                                       Text(suggestion,
                                           style: SL.sora(11.5,
                                               weight: isSelected ? FontWeight.w800 : FontWeight.w600,
@@ -297,11 +329,28 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Icon(Icons.add_a_photo_rounded, size: 18, color: SL.teal),
-                              const SizedBox(width: 8),
-                              Text('Problem Photos (Optional)',
-                                  style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                              Row(
+                                children: [
+                                  const Icon(Icons.add_a_photo_rounded, size: 18, color: SL.teal),
+                                  const SizedBox(width: 8),
+                                  Text('Problem Photos (Optional)',
+                                      style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                                ],
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: SL.bgSubtle,
+                                  borderRadius: BorderRadius.circular(99),
+                                  border: Border.all(color: SL.border),
+                                ),
+                                child: Text(
+                                  '${_photos.length}/3 Photos',
+                                  style: SL.sora(11, weight: FontWeight.w700, color: SL.muted),
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 12),
@@ -311,59 +360,62 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                             children: [
                               for (final photo in _photos)
                                 SizedBox(
-                                  width: 82,
-                                  height: 82,
+                                  width: 96,
+                                  height: 54,
                                   child: Stack(
+                                    clipBehavior: Clip.none,
                                     children: [
-                                      Positioned(
-                                        left: 0,
-                                        bottom: 0,
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(13),
-                                          child: Image.memory(photo, width: 76, height: 76, fit: BoxFit.cover),
-                                        ),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Image.memory(photo, width: 96, height: 54, fit: BoxFit.cover),
                                       ),
                                       Positioned(
-                                        top: 0,
-                                        right: 0,
+                                        top: -6,
+                                        right: -6,
                                         child: GestureDetector(
                                           onTap: () => setState(() => _photos.remove(photo)),
                                           child: Container(
-                                            width: 22,
-                                            height: 22,
+                                            width: 20,
+                                            height: 20,
                                             decoration:
                                                 const BoxDecoration(color: SL.navy, shape: BoxShape.circle),
-                                            child: const Icon(Icons.close_rounded, size: 13, color: Colors.white),
+                                            child: const Icon(Icons.close_rounded, size: 12, color: Colors.white),
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              GestureDetector(
-                                onTap: () async {
-                                  final bytes = await pickImageBytes(context);
-                                  if (bytes != null) setState(() => _photos.add(bytes));
-                                },
-                                child: Container(
-                                  width: 76,
-                                  height: 76,
-                                  decoration: BoxDecoration(
-                                    color: SL.bgSubtle,
-                                    borderRadius: BorderRadius.circular(13),
-                                    border: Border.all(color: SL.border, width: 1.6),
-                                  ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(Icons.add_rounded, size: 20, color: SL.teal),
-                                      const SizedBox(width: 2),
-                                      Text('Add Photo',
-                                          style: SL.sora(10.5, weight: FontWeight.w800, color: SL.tealDeep)),
-                                    ],
+                              if (_photos.length < 3)
+                                GestureDetector(
+                                  onTap: () async {
+                                    final bytes = await pickImageBytes(context);
+                                    if (bytes != null) setState(() => _photos.add(bytes));
+                                  },
+                                  child: Container(
+                                    width: 96,
+                                    height: 54,
+                                    decoration: BoxDecoration(
+                                      color: SL.bgSubtle,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: SL.border, width: 1.5),
+                                    ),
+                                    child: Center(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            const Icon(Icons.add_rounded, size: 15, color: SL.teal),
+                                            const SizedBox(width: 3),
+                                            Text('Add Photo',
+                                                style: SL.sora(10.5, weight: FontWeight.w800, color: SL.tealDeep)),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
                             ],
                           ),
                         ],
@@ -380,10 +432,34 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Icon(Icons.edit_note_rounded, size: 20, color: SL.teal),
-                              const SizedBox(width: 8),
-                              Text('Describe the issue', style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                              Row(
+                                children: [
+                                  const Icon(Icons.edit_note_rounded, size: 20, color: SL.teal),
+                                  const SizedBox(width: 8),
+                                  Text('Describe the issue',
+                                      style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
+                                ],
+                              ),
+                              Builder(
+                                builder: (_) {
+                                  final descLen = _descriptionCtl.text.length;
+                                  final descErr = descLen < 10 || descLen > 500;
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: descErr ? SL.redBg : SL.bgSubtle,
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(color: descErr ? SL.redBorder : SL.border),
+                                    ),
+                                    child: Text(
+                                      '$descLen/500 chars',
+                                      style: SL.sora(11, weight: FontWeight.w700, color: descErr ? SL.red : SL.muted),
+                                    ),
+                                  );
+                                },
+                              ),
                             ],
                           ),
                           const SizedBox(height: 12),
@@ -391,7 +467,12 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                             controller: _descriptionCtl,
                             hint: 'Describe what needs doing so the pro can prepare the right tools…',
                             maxLines: 4,
-                            validator: (v) => Validators.minLength(v, 10, 'Description'),
+                            validator: (v) {
+                              if (v == null || v.trim().isEmpty) return 'Description is required';
+                              if (v.trim().length < 10) return 'Description must be at least 10 characters';
+                              if (v.trim().length > 500) return 'Description cannot exceed 500 characters';
+                              return null;
+                            },
                           ),
                         ],
                       ),

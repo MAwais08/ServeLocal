@@ -802,8 +802,11 @@ class BookingController extends ChangeNotifier {
     }
   }
 
-  void completeAndReview(Booking b) {
-    submitClientReview(b, rating: 5, tags: ['Great job!'], comment: 'Work completed successfully.');
+  /// Convenience wrapper for callers that don't need to collect review
+  /// details up front (defaults to a positive review). UI screens that
+  /// collect real rating/tags/comment input call [submitClientReview] directly.
+  void completeAndReview(Booking b, {int rating = 5, List<String> tags = const [], String? comment}) {
+    submitClientReview(b, rating: rating, tags: tags, comment: comment ?? 'Work completed successfully.');
   }
 
   Booking confirmFromChat({

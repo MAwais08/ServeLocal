@@ -44,11 +44,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final controller = context.read<BookingController>();
     final booking = controller.active;
     if (booking != null) {
-      final selectedTagsList = _selectedChips.map((i) => _chips[i]).toList();
+      final selectedTags = _selectedChips.map((i) => _chips[i]).toList();
       controller.submitClientReview(
         booking,
         rating: _stars,
-        tags: selectedTagsList,
+        tags: selectedTags,
         comment: _review.text.trim(),
       );
     }
@@ -158,7 +158,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Star Rating Surface Card
+                  // Star Rating Surface Card with dynamic verbal label
                   SLCard(
                     padding: const EdgeInsets.all(20),
                     radius: 18,
@@ -218,7 +218,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Written Review Section
+                  // Written Review Section with character counter
                   SLCard(
                     padding: const EdgeInsets.all(16),
                     radius: 18,
@@ -242,7 +242,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         const SizedBox(height: 6),
                         Align(
                           alignment: Alignment.centerRight,
-                          child: Text('${_review.text.length} / 500', style: SL.manrope(11, color: SL.hint)),
+                          child: Text('${_review.text.length}/500 chars',
+                              style: SL.manrope(11, color: SL.hint)),
                         ),
                       ],
                     ),

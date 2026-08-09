@@ -71,13 +71,13 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
     FocusScope.of(context).unfocus();
     final booking = _booking;
     if (booking != null) {
-      final selectedTagsList = _selectedChips.map((i) => _chips[i]).toList();
+      final selectedTags = _selectedChips.map((i) => _chips[i]).toList();
       context.read<BookingController>().workerComplete(
             booking,
             cashReceived: _total.toDouble(),
             rating: _stars,
             note: _note.text.trim(),
-            tags: selectedTagsList,
+            tags: selectedTags,
           );
     }
     Navigator.pushNamed(context, Routes.earnings);
@@ -85,6 +85,8 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final clientFirstName = _booking?.clientName.split(' ').first ?? 'Client';
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -98,8 +100,11 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
                 children: [
+                  // Amount charged card with live total calculation
                   SLCard(
                     padding: const EdgeInsets.all(16),
+                    radius: 18,
+                    shadow: SL.cardShadow,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -126,29 +131,42 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
+
+                  // Cash confirmation card with check icon
                   SLCard(
                     padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+                    radius: 16,
+                    shadow: SL.cardShadow,
                     onTap: () => setState(() => _cashReceived = !_cashReceived),
                     child: Row(
                       children: [
                         SLCheckbox(checked: _cashReceived, color: SL.green),
                         const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Cash received from client',
-                                style: SL.manrope(13.5, weight: FontWeight.w800)),
-                            Text('Confirm ${_booking?.clientName ?? 'Awais'} paid in full', style: SL.manrope(11.5, color: SL.hint)),
-                          ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Cash received from client',
+                                  style: SL.manrope(13.5, weight: FontWeight.w800)),
+                              Text('Confirm $clientFirstName paid in full',
+                                  style: SL.manrope(11.5, color: SL.hint)),
+                            ],
+                          ),
                         ),
+                        if (_cashReceived)
+                          const Icon(Icons.check_circle_rounded, size: 20, color: SL.green),
                       ],
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Text('Rate your client', style: SL.sora(15)),
+                  Text('Rate your client', style: SL.sora(15, weight: FontWeight.w800, color: SL.ink)),
                   const SizedBox(height: 10),
+
+                  // Rate client surface card
                   SLCard(
                     padding: const EdgeInsets.all(16),
+                    radius: 18,
+                    shadow: SL.cardShadow,
                     child: Column(
                       children: [
                         Row(
@@ -181,35 +199,19 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
                         SLStars(filled: _stars, size: 30, onTap: (n) => setState(() => _stars = n)),
                         const SizedBox(height: 13),
                         Wrap(
-                          spacing: 7,
-                          runSpacing: 7,
+                          spacing: 8,
+                          runSpacing: 8,
                           alignment: WrapAlignment.center,
                           children: [
                             for (var i = 0; i < _chips.length; i++)
-                              GestureDetector(
+                              SLPill(
+                                _selectedChips.contains(i) ? '✓ ${_chips[i]}' : _chips[i],
+                                selected: _selectedChips.contains(i),
                                 onTap: () => setState(() {
                                   _selectedChips.contains(i)
                                       ? _selectedChips.remove(i)
                                       : _selectedChips.add(i);
                                 }),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: _selectedChips.contains(i)
-                                        ? SL.teal.withValues(alpha: .09)
-                                        : SL.bgSubtle,
-                                    border: Border.all(
-                                        color: _selectedChips.contains(i) ? SL.teal : SL.border,
-                                        width: 1.3),
-                                    borderRadius: BorderRadius.circular(99),
-                                  ),
-                                  child: Text(
-                                    _selectedChips.contains(i) ? '✓ ${_chips[i]}' : _chips[i],
-                                    style: SL.manrope(11,
-                                        weight: FontWeight.w700,
-                                        color: _selectedChips.contains(i) ? SL.tealDeep : SL.body),
-                                  ),
-                                ),
                               ),
                           ],
                         ),

@@ -98,16 +98,16 @@ class SLGigPhotoCard extends StatelessWidget {
 
   Widget _photo() {
     if (photoUrl == null || photoUrl!.isEmpty) {
-      return const SLPhotoPlaceholder(height: 120, radius: 0);
+      return const SLPhotoPlaceholder(height: 160, radius: 0);
     }
     return CachedNetworkImage(
       imageUrl: photoUrl!,
-      height: 120,
+      height: 160,
       width: double.infinity,
       fit: BoxFit.cover,
       fadeInDuration: const Duration(milliseconds: 250),
-      placeholder: (_, __) => const SLPhotoPlaceholder(height: 120, radius: 0),
-      errorWidget: (_, __, ___) => const SLPhotoPlaceholder(height: 120, radius: 0),
+      placeholder: (_, __) => const SLPhotoPlaceholder(height: 160, radius: 0),
+      errorWidget: (_, __, ___) => const SLPhotoPlaceholder(height: 160, radius: 0),
     );
   }
 }

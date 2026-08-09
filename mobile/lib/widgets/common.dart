@@ -186,6 +186,50 @@ class SLOutlineButton extends StatelessWidget {
   }
 }
 
+class SLSecondaryButton extends StatelessWidget {
+  const SLSecondaryButton(this.label,
+      {super.key, this.onTap, this.margin, this.fontSize = 15});
+  final String label;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry? margin;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Container(
+      margin: margin,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(SL.rBtn),
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(SL.rBtn),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: enabled ? SL.teal : SL.teal.withValues(alpha: .5),
+                width: 1.4,
+              ),
+              borderRadius: BorderRadius.circular(SL.rBtn),
+            ),
+            child: Text(
+              label,
+              style: SL.btn(
+                size: fontSize,
+                color: enabled ? SL.teal : SL.teal.withValues(alpha: .5),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class SLCard extends StatelessWidget {
   const SLCard({
     super.key,

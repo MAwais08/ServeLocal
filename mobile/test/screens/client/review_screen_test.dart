@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:servlocal/data/mock_data.dart';
+import 'package:servlocal/models/models.dart';
+import 'package:servlocal/screens/client/review_screen.dart';
+import 'package:servlocal/state/app_state.dart';
+
+void main() {
+  testWidgets('ReviewScreen renders header, rating surface, chips, and submits review', (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final session = SessionState();
+    final bookingCtl = BookingController();
+    final booking = Booking(
+      id: 'bk-102',
+      ref: '#SL-102',
+      pro: MockData.marcus,
+      service: 'Kitchen sink leak repair',
+      dateLabel: 'May 26',
+      timeLabel: '10:00 AM',
+      address: '123 Main St',
+      total: r'$170',
+      status: BookingStatus.awaitingClientReview,
+      clientName: 'Jenna Torres',
+      clientInitials: 'JT',
+    );
+
+    bookingCtl.select(booking);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SessionState>.value(value: session),
+          ChangeNotifierProvider<BookingController>.value(value: bookingCtl),
+        ],
+        child: const MaterialApp(
+          home: ReviewScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Leave a review'), findsOneWidget);
+    expect(find.text('Marcus Johnson'), findsOneWidget);
+    expect(find.text('How was your experience with Marcus?'), findsOneWidget);
+    expect(find.text('Great job!'), findsOneWidget);
+    expect(find.text('What stood out most?'), findsOneWidget);
+    expect(find.text('Write a Review'), findsOneWidget);
+    expect(find.text('0/500 chars'), findsOneWidget);
+    expect(find.text('Submit Review'), findsOneWidget);
+
+    // Enter review text and check character counter
+    final textField = find.byType(TextField);
+    expect(textField, findsOneWidget);
+    await tester.enterText(textField, 'Great work!');
+    await tester.pumpAndSettle();
+
+    expect(find.text('11/500 chars'), findsOneWidget);
+
+    // Tap submit button
+    await tester.tap(find.text('Submit Review'));
+    await tester.pumpAndSettle();
+
+    expect(booking.reviewed, isTrue);
+    expect(booking.status, equals(BookingStatus.past));
+  });
+}

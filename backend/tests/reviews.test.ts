@@ -14,6 +14,7 @@ async function loginAndGetToken(email: string): Promise<string> {
 
 async function cleanup(): Promise<void> {
   await prisma.review.deleteMany({});
+  await prisma.workerReview.deleteMany({});
   await prisma.booking.deleteMany({});
   await prisma.client.deleteMany({ where: { email: { in: [clientEmail, workerEmail, outsiderEmail] } } });
   await prisma.worker.deleteMany({ where: { email: { in: [clientEmail, workerEmail, outsiderEmail] } } });
@@ -70,7 +71,7 @@ async function createCompletedBooking(): Promise<{ bookingId: string; clientToke
   return { bookingId: created.body.id, clientToken, workerToken, workerId };
 }
 
-describe('POST /api/bookings/:id/review', () => {
+describe('POST /api/bookings/:id/review and /worker-review', () => {
   jest.setTimeout(60000);
 
   afterEach(cleanup);
@@ -92,17 +93,55 @@ describe('POST /api/bookings/:id/review', () => {
     expect(response.body.targetId).toBe(workerId);
   });
 
-  it('lets the worker review the client on the same completed booking', async () => {
-    const { bookingId, workerToken, clientToken } = await createCompletedBooking();
-
-    const clientMe = await request(app).get('/api/users/me').set('Authorization', `Bearer ${clientToken}`);
+  it('rejects a worker posting to the client-only /review endpoint', async () => {
+    const { bookingId, workerToken } = await createCompletedBooking();
 
     const response = await request(app)
       .post(`/api/bookings/${bookingId}/review`)
       .set('Authorization', `Bearer ${workerToken}`)
       .send({ rating: 4, tags: ['Paid promptly'] });
 
+    expect(response.status).toBe(403);
+  });
+
+  it('lets the worker review the client via the separate /worker-review endpoint', async () => {
+    const { bookingId, workerToken, clientToken } = await createCompletedBooking();
+
+    const clientMe = await request(app).get('/api/users/me').set('Authorization', `Bearer ${clientToken}`);
+
+    const response = await request(app)
+      .post(`/api/bookings/${bookingId}/worker-review`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ rating: 4, tags: ['Paid promptly'] });
+
     expect(response.status).toBe(201);
-    expect(response.body.targetId).toBe(clientMe.body.id);
+    expect(response.body.clientId).toBe(clientMe.body.id);
+  });
+
+  it('lists reviews for a worker and a client via their separate listing endpoints', async () => {
+    const { bookingId, clientToken, workerToken, workerId } = await createCompletedBooking();
+    const clientMe = await request(app).get('/api/users/me').set('Authorization', `Bearer ${clientToken}`);
+
+    await request(app)
+      .post(`/api/bookings/${bookingId}/review`)
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({ rating: 5, tags: ['Punctual'], comment: 'Awesome service' });
+
+    await request(app)
+      .post(`/api/bookings/${bookingId}/worker-review`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ rating: 5, tags: ['Great client'], comment: 'Pleasure working with them' });
+
+    const workerRes = await request(app).get(`/api/workers/${workerId}/reviews`);
+    expect(workerRes.status).toBe(200);
+    expect(workerRes.body.reviews.length).toBe(1);
+    expect(workerRes.body.reviews[0].rating).toBe(5);
+    expect(workerRes.body.reviews[0].author.fullName).toBe('Review Client');
+
+    const clientRes = await request(app).get(`/api/clients/${clientMe.body.id}/reviews`);
+    expect(clientRes.status).toBe(200);
+    expect(clientRes.body.reviews.length).toBe(1);
+    expect(clientRes.body.reviews[0].rating).toBe(5);
+    expect(clientRes.body.reviews[0].worker.fullName).toBe('Review Worker');
   });
 });

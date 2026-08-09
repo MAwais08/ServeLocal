@@ -162,7 +162,6 @@ export async function submitWorkerReview(req: AuthenticatedRequest, res: Respons
 }
 
 export async function listWorkerReviews(req: Request, res: Response): Promise<void> {
-
   const { workerId } = req.params;
   const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
   const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit) || 20)));
@@ -179,6 +178,29 @@ export async function listWorkerReviews(req: Request, res: Response): Promise<vo
       comment: true,
       createdAt: true,
       author: { select: { fullName: true } },
+    },
+  });
+
+  res.status(200).json({ reviews, page, limit });
+}
+
+export async function listClientReviews(req: Request, res: Response): Promise<void> {
+  const { clientId } = req.params;
+  const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
+  const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit) || 20)));
+
+  const reviews = await prisma.workerReview.findMany({
+    where: { clientId },
+    orderBy: { createdAt: 'desc' },
+    skip: (page - 1) * limit,
+    take: limit,
+    select: {
+      id: true,
+      rating: true,
+      tags: true,
+      comment: true,
+      createdAt: true,
+      worker: { select: { fullName: true } },
     },
   });
 

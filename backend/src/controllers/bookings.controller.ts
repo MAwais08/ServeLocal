@@ -248,11 +248,6 @@ export async function acceptBooking(req: AuthenticatedRequest, res: Response): P
     include: { worker: true, client: true },
   });
 
-  if (!updated) {
-    res.status(404).json({ error: 'Booking not found' });
-    return;
-  }
-
   const serialized = {
     ...updated,
     status: 'CONFIRMED',
@@ -442,4 +437,3 @@ export async function acceptRescheduleBooking(req: AuthenticatedRequest, res: Re
 
   res.status(200).json(updated);
 }
-
