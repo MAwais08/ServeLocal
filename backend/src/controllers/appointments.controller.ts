@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import { z } from 'zod';
+import { BookingStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
 
@@ -113,7 +114,7 @@ export async function confirmAppointment(req: AuthenticatedRequest, res: Respons
         scheduledAt: appointmentRequest.proposedStartTime,
         address: appointmentRequest.proposedAddress,
         description: `${jobPost.title}\n\n${jobPost.description}`,
-        finalAmount: jobOffer.price,
+        status: BookingStatus.ACCEPTED,
       },
     }),
   ]);

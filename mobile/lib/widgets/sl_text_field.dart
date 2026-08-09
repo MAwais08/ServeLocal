@@ -27,6 +27,7 @@ class SLTextField extends StatefulWidget {
     this.prefixText,
     this.textCapitalization = TextCapitalization.none,
     this.onSubmitted,
+    this.hasError = false,
   });
 
   final TextEditingController? controller;
@@ -47,6 +48,7 @@ class SLTextField extends StatefulWidget {
   final String? prefixText;
   final TextCapitalization textCapitalization;
   final ValueChanged<String>? onSubmitted;
+  final bool hasError;
 
   @override
   State<SLTextField> createState() => _SLTextFieldState();
@@ -157,7 +159,9 @@ class _SLTextFieldState extends State<SLTextField> {
         decoration: InputDecoration(
           isDense: true,
           filled: true,
-          fillColor: _hasFocus ? const Color(0xFFF4FAFA) : widget.fill,
+          fillColor: widget.hasError
+              ? const Color(0xFFFFF5F5)
+              : (_hasFocus ? const Color(0xFFF4FAFA) : widget.fill),
           hintText: widget.hint,
           hintStyle: SL.manrope(14, color: SL.hint),
           prefixText: widget.prefixText,
@@ -177,8 +181,8 @@ class _SLTextFieldState extends State<SLTextField> {
           suffixIcon: _buildSuffix(),
           suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
           contentPadding: EdgeInsets.fromLTRB(widget.icon == null ? 14 : 0, 14, 14, 14),
-          enabledBorder: _border(SL.border, 1.2),
-          focusedBorder: _border(SL.teal, 1.8),
+          enabledBorder: widget.hasError ? _border(SL.red, 1.4) : _border(SL.border, 1.2),
+          focusedBorder: widget.hasError ? _border(SL.red, 1.8) : _border(SL.teal, 1.8),
           errorBorder: _border(SL.red, 1.2),
           focusedErrorBorder: _border(SL.red, 1.8),
           errorStyle: SL.manrope(11.5, weight: FontWeight.w600, color: SL.red),

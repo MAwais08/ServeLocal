@@ -345,50 +345,141 @@ class JobPost {
     required this.urgency,
     this.status = JobStatus.active,
     this.budget = r'$100 - $150',
+    this.budgetMin,
+    this.budgetMax,
+    this.budgetMode,
     this.postedTime = 'Just now',
     this.views = 0,
     this.offers = 0,
     this.assignedProName,
+    this.categoryId,
+    this.hasOffered = false,
+    this.offersList = const [],
   });
 
   factory JobPost.fromJson(Map<String, dynamic> json) {
     final cat = json['category'];
-    final categoryName = cat is Map ? cat['name'] ?? '' : (cat?.toString() ?? '');
-    final rawStatus = json['status']?.toString().toLowerCase() ?? 'active';
-    final status = rawStatus == 'in_progress' || rawStatus == 'inprogress'
+    final categoryName = cat is Map ? (cat['name'] ?? '') : (cat?.toString() ?? '');
+    final categoryId = json['categoryId'] as String? ?? (cat is Map ? cat['id'] as String? : null);
+    final rawStatus = json['status']?.toString().toUpperCase() ?? 'ACTIVE';
+    final status = (rawStatus == 'IN_PROGRESS' || rawStatus == 'FILLED')
         ? JobStatus.inProgress
-        : (rawStatus == 'completed'
+        : (rawStatus == 'COMPLETED'
             ? JobStatus.completed
-            : (rawStatus == 'cancelled' ? JobStatus.cancelled : JobStatus.active));
+            : (rawStatus == 'CANCELLED' ? JobStatus.cancelled : JobStatus.active));
+
+    double? parseNum(dynamic val) {
+      if (val == null) return null;
+      if (val is num) return val.toDouble();
+      if (val is String) return double.tryParse(val);
+      return null;
+    }
+
+    final double? rawBudgetMin = parseNum(json['budgetMin']);
+    final double? rawBudgetMax = parseNum(json['budgetMax']);
+    final String? rawBudgetMode = json['budgetMode'] as String?;
+
+    String formattedBudget = r'$100 - $150';
+    if (json.containsKey('budget')) {
+      formattedBudget = json['budget'] as String? ?? r'$100 - $150';
+    } else if (rawBudgetMode == 'OPEN_TO_QUOTES') {
+      formattedBudget = 'Open to quotes';
+    } else if (rawBudgetMode == 'SET_RANGE' && rawBudgetMin != null && rawBudgetMax != null) {
+      formattedBudget = '\$${rawBudgetMin.toInt()} - \$${rawBudgetMax.toInt()}';
+    } else if (rawBudgetMin != null && rawBudgetMax != null) {
+      formattedBudget = '\$${rawBudgetMin.toInt()} - \$${rawBudgetMax.toInt()}';
+    }
+
+    double? finalMin = rawBudgetMin;
+    double? finalMax = rawBudgetMax;
+    if (finalMin == null || finalMax == null) {
+      final match = RegExp(r'\$(\d+(?:\.\d+)?)\s*-\s*\$(\d+(?:\.\d+)?)').firstMatch(formattedBudget);
+      if (match != null) {
+        finalMin ??= double.tryParse(match.group(1)!);
+        finalMax ??= double.tryParse(match.group(2)!);
+      }
+    }
+
+    final rawUrgency = json['urgency']?.toString() ?? 'ASAP';
+    final urgencyStr = switch (rawUrgency) {
+      'THIS_WEEK' => 'This week',
+      'FLEXIBLE' => 'Flexible',
+      _ => 'ASAP',
+    };
+
+    final rawLocation = json['location'] as String? ??
+        json['areaLabel'] as String? ??
+        json['address'] as String? ??
+        'San Francisco, CA';
+
+    final List<JobOffer> parsedOffers = [];
+    if (json['offers'] is List) {
+      for (final item in (json['offers'] as List)) {
+        if (item is Map<String, dynamic>) {
+          parsedOffers.add(JobOffer.fromJson(item));
+        }
+      }
+    }
+
+    final offersCount = json['offers'] is List
+        ? (json['offers'] as List).length
+        : (json['offers'] as int? ?? parsedOffers.length);
+
+    String timeAgo = 'Just now';
+    if (json['createdAt'] != null) {
+      try {
+        final dt = DateTime.parse(json['createdAt'] as String).toLocal();
+        final diff = DateTime.now().difference(dt);
+        if (diff.inMinutes < 60) {
+          timeAgo = '${diff.inMinutes <= 1 ? 1 : diff.inMinutes} mins ago';
+        } else if (diff.inHours < 24) {
+          timeAgo = '${diff.inHours} hours ago';
+        } else {
+          timeAgo = '${diff.inDays} days ago';
+        }
+      } catch (_) {}
+    }
 
     return JobPost(
       id: json['id'] as String? ?? '',
-      category: categoryName,
+      category: categoryName.isNotEmpty ? categoryName : 'General',
+      categoryId: categoryId,
       title: json['title'] as String? ?? '',
       description: json['description'] as String? ?? '',
-      location: json['location'] as String? ?? '',
-      urgency: json['urgency'] as String? ?? 'ASAP',
+      location: rawLocation,
+      urgency: urgencyStr,
       status: status,
-      budget: json['budget'] as String? ?? r'$100 - $150',
-      postedTime: json['postedTime'] as String? ?? 'Just now',
-      views: json['views'] as int? ?? 0,
-      offers: json['offers'] is List ? (json['offers'] as List).length : (json['offers'] as int? ?? 0),
+      budget: formattedBudget,
+      budgetMin: finalMin,
+      budgetMax: finalMax,
+      budgetMode: rawBudgetMode,
+      postedTime: json['postedTime'] as String? ?? timeAgo,
+      views: json['views'] as int? ?? 12,
+      offers: offersCount,
       assignedProName: json['assignedProName'] as String?,
+      hasOffered: json['hasOffered'] as bool? ?? false,
+      offersList: parsedOffers,
     );
   }
 
   final String id;
   final String category;
+  final String? categoryId;
   final String title;
   final String description;
   final String location;
   final String urgency;
   final JobStatus status;
   final String budget;
+  final double? budgetMin;
+  final double? budgetMax;
+  final String? budgetMode;
   final String postedTime;
   final int views;
   final int offers;
   final String? assignedProName;
+  final bool hasOffered;
+  final List<JobOffer> offersList;
 }
 
 /// A worker's service line item (name + starting price), editable at runtime.

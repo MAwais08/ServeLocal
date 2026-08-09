@@ -22,6 +22,14 @@ class ClientJobsScreen extends StatefulWidget {
 class _ClientJobsScreenState extends State<ClientJobsScreen> {
   int _selectedFilter = 0; // 0: All, 1: Active, 2: In Progress, 3: Completed
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<JobController>().loadMyJobPosts();
+    });
+  }
+
   List<JobPost> _getFilteredJobs(List<JobPost> posts) {
     switch (_selectedFilter) {
       case 1:
@@ -161,11 +169,6 @@ class _ClientJobsScreenState extends State<ClientJobsScreen> {
                   Navigator.pop(ctx);
                   Navigator.pushNamed(context, Routes.myBookings);
                 },
-              )
-            else
-              SLPrimaryButton(
-                'Done & Reviewed ✓',
-                onTap: () => Navigator.pop(ctx),
               ),
           ],
         ),
@@ -292,14 +295,16 @@ class _ClientJobsScreenState extends State<ClientJobsScreen> {
                         for (final job in filteredJobs) ...[
                           _JobCard(
                             job: job,
-                            onTap: () => _showJobSpecSheet(context, job),
+                            onTap: () {
+                              context.read<JobController>().select(job);
+                              _showJobSpecSheet(context, job);
+                            },
                             onPrimaryAction: () {
+                              context.read<JobController>().select(job);
                               if (job.status == JobStatus.active) {
                                 Navigator.pushNamed(context, Routes.jobOffers);
                               } else if (job.status == JobStatus.inProgress) {
                                 Navigator.pushNamed(context, Routes.myBookings);
-                              } else {
-                                Navigator.pushNamed(context, Routes.review);
                               }
                             },
                           ),
@@ -344,7 +349,7 @@ class _JobCard extends StatelessWidget {
     final primaryBtnText = switch (job.status) {
       JobStatus.active => 'View ${job.offers} Pro Offers →',
       JobStatus.inProgress => 'Track Service & Pro →',
-      JobStatus.completed => 'View Receipt & Review →',
+      JobStatus.completed => '',
       JobStatus.cancelled => 'Repost Job',
     };
 
@@ -420,17 +425,21 @@ class _JobCard extends StatelessWidget {
                 const Icon(Icons.payments_outlined, size: 15, color: SL.teal),
                 const SizedBox(width: 6),
                 Flexible(child: Text(job.budget, style: SL.manrope(12.5, weight: FontWeight.w800), overflow: TextOverflow.ellipsis)),
-                const Spacer(),
-                Flexible(child: Text('${job.views} views · ${job.offers} offers',
-                    style: SL.manrope(11.5, color: SL.muted), overflow: TextOverflow.ellipsis)),
+                if (job.status != JobStatus.completed && job.status != JobStatus.cancelled) ...[
+                  const Spacer(),
+                  Flexible(child: Text('${job.views} views · ${job.offers} offers',
+                      style: SL.manrope(11.5, color: SL.muted), overflow: TextOverflow.ellipsis)),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          SLPrimaryButton(
-            primaryBtnText,
-            onTap: onPrimaryAction,
-          ),
+          if (job.status != JobStatus.completed && job.status != JobStatus.cancelled) ...[
+            const SizedBox(height: 12),
+            SLPrimaryButton(
+              primaryBtnText,
+              onTap: onPrimaryAction,
+            ),
+          ],
         ],
       ),
     );

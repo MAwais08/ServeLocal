@@ -836,62 +836,38 @@ class BookingController extends ChangeNotifier {
       double.tryParse(pro.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 75;
 }
 
-/// The in-flight job draft plus posted jobs history.
+/// The in-flight job draft plus posted jobs history (wired to database backend).
 class JobController extends ChangeNotifier {
   final JobService _service = JobService();
-  int _seq = 1;
   JobDraft _draft = JobDraft();
   JobPost? _current;
-  final List<JobPost> _posts = [
-    JobPost(
-      id: 'JOB-2026-01',
-      title: 'Kitchen sink leak repair',
-      category: 'Plumbing',
-      description: 'Under-sink P-trap is dripping water when faucet runs. Need a licensed plumber to inspect and replace gasket/P-trap.',
-      location: 'San Francisco, CA 94105',
-      urgency: 'ASAP',
-      status: JobStatus.active,
-      budget: r'$100 - $150',
-      views: 14,
-      offers: 3,
-      postedTime: '2 hours ago',
-    ),
-    JobPost(
-      id: 'JOB-2026-02',
-      title: 'Living room ceiling fan installation',
-      category: 'Electrical',
-      description: 'Mount a new 52-inch Hunter ceiling fan on existing junction box with wall control switch.',
-      location: 'San Francisco, CA 94105',
-      urgency: 'This week',
-      status: JobStatus.inProgress,
-      assignedProName: 'Alex Rivera',
-      budget: r'$120',
-      views: 28,
-      offers: 5,
-      postedTime: 'Yesterday',
-    ),
-    JobPost(
-      id: 'JOB-2026-03',
-      title: 'Deep carpet cleaning (2 Bedrooms)',
-      category: 'Cleaning',
-      description: 'Steam clean carpet in master and guest bedroom. Removal of minor pet stains needed.',
-      location: 'San Francisco, CA 94105',
-      urgency: 'Flexible',
-      status: JobStatus.completed,
-      assignedProName: 'David Miller',
-      budget: r'$90',
-      views: 32,
-      offers: 4,
-      postedTime: 'May 20, 2026',
-    ),
-  ];
+
+  List<JobPost> _myPosts = [];
+  List<JobPost> _boardJobs = [];
+  bool isLoading = false;
+  bool hasLoadedMyPosts = false;
+  bool hasLoadedBoardJobs = false;
+  String? errorMessage;
 
   JobDraft get draft => _draft;
-  JobPost? get current => _current ?? (_posts.isNotEmpty ? _posts.first : null);
-  List<JobPost> get posts => List.unmodifiable(_posts);
+  JobPost? get current => _current ?? (_myPosts.isNotEmpty ? _myPosts.first : (_boardJobs.isNotEmpty ? _boardJobs.first : null));
+  List<JobPost> get posts => List.unmodifiable(_myPosts);
+  List<JobPost> get myPosts => List.unmodifiable(_myPosts);
+  List<JobPost> get boardJobs => List.unmodifiable(_boardJobs);
+
+  void select(JobPost job) {
+    _current = job;
+    notifyListeners();
+  }
 
   void reset() {
     _draft = JobDraft();
+    _myPosts.clear();
+    _boardJobs.clear();
+    hasLoadedMyPosts = false;
+    hasLoadedBoardJobs = false;
+    isLoading = false;
+    errorMessage = null;
     notifyListeners();
   }
 
@@ -900,12 +876,218 @@ class JobController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<JobPost> post() async {
-    final newJob = await _service.post(_draft, 'JOB-${_seq++}');
-    _current = newJob;
-    _posts.insert(0, newJob);
+  Future<void> loadMyJobPosts() async {
+    isLoading = true;
+    errorMessage = null;
     notifyListeners();
-    return newJob;
+    try {
+      _myPosts = await _service.fetchMyJobPosts();
+      hasLoadedMyPosts = true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadJobBoard() async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      _boardJobs = await _service.fetchJobBoard();
+      hasLoadedBoardJobs = true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<JobPost?> loadJobPostDetail(String id) async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      final detail = await _service.fetchJobPostDetail(id);
+      _current = detail;
+      final idx = _myPosts.indexWhere((p) => p.id == id);
+      if (idx != -1) {
+        _myPosts[idx] = detail;
+      }
+      return detail;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      return null;
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<JobPost> createJobPost({
+    required String categoryId,
+    required String title,
+    required String description,
+    required String address,
+    required String areaLabel,
+    required String urgency,
+    required String budgetMode,
+    double? budgetMin,
+    double? budgetMax,
+    List<String>? photoUrls,
+  }) async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      final newJob = await _service.createJobPost(
+        categoryId: categoryId,
+        title: title,
+        description: description,
+        address: address,
+        areaLabel: areaLabel,
+        urgency: urgency,
+        budgetMode: budgetMode,
+        budgetMin: budgetMin,
+        budgetMax: budgetMax,
+        photoUrls: photoUrls,
+      );
+      _current = newJob;
+      _myPosts.insert(0, newJob);
+      hasLoadedMyPosts = true;
+      return newJob;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      rethrow;
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<JobOffer> sendOffer(
+    String jobPostId, {
+    required double price,
+    required int estimatedMinutes,
+    required String message,
+  }) async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      final offer = await _service.sendOffer(
+        jobPostId,
+        price: price,
+        estimatedMinutes: estimatedMinutes,
+        message: message,
+      );
+      final idx = _boardJobs.indexWhere((j) => j.id == jobPostId);
+      if (idx != -1) {
+        final old = _boardJobs[idx];
+        _boardJobs[idx] = JobPost(
+          id: old.id,
+          category: old.category,
+          categoryId: old.categoryId,
+          title: old.title,
+          description: old.description,
+          location: old.location,
+          urgency: old.urgency,
+          status: old.status,
+          budget: old.budget,
+          postedTime: old.postedTime,
+          views: old.views,
+          offers: old.offers + 1,
+          assignedProName: old.assignedProName,
+          hasOffered: true,
+          offersList: old.offersList,
+        );
+      }
+      return offer;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      rethrow;
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> acceptOffer(String offerId, {required String jobPostId}) async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      await _service.acceptOffer(offerId);
+      final idx = _myPosts.indexWhere((p) => p.id == jobPostId);
+      if (idx != -1) {
+        final old = _myPosts[idx];
+        _myPosts[idx] = JobPost(
+          id: old.id,
+          category: old.category,
+          categoryId: old.categoryId,
+          title: old.title,
+          description: old.description,
+          location: old.location,
+          urgency: old.urgency,
+          status: JobStatus.inProgress,
+          budget: old.budget,
+          postedTime: old.postedTime,
+          views: old.views,
+          offers: old.offers,
+          assignedProName: old.assignedProName,
+          hasOffered: old.hasOffered,
+          offersList: old.offersList,
+        );
+      }
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      rethrow;
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> declineOffer(String offerId) async {
+    try {
+      await _service.declineOffer(offerId);
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      rethrow;
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  Future<void> cancelJobPost(String id) async {
+    try {
+      final updated = await _service.cancelJobPost(id);
+      final idx = _myPosts.indexWhere((p) => p.id == id);
+      if (idx != -1) {
+        _myPosts[idx] = updated;
+      }
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      rethrow;
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  // Deprecated stub kept for backwards compatibility
+  Future<JobPost> post() async {
+    return createJobPost(
+      categoryId: '00000000-0000-0000-0000-000000000000',
+      title: _draft.title,
+      description: _draft.description,
+      address: _draft.location,
+      areaLabel: 'Local Area',
+      urgency: _draft.urgency == 'This week' ? 'THIS_WEEK' : (_draft.urgency == 'Flexible' ? 'FLEXIBLE' : 'ASAP'),
+      budgetMode: 'OPEN_TO_QUOTES',
+    );
   }
 }
 
@@ -1236,8 +1418,17 @@ class GigController extends ChangeNotifier {
     } catch (_) {}
   }
 
-  String? getCategoryId(String categoryName) =>
-      _categoryMap[categoryName] ?? _categoryMap[categoryName.toLowerCase()];
+  String? getCategoryId(String categoryName) {
+    final direct = _categoryMap[categoryName] ?? _categoryMap[categoryName.toLowerCase()];
+    if (direct != null) return direct;
+    final lower = categoryName.toLowerCase();
+    for (final entry in _categoryMap.entries) {
+      if (entry.key.contains(lower) || lower.contains(entry.key)) {
+        return entry.value;
+      }
+    }
+    return _categoryMap.values.isNotEmpty ? _categoryMap.values.first : null;
+  }
 
   void reset() {
     _myGigs = [];

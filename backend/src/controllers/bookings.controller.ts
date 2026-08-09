@@ -59,6 +59,7 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
       description,
       photoUrl,
       finalAmount: amountVal !== undefined && !isNaN(amountVal) ? amountVal : worker.visitFee,
+      status: BookingStatus.PENDING,
     },
     include: {
       worker: true,
@@ -246,7 +247,6 @@ export async function acceptBooking(req: AuthenticatedRequest, res: Response): P
     data: { status: 'ACCEPTED' },
     include: { worker: true, client: true },
   });
-
   const serialized = {
     ...updated,
     status: 'CONFIRMED',
@@ -334,6 +334,22 @@ export async function completeBooking(req: AuthenticatedRequest, res: Response):
     data: { status: 'COMPLETED', finalAmount, cashConfirmed },
     include: { worker: true, client: true },
   });
+
+  const acceptedOffer = await prisma.jobOffer.findFirst({
+    where: {
+      workerId: booking.workerId,
+      status: 'ACCEPTED',
+      jobPost: { clientId: booking.clientId, status: { in: ['FILLED', 'IN_PROGRESS', 'ACTIVE'] } },
+    },
+    select: { jobPostId: true },
+  });
+
+  if (acceptedOffer) {
+    await prisma.jobPost.update({
+      where: { id: acceptedOffer.jobPostId },
+      data: { status: 'COMPLETED' },
+    });
+  }
 
   res.status(200).json(updated);
 }

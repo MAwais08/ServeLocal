@@ -1,6 +1,6 @@
 import { Response } from 'express';
 import { z } from 'zod';
-import { Prisma } from '@prisma/client';
+import { Prisma, BookingStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { VISIBLE_SUBSCRIPTION_STATUSES } from './workers.controller';
@@ -49,6 +49,17 @@ export async function sendOffer(req: AuthenticatedRequest, res: Response): Promi
   if (jobPost.status !== 'ACTIVE') {
     res.status(409).json({ error: `Cannot send an offer on a job post with status ${jobPost.status}` });
     return;
+  }
+
+  if (jobPost.budgetMode === 'SET_RANGE') {
+    if (jobPost.budgetMin !== null && parseResult.data.price < Number(jobPost.budgetMin)) {
+      res.status(400).json({ error: `Offer price cannot be less than $${jobPost.budgetMin}` });
+      return;
+    }
+    if (jobPost.budgetMax !== null && parseResult.data.price > Number(jobPost.budgetMax)) {
+      res.status(400).json({ error: `Offer price cannot be greater than $${jobPost.budgetMax}` });
+      return;
+    }
   }
 
   const [participantOneId, participantTwoId] = [jobPost.clientId, workerId].sort();
@@ -110,6 +121,17 @@ export async function acceptOffer(req: AuthenticatedRequest, res: Response): Pro
       data: { status: 'DECLINED' },
     }),
     prisma.jobPost.update({ where: { id: offer.jobPostId }, data: { status: 'FILLED' } }),
+    prisma.booking.create({
+      data: {
+        clientId: userId,
+        workerId: offer.workerId,
+        scheduledAt: new Date(),
+        address: offer.jobPost.address,
+        description: `${offer.jobPost.title}\n\n${offer.jobPost.description}`,
+        finalAmount: offer.price,
+        status: BookingStatus.ACCEPTED,
+      },
+    }),
   ]);
 
   res.status(200).json(updatedOffer);

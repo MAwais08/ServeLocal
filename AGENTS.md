@@ -67,11 +67,13 @@ The "2 baseline `withOpacity` issues in `client_account_screens.dart`" figure fr
   - **Active OTP Highlights**: OTP boxes (`SLOtpField`) must feature focus state animations with mint tint, vivid teal border, and soft glow shadow.
   - **Gig Card Hero Photo Ratio**: `SLGigPhotoCard` uses a 160px height 16:9 hero photo container (`BoxFit.cover`, 14px radius). Recommended image upload resolution for gigs is 1280 × 720 px (16:9 ratio, max 5MB PNG/JPG/WEBP).
   - **Mobile Wizard Form Layouts**: Multi-step forms (`CreateGigScreen`) must use single-step focused views, top segment progress bar, 2-column visual category grids, `Wrap(spacing: 8, runSpacing: 8)` for multi-option chip selectors (preventing text wrapping without scrolling), fixed bottom dock (`Back` + `"Next Step →"`), and a live `SLGigPhotoCard` marketplace preview box on the final step.
+  - **No Inline Error Subtext**: Do not display red error subtext labels under input fields anywhere in the app. Use pop-up messages (snackbars) for validation feedback and highlight input field border lines in red when invalid.
 
 ### Backend & API Rules
 
 - **Flexible Multipart Uploads**: All file upload endpoints (e.g., `/users/me/avatar`) must accept both `file` and `avatar` field names via `upload.fields([{ name: 'file' }, { name: 'avatar' }])` to prevent `MulterError: Unexpected field (LIMIT_UNEXPECTED_FILE)` across different API client implementations.
 - **Cross-Platform Location Handling**: Use `geolocator` with `LocationAccuracy.high` and OpenStreetMap Nominatim for exact GPS reverse geocoding, with a fallback to `https://ipwho.is/` (CORS-friendly) if GPS permissions are denied.
+- **Always Persist & Fetch Real Database Data (No Mock Data for Job Posts)**: All job posting, offer handling, and job board features must write to and read directly from the PostgreSQL Prisma database via backend REST API endpoints. Never use fake or local mock data fallbacks for job posts so that client-posted jobs safely persist in the database and appear immediately on the worker (pro) side.
 
 ## How work is planned here
 

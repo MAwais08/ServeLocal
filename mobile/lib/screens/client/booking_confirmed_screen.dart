@@ -102,7 +102,9 @@ class BookingConfirmedScreen extends StatelessWidget {
                     SLKeyValueRow('Service', booking?.service ?? 'Sink leak repair'),
                     SLKeyValueRow(
                       'Est. total',
-                      booking == null ? r'~$170 cash' : '~\$${booking.total.toStringAsFixed(0)} cash',
+                      booking == null
+                          ? r'~$170 cash'
+                          : '~${booking.total.startsWith(r'$') ? booking.total : '\$${booking.total}'} cash',
                       valueColor: SL.teal,
                       divider: false,
                     ),

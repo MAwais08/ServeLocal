@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/mock_data.dart';
+import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -10,33 +11,104 @@ import '../../widgets/common.dart';
 
 /// Z2 — Job Offers received (client). Reads the posted job and turns an
 /// accepted offer into a real booking.
-class JobOffersScreen extends StatelessWidget {
+class JobOffersScreen extends StatefulWidget {
   const JobOffersScreen({super.key});
 
+  @override
+  State<JobOffersScreen> createState() => _JobOffersScreenState();
+}
+
+class _JobOffersScreenState extends State<JobOffersScreen> {
+  String? _acceptingOfferId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final job = context.read<JobController>().current;
+      if (job != null && job.id.isNotEmpty && !job.id.startsWith('post-')) {
+        context.read<JobController>().loadJobPostDetail(job.id);
+      }
+    });
+  }
+
   Future<void> _accept(BuildContext context, JobOffer offer) async {
-    final job = context.read<JobController>().current;
-    final booking = context.read<BookingController>();
-    final matches = MockData.pros.where((p) => p.name == offer.name);
-    booking.startFor(matches.isNotEmpty ? matches.first : MockData.marcus);
+    if (_acceptingOfferId != null) return;
+    setState(() => _acceptingOfferId = offer.id);
+
+    final jobController = context.read<JobController>();
+    final bookingController = context.read<BookingController>();
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final job = jobController.current;
+
     final price = double.tryParse(offer.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
-    booking.update((d) {
+    final pro = Pro.fromJson({
+      'id': offer.workerId.isNotEmpty ? offer.workerId : MockData.marcus.id,
+      'fullName': offer.name,
+      'trade': (job != null && job.category.isNotEmpty) ? job.category : 'Service Pro',
+      'visitFee': price,
+    });
+
+    final offerPriceStr = offer.price.startsWith(r'$') ? offer.price : '\$${offer.price}';
+    final acceptedBooking = Booking(
+      id: job?.id ?? 'bk-${DateTime.now().millisecondsSinceEpoch}',
+      ref: 'BK-#${job != null && job.id.length >= 6 ? job.id.substring(0, 6).toUpperCase() : "ACCEPTED"}',
+      pro: pro,
+      service: job?.title ?? 'Service Task',
+      description: job?.description ?? '',
+      dateLabel: 'Today',
+      timeLabel: (job?.urgency != null && job!.urgency.isNotEmpty) ? job.urgency : 'ASAP',
+      address: (job?.location != null && job!.location.isNotEmpty) ? job.location : 'Client Address',
+      total: offerPriceStr,
+      status: BookingStatus.confirmed,
+    );
+
+    bookingController.select(acceptedBooking);
+
+    if (offer.id.isNotEmpty && job != null && job.id.isNotEmpty) {
+      try {
+        await jobController.acceptOffer(offer.id, jobPostId: job.id);
+        await bookingController.loadBookings();
+        final matchingInDb = bookingController.bookings.firstWhere(
+          (b) => (b.id.isNotEmpty && b.id == job.id) || b.service.toLowerCase() == job.title.toLowerCase(),
+          orElse: () => acceptedBooking,
+        );
+        bookingController.select(matchingInDb);
+        if (!mounted) return;
+        navigator.pushNamed(Routes.bookingConfirmed);
+        return;
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _acceptingOfferId = null);
+        messenger.showSnackBar(
+          SnackBar(content: Text('Failed to accept offer: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}')),
+        );
+        return;
+      }
+    }
+
+    bookingController.startFor(pro);
+    bookingController.update((d) {
       d.issueType = job?.title ?? 'Kitchen sink leak repair';
       d.description = job?.description ?? '';
       d.address = job?.location ?? d.address;
       d.visitFee = 0;
       d.repairEst = price;
     });
-    await booking.confirm();
-    if (!context.mounted) return;
-    Navigator.pushNamed(context, Routes.bookingConfirmed);
+    await bookingController.confirm();
+    if (!mounted) return;
+    navigator.pushNamed(Routes.bookingConfirmed);
   }
 
   @override
   Widget build(BuildContext context) {
     final job = context.watch<JobController>().current;
-    final title = job?.title ?? 'Kitchen sink leak repair';
-    final views = job?.views ?? 14;
-    final offerCount = job?.offers ?? 3;
+    final title = job?.title ?? 'My job post';
+    final views = job?.views ?? 0;
+    final offersToDisplay = job?.offersList ?? <JobOffer>[];
+    final offerCount = offersToDisplay.length;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -45,6 +117,7 @@ class JobOffersScreen extends StatelessWidget {
             SLHeader(
               title: 'My job post',
               subtitle: title,
+              showBack: true,
               trailing: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                 decoration: BoxDecoration(
@@ -59,7 +132,7 @@ class JobOffersScreen extends StatelessWidget {
                       decoration: const BoxDecoration(color: SL.greenDot, shape: BoxShape.circle),
                     ),
                     const SizedBox(width: 5),
-                    Text('Active',
+                    Text(job?.status == JobStatus.inProgress ? 'Filled' : 'Active',
                         style: SL.manrope(11, weight: FontWeight.w800, color: Colors.white)),
                   ],
                 ),
@@ -86,10 +159,21 @@ class JobOffersScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  for (final offer in MockData.offers) ...[
-                    _OfferCard(offer: offer, onAccept: () => _accept(context, offer)),
-                    const SizedBox(height: 12),
-                  ],
+                  if (offersToDisplay.isEmpty)
+                    const SLEmptyState(
+                      icon: Icons.local_offer_outlined,
+                      title: 'No offers yet',
+                      subtitle: 'Local pros will review your job details and submit direct cash offers soon.',
+                    )
+                  else
+                    for (final offer in offersToDisplay) ...[
+                      _OfferCard(
+                        offer: offer,
+                        isAccepting: _acceptingOfferId == offer.id,
+                        onAccept: () => _accept(context, offer),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                   const SizedBox(height: 2),
                   Center(
                     child: Text.rich(
@@ -143,9 +227,14 @@ class _HeaderStat extends StatelessWidget {
 }
 
 class _OfferCard extends StatelessWidget {
-  const _OfferCard({required this.offer, required this.onAccept});
+  const _OfferCard({
+    required this.offer,
+    required this.onAccept,
+    this.isAccepting = false,
+  });
   final JobOffer offer;
   final VoidCallback onAccept;
+  final bool isAccepting;
 
   @override
   Widget build(BuildContext context) {
@@ -204,12 +293,21 @@ class _OfferCard extends StatelessWidget {
               Expanded(
                 flex: 14,
                 child: GestureDetector(
-                  onTap: onAccept,
+                  onTap: isAccepting ? null : onAccept,
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 11),
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: SL.teal, borderRadius: BorderRadius.circular(11)),
-                    child: Text('✓ Accept Offer', style: SL.sora(13, color: Colors.white)),
+                    decoration: BoxDecoration(
+                      color: isAccepting ? SL.teal.withValues(alpha: .6) : SL.teal,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: isAccepting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.2),
+                          )
+                        : Text('✓ Accept Offer', style: SL.sora(13, color: Colors.white)),
                   ),
                 ),
               ),

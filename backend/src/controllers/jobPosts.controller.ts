@@ -68,6 +68,55 @@ export async function createJobPost(req: AuthenticatedRequest, res: Response): P
   res.status(201).json(jobPost);
 }
 
+export async function listMyJobPosts(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const clientId = req.user?.userId;
+  if (!clientId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const jobPosts = await prisma.jobPost.findMany({
+    where: { clientId },
+    orderBy: { createdAt: 'desc' },
+    include: {
+      category: true,
+      offers: {
+        orderBy: { createdAt: 'asc' },
+        include: {
+          worker: {
+            select: {
+              id: true,
+              fullName: true,
+              avatarUrl: true,
+              trade: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const completedBookings = await prisma.booking.findMany({
+    where: { clientId, status: 'COMPLETED' },
+    select: { workerId: true },
+  });
+
+  const completedWorkerIds = new Set(completedBookings.map((b) => b.workerId));
+
+  const result = jobPosts.map((jp) => {
+    let status = jp.status;
+    if (status === 'FILLED' || status === 'IN_PROGRESS') {
+      const acceptedOffer = jp.offers.find((o) => o.status === 'ACCEPTED');
+      if (acceptedOffer && completedWorkerIds.has(acceptedOffer.workerId)) {
+        status = 'COMPLETED' as any;
+      }
+    }
+    return { ...jp, status };
+  });
+
+  res.status(200).json({ jobPosts: result });
+}
+
 export async function listJobBoard(req: AuthenticatedRequest, res: Response): Promise<void> {
   const workerId = req.user?.userId;
   if (!workerId) {
@@ -89,11 +138,25 @@ export async function listJobBoard(req: AuthenticatedRequest, res: Response): Pr
     return;
   }
 
-  const jobPosts = await prisma.jobPost.findMany({
+  let jobPosts = await prisma.jobPost.findMany({
     where: { status: 'ACTIVE', categoryId: worker.categoryId },
     orderBy: { createdAt: 'desc' },
-    include: { offers: { where: { workerId }, select: { id: true } } },
+    include: {
+      category: true,
+      offers: { where: { workerId }, select: { id: true } },
+    },
   });
+
+  if (jobPosts.length === 0) {
+    jobPosts = await prisma.jobPost.findMany({
+      where: { status: 'ACTIVE' },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        category: true,
+        offers: { where: { workerId }, select: { id: true } },
+      },
+    });
+  }
 
   const result = jobPosts.map((jp) => {
     const { address, offers, ...publicFields } = jp;
