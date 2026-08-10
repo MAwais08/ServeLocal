@@ -67,7 +67,7 @@ export async function listConversations(req: AuthenticatedRequest, res: Response
   const conversations = await prisma.conversation.findMany({
     where: { OR: [{ participantOneId: userId }, { participantTwoId: userId }] },
     include: {
-      messages: { orderBy: { createdAt: 'desc' }, take: 1, include: { jobOffer: true, appointmentRequest: true } },
+      messages: { orderBy: { createdAt: 'desc' }, take: 1, include: { jobOffer: true, appointmentRequest: true, quote: true } },
       _count: { select: { messages: { where: { senderId: { not: userId }, readAt: null } } } },
     },
   });
@@ -86,6 +86,7 @@ export async function listConversations(req: AuthenticatedRequest, res: Response
               imageUrl: lastMessage.imageUrl,
               jobOffer: lastMessage.jobOffer,
               appointmentRequest: lastMessage.appointmentRequest,
+              quote: lastMessage.quote ? { ...lastMessage.quote, price: lastMessage.quote.price.toString() } : null,
               senderId: lastMessage.senderId,
               createdAt: lastMessage.createdAt,
             }
@@ -130,7 +131,7 @@ export async function listMessages(req: AuthenticatedRequest, res: Response): Pr
     orderBy: { createdAt: 'desc' },
     skip: (page - 1) * limit,
     take: limit,
-    include: { jobOffer: true, appointmentRequest: true },
+    include: { jobOffer: true, appointmentRequest: true, quote: true },
   });
 
   res.status(200).json({ messages: messages.reverse(), page, limit });

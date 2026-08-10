@@ -10,6 +10,7 @@ import {
   markConversationRead,
   sendImageMessage,
 } from '../controllers/chat.controller';
+import { sendQuote } from '../controllers/quotes.controller';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
@@ -21,3 +22,4 @@ chatRouter.get('/:id/messages', requireAuth, asyncHandler(listMessages));
 chatRouter.post('/:id/messages', requireAuth, asyncHandler(sendMessage));
 chatRouter.post('/:id/messages/image', requireAuth, upload.single('file'), asyncHandler(sendImageMessage));
 chatRouter.post('/:id/read', requireAuth, asyncHandler(markConversationRead));
+chatRouter.post('/:id/quotes', requireAuth, asyncHandler(sendQuote));
