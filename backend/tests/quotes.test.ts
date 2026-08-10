@@ -141,3 +141,92 @@ describe('POST /api/conversations/:id/quotes', () => {
     expect(response.status).toBe(400);
   });
 });
+
+describe('POST /api/quotes/:id/accept', () => {
+  afterEach(cleanupQuoteFixtures);
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  it('lets the recipient accept a pending quote', async () => {
+    const { clientToken, workerToken, conversationId } = await conversationFixture();
+    const quoteRes = await request(app)
+      .post(`/api/conversations/${conversationId}/quotes`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ price: 80 });
+
+    const response = await request(app)
+      .post(`/api/quotes/${quoteRes.body.id}/accept`)
+      .set('Authorization', `Bearer ${clientToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe('ACCEPTED');
+  });
+
+  it('rejects the sender accepting their own quote', async () => {
+    const { workerToken, conversationId } = await conversationFixture();
+    const quoteRes = await request(app)
+      .post(`/api/conversations/${conversationId}/quotes`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ price: 80 });
+
+    const response = await request(app)
+      .post(`/api/quotes/${quoteRes.body.id}/accept`)
+      .set('Authorization', `Bearer ${workerToken}`);
+
+    expect(response.status).toBe(400);
+  });
+
+  it('rejects accepting a non-pending quote', async () => {
+    const { clientToken, workerToken, conversationId } = await conversationFixture();
+    const quoteRes = await request(app)
+      .post(`/api/conversations/${conversationId}/quotes`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ price: 80 });
+    await request(app).post(`/api/quotes/${quoteRes.body.id}/accept`).set('Authorization', `Bearer ${clientToken}`);
+
+    const response = await request(app)
+      .post(`/api/quotes/${quoteRes.body.id}/accept`)
+      .set('Authorization', `Bearer ${clientToken}`);
+
+    expect(response.status).toBe(409);
+  });
+});
+
+describe('POST /api/quotes/:id/decline', () => {
+  afterEach(cleanupQuoteFixtures);
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  it('lets the recipient decline a pending quote', async () => {
+    const { clientToken, workerToken, conversationId } = await conversationFixture();
+    const quoteRes = await request(app)
+      .post(`/api/conversations/${conversationId}/quotes`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ price: 80 });
+
+    const response = await request(app)
+      .post(`/api/quotes/${quoteRes.body.id}/decline`)
+      .set('Authorization', `Bearer ${clientToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe('DECLINED');
+  });
+
+  it('allows a fresh quote after a decline', async () => {
+    const { clientToken, workerToken, conversationId } = await conversationFixture();
+    const firstQuote = await request(app)
+      .post(`/api/conversations/${conversationId}/quotes`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ price: 80 });
+    await request(app).post(`/api/quotes/${firstQuote.body.id}/decline`).set('Authorization', `Bearer ${clientToken}`);
+
+    const response = await request(app)
+      .post(`/api/conversations/${conversationId}/quotes`)
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({ price: 60 });
+
+    expect(response.status).toBe(201);
+  });
+});

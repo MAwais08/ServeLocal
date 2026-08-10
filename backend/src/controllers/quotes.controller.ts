@@ -98,3 +98,75 @@ export async function sendQuote(req: AuthenticatedRequest, res: Response): Promi
 
   res.status(201).json({ ...quote, price: quote.price.toString() });
 }
+
+export async function acceptQuote(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const { id } = req.params;
+  const quote = await prisma.quote.findUnique({ where: { id }, include: { conversation: true } });
+
+  if (!quote) {
+    res.status(404).json({ error: 'Quote not found' });
+    return;
+  }
+
+  const { conversation } = quote;
+  if (conversation.participantOneId !== userId && conversation.participantTwoId !== userId) {
+    res.status(403).json({ error: 'You do not have access to this quote' });
+    return;
+  }
+
+  if (quote.senderId === userId) {
+    res.status(400).json({ error: 'You cannot accept your own quote' });
+    return;
+  }
+
+  if (quote.status !== QuoteStatus.PENDING) {
+    res.status(409).json({ error: `Cannot accept a quote with status ${quote.status}` });
+    return;
+  }
+
+  const updated = await prisma.quote.update({ where: { id }, data: { status: QuoteStatus.ACCEPTED } });
+
+  res.status(200).json({ ...updated, price: updated.price.toString() });
+}
+
+export async function declineQuote(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const { id } = req.params;
+  const quote = await prisma.quote.findUnique({ where: { id }, include: { conversation: true } });
+
+  if (!quote) {
+    res.status(404).json({ error: 'Quote not found' });
+    return;
+  }
+
+  const { conversation } = quote;
+  if (conversation.participantOneId !== userId && conversation.participantTwoId !== userId) {
+    res.status(403).json({ error: 'You do not have access to this quote' });
+    return;
+  }
+
+  if (quote.senderId === userId) {
+    res.status(400).json({ error: 'You cannot decline your own quote' });
+    return;
+  }
+
+  if (quote.status !== QuoteStatus.PENDING) {
+    res.status(409).json({ error: `Cannot decline a quote with status ${quote.status}` });
+    return;
+  }
+
+  const updated = await prisma.quote.update({ where: { id }, data: { status: QuoteStatus.DECLINED } });
+
+  res.status(200).json({ ...updated, price: updated.price.toString() });
+}
