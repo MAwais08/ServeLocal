@@ -2,15 +2,17 @@ import { Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
-import { BookingStatus } from '@prisma/client';
+import { BookingStatus, Prisma } from '@prisma/client';
 
 const createBookingSchema = z.object({
-  workerId: z.string(),
+  workerId: z.string().optional(),
   scheduledAt: z.string(),
   address: z.string().min(3),
   description: z.string().min(3),
   photoUrl: z.string().url().optional(),
   finalAmount: z.union([z.number(), z.string()]).optional(),
+  quoteId: z.string().uuid().optional(),
+  gigId: z.string().uuid().optional(),
 });
 
 const completeBookingSchema = z.object({
@@ -31,7 +33,68 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
-  const { workerId, scheduledAt, address, description, photoUrl, finalAmount } = parseResult.data;
+  const { scheduledAt, address, description, photoUrl, quoteId } = parseResult.data;
+
+  if (quoteId) {
+    const quote = await prisma.quote.findUnique({ where: { id: quoteId }, include: { conversation: true } });
+
+    if (!quote) {
+      res.status(404).json({ error: 'Quote not found' });
+      return;
+    }
+
+    const { conversation } = quote;
+    if (conversation.participantOneId !== clientId && conversation.participantTwoId !== clientId) {
+      res.status(403).json({ error: 'You do not have access to this quote' });
+      return;
+    }
+
+    if (quote.status !== 'ACCEPTED') {
+      res.status(409).json({ error: `Cannot book from a quote with status ${quote.status}` });
+      return;
+    }
+
+    const workerId = conversation.participantOneId === clientId ? conversation.participantTwoId : conversation.participantOneId;
+    const worker = await prisma.worker.findUnique({ where: { id: workerId } });
+    if (!worker) {
+      res.status(400).json({ error: 'The other participant in this conversation is not a worker' });
+      return;
+    }
+
+    try {
+      const booking = await prisma.booking.create({
+        data: {
+          clientId,
+          workerId: worker.id,
+          gigId: quote.gigId,
+          jobPostId: quote.jobPostId,
+          quoteId: quote.id,
+          scheduledAt: new Date(scheduledAt),
+          address,
+          description,
+          photoUrl,
+          finalAmount: quote.price,
+          status: BookingStatus.PENDING,
+        },
+        include: { worker: true, client: true },
+      });
+
+      res.status(201).json({ ...booking, finalAmount: booking.finalAmount ? booking.finalAmount.toString() : null });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        res.status(409).json({ error: 'This quote has already been booked' });
+        return;
+      }
+      throw error;
+    }
+    return;
+  }
+
+  const { workerId, finalAmount, gigId } = parseResult.data;
+  if (!workerId) {
+    res.status(400).json({ error: { workerId: ['Required'] } });
+    return;
+  }
 
   const isUuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(workerId);
   let worker = await prisma.worker.findFirst({ where: { id: workerId } });
@@ -54,6 +117,7 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
     data: {
       clientId,
       workerId: worker.id,
+      gigId,
       scheduledAt: new Date(scheduledAt),
       address,
       description,

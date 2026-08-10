@@ -139,6 +139,100 @@ describe('POST /api/bookings', () => {
   });
 });
 
+describe('POST /api/bookings (from a quote)', () => {
+  afterEach(async () => {
+    await prisma.booking.deleteMany({
+      where: { OR: [{ client: { email: { contains: 'booking' } } }, { worker: { email: { contains: 'booking' } } }] },
+    });
+    await prisma.message.deleteMany({});
+    await prisma.quote.deleteMany({});
+    await prisma.conversation.deleteMany({});
+    await prisma.worker.deleteMany({ where: { email: { contains: 'booking' } } });
+    await prisma.client.deleteMany({ where: { email: { contains: 'booking' } } });
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  async function acceptedQuoteFixture(): Promise<{ clientToken: string; workerId: string; quoteId: string }> {
+    const clientToken = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+    const startRes = await request(app)
+      .post('/api/conversations/start')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({ otherUserId: workerId });
+    const workerToken = signToken({ userId: workerId, role: 'WORKER' });
+    const quoteRes = await request(app)
+      .post(`/api/conversations/${startRes.body.id}/quotes`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ price: 65 });
+    await request(app).post(`/api/quotes/${quoteRes.body.id}/accept`).set('Authorization', `Bearer ${clientToken}`);
+
+    return { clientToken, workerId, quoteId: quoteRes.body.id };
+  }
+
+  it('creates a booking from an accepted quote, using its price', async () => {
+    const { clientToken, workerId, quoteId } = await acceptedQuoteFixture();
+
+    const response = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({
+        quoteId,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St, San Francisco',
+        description: 'Kitchen sink is leaking',
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.workerId).toBe(workerId);
+    expect(response.body.finalAmount).toBe('65');
+    expect(response.body.quoteId).toBe(quoteId);
+  });
+
+  it('rejects booking from a quote that is not accepted', async () => {
+    const clientToken = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+    const startRes = await request(app)
+      .post('/api/conversations/start')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({ otherUserId: workerId });
+    const workerToken = signToken({ userId: workerId, role: 'WORKER' });
+    const quoteRes = await request(app)
+      .post(`/api/conversations/${startRes.body.id}/quotes`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ price: 65 });
+
+    const response = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({
+        quoteId: quoteRes.body.id,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St, San Francisco',
+        description: 'Kitchen sink is leaking',
+      });
+
+    expect(response.status).toBe(409);
+  });
+
+  it('rejects booking the same quote twice', async () => {
+    const { clientToken, quoteId } = await acceptedQuoteFixture();
+    const payload = {
+      quoteId,
+      scheduledAt: '2026-08-01T09:00:00.000Z',
+      address: '142 Market St, San Francisco',
+      description: 'Kitchen sink is leaking',
+    };
+    await request(app).post('/api/bookings').set('Authorization', `Bearer ${clientToken}`).send(payload);
+
+    const response = await request(app).post('/api/bookings').set('Authorization', `Bearer ${clientToken}`).send(payload);
+
+    expect(response.status).toBe(409);
+  });
+});
+
 describe('GET /api/bookings/mine', () => {
   afterEach(async () => {
     await cleanupTestBookings();
