@@ -78,6 +78,18 @@ enum AppointmentRequestStatus {
   CONFIRMED
 }
 
+enum QuoteSenderRole {
+  CLIENT
+  WORKER
+}
+
+enum QuoteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  SUPERSEDED
+}
+
 enum GigPriceType {
   FIXED
   HOURLY
@@ -188,6 +200,12 @@ model Booking {
   client        Client        @relation("ClientBookings", fields: [clientId], references: [id])
   workerId      String
   worker        Worker        @relation("WorkerBookings", fields: [workerId], references: [id])
+  gigId         String?
+  gig           Gig?          @relation(fields: [gigId], references: [id])
+  jobPostId     String?
+  jobPost       JobPost?      @relation(fields: [jobPostId], references: [id])
+  quoteId       String?       @unique
+  quote         Quote?        @relation(fields: [quoteId], references: [id])
   scheduledAt   DateTime
   address       String
   description   String
@@ -277,6 +295,7 @@ model Conversation {
   createdAt        DateTime @default(now())
 
   messages Message[]
+  quotes   Quote[]
 
   @@unique([participantOneId, participantTwoId])
   @@map("conversations")
@@ -293,6 +312,8 @@ model Message {
   jobOffer             JobOffer?           @relation(fields: [jobOfferId], references: [id])
   appointmentRequestId String?
   appointmentRequest   AppointmentRequest? @relation(fields: [appointmentRequestId], references: [id])
+  quoteId              String?
+  quote                Quote?              @relation(fields: [quoteId], references: [id])
   readAt               DateTime?
   createdAt            DateTime            @default(now())
 
@@ -319,7 +340,9 @@ model JobPost {
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
-  offers JobOffer[]
+  offers    JobOffer[]
+  quotes    Quote[]
+  bookings  Booking[]
 
   @@index([clientId])
   @@index([categoryId, status])
@@ -361,6 +384,30 @@ model AppointmentRequest {
   @@map("appointment_requests")
 }
 
+model Quote {
+  id             String          @id @default(uuid())
+  conversationId String
+  conversation   Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  gigId          String?
+  gig            Gig?            @relation(fields: [gigId], references: [id])
+  jobPostId      String?
+  jobPost        JobPost?        @relation(fields: [jobPostId], references: [id])
+  senderRole     QuoteSenderRole
+  senderId       String
+  price          Decimal         @db.Decimal(10, 2)
+  proposedAt     DateTime?
+  message        String?
+  status         QuoteStatus     @default(PENDING)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  messages Message[]
+  booking  Booking?
+
+  @@index([conversationId])
+  @@map("quotes")
+}
+
 model Gig {
   id                       String       @id @default(uuid())
   workerId                 String
@@ -380,6 +427,9 @@ model Gig {
   bookingsCount            Int          @default(0)
   createdAt                DateTime     @default(now())
   updatedAt                DateTime     @updatedAt
+
+  quotes   Quote[]
+  bookings Booking[]
 
   @@index([workerId])
   @@index([categoryId, active])
