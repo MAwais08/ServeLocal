@@ -32,6 +32,7 @@ class FakeBookingService extends BookingService {
     required String description,
     double? finalAmount,
     String? photoUrl,
+    String? quoteId,
   }) async {
     lastWorkerId = workerId;
     lastScheduledAt = scheduledAt;

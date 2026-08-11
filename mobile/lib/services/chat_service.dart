@@ -25,7 +25,7 @@ class ChatService {
         final createdAt = map['createdAt'] as String? ?? '';
         final timeStr = createdAt.length >= 16 ? createdAt.substring(11, 16) : 'Just now';
         if (imageUrl != null && imageUrl.isNotEmpty) {
-          return ChatItem.image(fromClient: isClient, time: timeStr, imageBytes: null);
+          return ChatItem.image(fromClient: isClient, time: timeStr, imageUrl: imageUrl);
         }
         return ChatItem.text(fromClient: isClient, time: timeStr, text: content);
       }).toList();

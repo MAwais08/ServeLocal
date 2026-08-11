@@ -421,6 +421,7 @@ class BookingController extends ChangeNotifier {
             ? draft.description
             : (draft.issueType.isNotEmpty ? draft.issueType : 'General Repair Service'),
         finalAmount: draft.total,
+        quoteId: draft.quoteId,
       );
 
       final finalPro = (draft.pro != null && draft.pro!.name.isNotEmpty && draft.pro!.name != 'Service Professional')

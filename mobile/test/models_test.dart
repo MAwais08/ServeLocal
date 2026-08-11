@@ -32,6 +32,30 @@ void main() {
 
       expect(booking.scheduledAt, isNull);
     });
+
+    test('parses the client id from the nested client object', () {
+      final booking = Booking.fromJson({
+        'id': 'abc123',
+        'status': 'ACCEPTED',
+        'description': 'Kitchen deep clean',
+        'address': '142 Market St',
+        'client': {'id': 'client-42', 'fullName': 'Jenna Torres'},
+      });
+
+      expect(booking.clientId, 'client-42');
+      expect(booking.clientName, 'Jenna Torres');
+    });
+
+    test('clientId defaults to empty string when the payload has no client object', () {
+      final booking = Booking.fromJson({
+        'id': 'abc123',
+        'status': 'ACCEPTED',
+        'description': 'Kitchen deep clean',
+        'address': '142 Market St',
+      });
+
+      expect(booking.clientId, '');
+    });
   });
 
   test('the plain Booking constructor defaults scheduledAt to null', () {
@@ -87,6 +111,24 @@ void main() {
       expect(job.budgetMin, equals(100.0));
       expect(job.budgetMax, equals(200.0));
       expect(job.budget, equals(r'$100 - $200'));
+    });
+  });
+
+  group('ChatItem quote status', () {
+    test('closed is true for DECLINED and SUPERSEDED, false otherwise', () {
+      ChatItem quoteWith(String status) => ChatItem(
+            kind: ChatItemKind.quote,
+            fromClient: true,
+            time: 'Just now',
+            price: r'$95',
+            refId: 'q1',
+            quoteStatus: status,
+          );
+
+      expect(quoteWith('PENDING').closed, isFalse);
+      expect(quoteWith('ACCEPTED').closed, isFalse);
+      expect(quoteWith('DECLINED').closed, isTrue);
+      expect(quoteWith('SUPERSEDED').closed, isTrue);
     });
   });
 }

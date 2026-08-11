@@ -108,6 +108,7 @@ class BookingDraft {
   String dateLabel = '';
   String timeLabel = '';
   String address = '142 Market St, San Francisco';
+  String? quoteId;
 
   String issueType = '';
   String description = '';
@@ -147,6 +148,7 @@ class Booking {
     required dynamic total,
     this.status = BookingStatus.confirmed,
     this.description = '',
+    this.clientId = '',
     this.clientName = 'Client',
     this.clientInitials = 'C',
     this.cashReceived,
@@ -193,6 +195,7 @@ class Booking {
     final idSegment = rawId.length >= 6 ? rawId.substring(0, 6) : rawId.padRight(6, '0');
 
     final clientObj = json['client'] as Map<String, dynamic>?;
+    final cId = clientObj?['id'] as String? ?? '';
     final cName = clientObj?['fullName'] as String? ?? json['clientName'] as String? ?? 'Client';
     final cInitials = _initials(cName);
 
@@ -236,6 +239,7 @@ class Booking {
       total: '\$$amount',
       status: finalStatus,
       description: json['description'] as String? ?? '',
+      clientId: cId,
       clientName: cName,
       clientInitials: cInitials,
       cashReceived: json['finalAmount'] != null ? double.tryParse(json['finalAmount'].toString()) : null,
@@ -302,6 +306,7 @@ class Booking {
   final String address;
   final String total;
   final String description;
+  final String clientId;
   final String clientName;
   final String clientInitials;
 
@@ -583,19 +588,14 @@ class ServiceGig {
   }
 }
 
-/// The kinds of content that can appear in a chat thread — a plain text
-/// message, a price quote card, an appointment card, or a shared photo.
-enum ChatItemKind { text, quote, appointment, image }
+enum ChatItemKind { text, quote, image }
 
-/// A single item in a chat conversation. There is one shared conversation per
-/// pro (same as [Booking] is shared state, not duplicated per-role) — each
-/// screen decides whether an item reads as "mine" by comparing [fromClient]
-/// against the viewer's current role, so the same thread renders correctly
-/// from both the client's and the worker's chat screen.
-///
-/// Quotes and appointments are created from within the chat (by either party)
-/// and can be accepted by the recipient, which turns them into a real
-/// confirmed booking.
+/// A single item in a chat conversation, mapped from the real backend
+/// `Message`/`Quote` API by [ChatService]/[QuoteController's mapping logic] —
+/// see chat_service.dart. [fromClient] means "sent by whoever is playing the
+/// client role in this conversation" (not "sent by me"); each screen decides
+/// whether an item reads as "mine" by comparing it against the viewer's own
+/// role, so the same thread renders correctly from both sides.
 class ChatItem {
   ChatItem({
     required this.kind,
@@ -604,48 +604,46 @@ class ChatItem {
     this.text = '',
     this.title = '',
     this.price = '',
-    this.estTime = '',
     this.date = '',
-    this.timeRange = '',
-    this.address = '',
+    this.refId = '',
+    this.quoteStatus,
     this.accepted = false,
-    this.imageBytes,
+    this.imageUrl,
   });
 
   ChatItem.text({required this.fromClient, required this.time, required this.text})
       : kind = ChatItemKind.text,
         title = '',
         price = '',
-        estTime = '',
         date = '',
-        timeRange = '',
-        address = '',
+        refId = '',
+        quoteStatus = null,
         accepted = false,
-        imageBytes = null;
+        imageUrl = null;
 
-  ChatItem.image({required this.fromClient, required this.time, required this.imageBytes})
+  ChatItem.image({required this.fromClient, required this.time, required this.imageUrl})
       : kind = ChatItemKind.image,
         text = '',
         title = '',
         price = '',
-        estTime = '',
         date = '',
-        timeRange = '',
-        address = '',
+        refId = '',
+        quoteStatus = null,
         accepted = false;
 
   final ChatItemKind kind;
-  final bool fromClient; // true = sent by the client, false = sent by the pro
+  final bool fromClient;
   final String time;
   final String text; // text message body
-  final String title; // quote: service name
+  final String title; // quote: optional freeform description (backend Quote.message)
   final String price; // quote: e.g. $95
-  final String estTime; // quote: e.g. 45 min
-  final String date; // appointment date
-  final String timeRange; // appointment time
-  final String address; // appointment address
-  bool accepted; // recipient has accepted this quote/appointment
-  final Uint8List? imageBytes; // shared photo
+  final String date; // quote: formatted proposed date/time, empty if none was set
+  final String refId; // quote: the backend Quote id, used to accept/decline via the API
+  final String? quoteStatus; // PENDING | ACCEPTED | DECLINED | SUPERSEDED, null for non-quote items
+  bool accepted; // true once quoteStatus == ACCEPTED
+  final String? imageUrl; // shared photo, fetched from the backend (Cloudinary URL)
+
+  bool get closed => quoteStatus == 'DECLINED' || quoteStatus == 'SUPERSEDED';
 }
 
 enum AddressKind { home, work, other }

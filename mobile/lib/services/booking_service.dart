@@ -14,6 +14,7 @@ class BookingService {
     required String description,
     double? finalAmount,
     String? photoUrl,
+    String? quoteId,
   }) async {
     final res = await _api.post('/bookings', {
       'workerId': workerId,
@@ -22,6 +23,7 @@ class BookingService {
       'description': description,
       if (finalAmount != null) 'finalAmount': finalAmount,
       if (photoUrl != null && photoUrl.isNotEmpty) 'photoUrl': photoUrl,
+      if (quoteId != null && quoteId.isNotEmpty) 'quoteId': quoteId,
     });
     return Booking.fromJson(res as Map<String, dynamic>);
   }
