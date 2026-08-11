@@ -111,6 +111,18 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
+  if (gigId) {
+    const gig = await prisma.gig.findUnique({ where: { id: gigId } });
+    if (!gig) {
+      res.status(404).json({ error: 'Gig not found' });
+      return;
+    }
+    if (gig.workerId !== worker.id) {
+      res.status(400).json({ error: 'This gig does not belong to the worker being booked' });
+      return;
+    }
+  }
+
   const amountVal = finalAmount !== undefined && finalAmount !== null ? parseFloat(finalAmount.toString()) : undefined;
 
   const booking = await prisma.booking.create({

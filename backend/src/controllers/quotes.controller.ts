@@ -20,6 +20,22 @@ async function resolveSenderRole(userId: string): Promise<'CLIENT' | 'WORKER' | 
   return null;
 }
 
+async function resolveWorkerParticipantId(conversation: { participantOneId: string; participantTwoId: string }): Promise<string | null> {
+  const workerOne = await prisma.worker.findUnique({ where: { id: conversation.participantOneId } });
+  if (workerOne) return conversation.participantOneId;
+  const workerTwo = await prisma.worker.findUnique({ where: { id: conversation.participantTwoId } });
+  if (workerTwo) return conversation.participantTwoId;
+  return null;
+}
+
+async function resolveClientParticipantId(conversation: { participantOneId: string; participantTwoId: string }): Promise<string | null> {
+  const clientOne = await prisma.client.findUnique({ where: { id: conversation.participantOneId } });
+  if (clientOne) return conversation.participantOneId;
+  const clientTwo = await prisma.client.findUnique({ where: { id: conversation.participantTwoId } });
+  if (clientTwo) return conversation.participantTwoId;
+  return null;
+}
+
 export async function sendQuote(req: AuthenticatedRequest, res: Response): Promise<void> {
   const userId = req.user?.userId;
   if (!userId) {
@@ -60,6 +76,12 @@ export async function sendQuote(req: AuthenticatedRequest, res: Response): Promi
       res.status(404).json({ error: 'Gig not found' });
       return;
     }
+
+    const workerParticipantId = await resolveWorkerParticipantId(conversation);
+    if (!workerParticipantId || gig.workerId !== workerParticipantId) {
+      res.status(400).json({ error: 'This gig does not belong to the worker in this conversation' });
+      return;
+    }
   }
 
   if (jobPostId) {
@@ -68,11 +90,23 @@ export async function sendQuote(req: AuthenticatedRequest, res: Response): Promi
       res.status(404).json({ error: 'Job post not found' });
       return;
     }
+
+    const clientParticipantId = await resolveClientParticipantId(conversation);
+    if (!clientParticipantId || jobPost.clientId !== clientParticipantId) {
+      res.status(400).json({ error: 'This job post does not belong to the client in this conversation' });
+      return;
+    }
   }
 
   const quote = await prisma.$transaction(async (tx) => {
     await tx.quote.updateMany({
-      where: { conversationId, status: { in: [QuoteStatus.PENDING, QuoteStatus.ACCEPTED] } },
+      where: {
+        conversationId,
+        status: { in: [QuoteStatus.PENDING, QuoteStatus.ACCEPTED] },
+        booking: { is: null },
+        gigId: gigId ?? null,
+        jobPostId: jobPostId ?? null,
+      },
       data: { status: QuoteStatus.SUPERSEDED },
     });
 

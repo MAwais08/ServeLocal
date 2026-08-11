@@ -66,6 +66,46 @@ async function createWorkerUserId(): Promise<string> {
   return worker ? worker.id : (signupRes.body?.user?.id || '');
 }
 
+const otherWorkerEmail = 'booking-worker-other@example.com';
+
+async function createOtherWorkerUserId(): Promise<string> {
+  let worker = await prisma.worker.findUnique({ where: { email: otherWorkerEmail } });
+  if (worker) return worker.id;
+
+  const signupRes = await request(app).post('/api/auth/signup').send({
+    email: otherWorkerEmail,
+    password: 'supersecret123',
+    fullName: 'Booking Worker Other',
+    phone: '+15555550043',
+    role: 'WORKER',
+  });
+  const workerToken = signupRes.body?.token || signToken({ userId: signupRes.body?.user?.id || 'temp', role: 'WORKER' });
+  const category = await prisma.category.findUniqueOrThrow({ where: { name: 'Plumbing' } });
+
+  await request(app)
+    .post('/api/workers/profile')
+    .set('Authorization', `Bearer ${workerToken}`)
+    .send({ categoryId: category.id, trade: 'Journeyman Plumber', visitFee: 60 });
+
+  worker = await prisma.worker.findUnique({ where: { email: otherWorkerEmail } });
+  return worker ? worker.id : (signupRes.body?.user?.id || '');
+}
+
+async function createGigForWorker(workerId: string): Promise<string> {
+  const category = await prisma.category.findUniqueOrThrow({ where: { name: 'Plumbing' } });
+  const gig = await prisma.gig.create({
+    data: {
+      workerId,
+      categoryId: category.id,
+      title: 'Drain Cleaning',
+      description: 'Professional drain cleaning service.',
+      price: 90.0,
+      priceType: 'FIXED',
+    },
+  });
+  return gig.id;
+}
+
 describe('POST /api/bookings', () => {
   afterEach(async () => {
     await cleanupTestBookings();
@@ -130,6 +170,44 @@ describe('POST /api/bookings', () => {
       .set('Authorization', `Bearer ${workerToken}`)
       .send({
         workerId,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St, San Francisco',
+        description: 'Kitchen sink is leaking',
+      });
+
+    expect(response.status).toBe(400);
+  });
+
+  it('rejects a nonexistent gigId with 404, not a 500', async () => {
+    const token = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+
+    const response = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        workerId,
+        gigId: '00000000-0000-0000-0000-000000000000',
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St, San Francisco',
+        description: 'Kitchen sink is leaking',
+      });
+
+    expect(response.status).toBe(404);
+  });
+
+  it('rejects a gigId that belongs to a different worker than the one being booked', async () => {
+    const token = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+    const otherWorkerId = await createOtherWorkerUserId();
+    const otherWorkerGigId = await createGigForWorker(otherWorkerId);
+
+    const response = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        workerId,
+        gigId: otherWorkerGigId,
         scheduledAt: '2026-08-01T09:00:00.000Z',
         address: '142 Market St, San Francisco',
         description: 'Kitchen sink is leaking',

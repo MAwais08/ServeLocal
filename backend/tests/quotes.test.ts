@@ -6,12 +6,16 @@ const app = createApp();
 const clientEmail = 'quote-client@example.com';
 const workerEmail = 'quote-worker@example.com';
 const otherEmail = 'quote-other@example.com';
-const ALL_TEST_EMAILS = [clientEmail, workerEmail, otherEmail];
+const otherWorkerEmail = 'quote-worker-2@example.com';
+const otherClientEmail = 'quote-client-2@example.com';
+const ALL_TEST_EMAILS = [clientEmail, workerEmail, otherEmail, otherWorkerEmail, otherClientEmail];
 
 const PHONES: Record<string, string> = {
   [clientEmail]: '+15555559201',
   [workerEmail]: '+15555559202',
   [otherEmail]: '+15555559203',
+  [otherWorkerEmail]: '+15555559204',
+  [otherClientEmail]: '+15555559205',
 };
 
 async function getCategoryId(name: string): Promise<string> {
@@ -37,6 +41,36 @@ async function createWorkerAndToken(email: string, fullName: string, categoryId:
     .set('Authorization', `Bearer ${token}`)
     .send({ categoryId, trade: 'Test Trade', visitFee: 50 });
   return { token, userId };
+}
+
+async function createGigForWorker(workerId: string, categoryId: string): Promise<string> {
+  const gig = await prisma.gig.create({
+    data: {
+      workerId,
+      categoryId,
+      title: 'Drain Cleaning',
+      description: 'Professional drain cleaning service.',
+      price: 90.0,
+      priceType: 'FIXED',
+    },
+  });
+  return gig.id;
+}
+
+async function createJobPostForClient(token: string, categoryId: string): Promise<string> {
+  const res = await request(app)
+    .post('/api/job-posts')
+    .set('Authorization', `Bearer ${token}`)
+    .send({
+      categoryId,
+      title: 'Kitchen sink is leaking',
+      description: 'Leaky pipe under the kitchen sink, dripping constantly.',
+      address: '142 Market St, San Francisco',
+      areaLabel: 'Market St area',
+      urgency: 'ASAP',
+      budgetMode: 'OPEN_TO_QUOTES',
+    });
+  return res.body.id;
 }
 
 async function conversationFixture(): Promise<{
@@ -116,6 +150,86 @@ describe('POST /api/conversations/:id/quotes', () => {
 
     const superseded = await prisma.quote.findUniqueOrThrow({ where: { id: first.body.id } });
     expect(superseded.status).toBe('SUPERSEDED');
+  });
+
+  it('rejects tagging a quote with a gig belonging to a different worker', async () => {
+    const { workerToken, conversationId } = await conversationFixture();
+    const categoryId = await getCategoryId('Plumbing');
+    const otherWorker = await createWorkerAndToken(otherWorkerEmail, 'Other Worker', categoryId);
+    const otherWorkerGigId = await createGigForWorker(otherWorker.userId, categoryId);
+
+    const response = await request(app)
+      .post(`/api/conversations/${conversationId}/quotes`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ price: 80, gigId: otherWorkerGigId });
+
+    expect(response.status).toBe(400);
+  });
+
+  it('rejects tagging a quote with a job post belonging to a different client', async () => {
+    const { clientToken, conversationId } = await conversationFixture();
+    const categoryId = await getCategoryId('Plumbing');
+    const otherClient = await createClientAndToken(otherClientEmail, 'Other Client');
+    const otherClientJobPostId = await createJobPostForClient(otherClient.token, categoryId);
+
+    const response = await request(app)
+      .post(`/api/conversations/${conversationId}/quotes`)
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({ price: 80, jobPostId: otherClientJobPostId });
+
+    expect(response.status).toBe(400);
+  });
+
+  it('does not supersede a still-pending quote tagged with a different gig in the same conversation', async () => {
+    const { workerToken, workerId, conversationId } = await conversationFixture();
+    const categoryId = await getCategoryId('Plumbing');
+    const gigAId = await createGigForWorker(workerId, categoryId);
+    const gigBId = await createGigForWorker(workerId, categoryId);
+
+    const quoteA = await request(app)
+      .post(`/api/conversations/${conversationId}/quotes`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ price: 80, gigId: gigAId });
+    expect(quoteA.status).toBe(201);
+
+    const quoteB = await request(app)
+      .post(`/api/conversations/${conversationId}/quotes`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ price: 95, gigId: gigBId });
+    expect(quoteB.status).toBe(201);
+
+    const stillPending = await prisma.quote.findUniqueOrThrow({ where: { id: quoteA.body.id } });
+    expect(stillPending.status).toBe('PENDING');
+  });
+
+  it('does not supersede a quote that has already been turned into a booking', async () => {
+    const { clientToken, workerToken, conversationId } = await conversationFixture();
+
+    const firstQuote = await request(app)
+      .post(`/api/conversations/${conversationId}/quotes`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ price: 80 });
+    await request(app).post(`/api/quotes/${firstQuote.body.id}/accept`).set('Authorization', `Bearer ${clientToken}`);
+
+    const bookingRes = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({
+        quoteId: firstQuote.body.id,
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St, San Francisco',
+        description: 'Kitchen sink is leaking',
+      });
+    expect(bookingRes.status).toBe(201);
+
+    const secondQuote = await request(app)
+      .post(`/api/conversations/${conversationId}/quotes`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ price: 95 });
+    expect(secondQuote.status).toBe(201);
+
+    const bookedQuote = await prisma.quote.findUniqueOrThrow({ where: { id: firstQuote.body.id } });
+    expect(bookedQuote.status).toBe('ACCEPTED');
   });
 
   it('rejects a sender who is not a participant in the conversation', async () => {

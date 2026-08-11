@@ -632,6 +632,7 @@ async function acceptedOfferFixture(): Promise<{
   clientToken: string;
   workerToken: string;
   offerId: string;
+  jobPostId: string;
 }> {
   const categoryId = await getCategoryId('Plumbing');
   const client = await createUserAndToken(clientEmail, 'Jenna Client');
@@ -646,7 +647,7 @@ async function acceptedOfferFixture(): Promise<{
     .send({ price: 95, estimatedMinutes: 45, message: 'Offer' });
   await request(app).post(`/api/offers/${offerRes.body.id}/accept`).set('Authorization', `Bearer ${client.token}`);
 
-  return { clientToken: client.token, workerToken: worker.token, offerId: offerRes.body.id };
+  return { clientToken: client.token, workerToken: worker.token, offerId: offerRes.body.id, jobPostId: jobPostRes.body.id };
 }
 
 describe('POST /api/offers/:id/appointment', () => {
@@ -745,6 +746,25 @@ describe('POST /api/appointments/:id/confirm', () => {
     expect(response.body.booking.scheduledAt).toBe('2026-05-26T09:00:00.000Z');
     expect(response.body.booking.address).toBe('142 Market St, San Francisco');
     expect(response.body.booking.finalAmount).toBeNull();
+  }, 45000);
+
+  it('stamps the created booking with the jobPostId for traceability', async () => {
+    const { clientToken, workerToken, offerId, jobPostId } = await acceptedOfferFixture();
+    const appointmentRes = await request(app)
+      .post(`/api/offers/${offerId}/appointment`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({
+        proposedStartTime: '2026-05-26T09:00:00.000Z',
+        proposedEndTime: '2026-05-26T11:00:00.000Z',
+        proposedAddress: '142 Market St, San Francisco',
+      });
+
+    const response = await request(app)
+      .post(`/api/appointments/${appointmentRes.body.id}/confirm`)
+      .set('Authorization', `Bearer ${clientToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.booking.jobPostId).toBe(jobPostId);
   }, 45000);
 
   it('rejects confirm by a non-owner client', async () => {

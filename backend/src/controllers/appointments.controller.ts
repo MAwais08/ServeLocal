@@ -111,6 +111,7 @@ export async function confirmAppointment(req: AuthenticatedRequest, res: Respons
       data: {
         clientId: jobPost.clientId,
         workerId: jobOffer.workerId,
+        jobPostId: jobPost.id,
         scheduledAt: appointmentRequest.proposedStartTime,
         address: appointmentRequest.proposedAddress,
         description: `${jobPost.title}\n\n${jobPost.description}`,
