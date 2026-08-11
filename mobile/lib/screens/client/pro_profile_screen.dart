@@ -323,7 +323,8 @@ class ProProfileScreen extends StatelessWidget {
           boxShadow: SL.floatShadow,
         ),
         child: GestureDetector(
-          onTap: () => Navigator.pushNamed(context, Routes.chat, arguments: {'partner': pro.name}),
+          onTap: () => Navigator.pushNamed(context, Routes.chat,
+              arguments: {'otherUserId': pro.id, 'partnerName': pro.name, 'partnerTrade': pro.trade}),
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 14),

@@ -167,7 +167,7 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                                     children: [
                                       SlidableAction(
                                         onPressed: (_) => Navigator.pushNamed(context, Routes.chat,
-                                            arguments: confirmed[i].clientName),
+                                            arguments: {'otherUserId': confirmed[i].clientId, 'partnerName': confirmed[i].clientName}),
                                         backgroundColor: SL.teal,
                                         foregroundColor: Colors.white,
                                         icon: Icons.chat_bubble_outline_rounded,
@@ -394,7 +394,8 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                 child: _actionBtn(
                   label: 'Message',
                   icon: Icons.chat_bubble_outline_rounded,
-                  onTap: () => Navigator.pushNamed(context, Routes.chat, arguments: b.clientName),
+                  onTap: () => Navigator.pushNamed(context, Routes.chat,
+                      arguments: {'otherUserId': b.clientId, 'partnerName': b.clientName}),
                 ),
               ),
             ],

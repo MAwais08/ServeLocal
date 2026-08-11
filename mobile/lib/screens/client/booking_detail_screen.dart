@@ -87,7 +87,7 @@ class BookingDetailScreen extends StatelessWidget {
                           onTap: () => Navigator.pushNamed(
                             context,
                             Routes.chat,
-                            arguments: {'partner': pro.name},
+                            arguments: {'otherUserId': pro.id, 'partnerName': pro.name, 'partnerTrade': pro.trade},
                           ),
                           child: Container(
                             width: 40,

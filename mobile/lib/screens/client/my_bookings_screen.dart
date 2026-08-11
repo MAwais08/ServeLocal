@@ -331,8 +331,8 @@ class _MyBookingsListState extends State<MyBookingsList> {
             )
           else
             SlidableAction(
-              onPressed: (_) =>
-                  Navigator.pushNamed(context, Routes.chat, arguments: {'partner': b.pro.name}),
+              onPressed: (_) => Navigator.pushNamed(context, Routes.chat,
+                  arguments: {'otherUserId': b.pro.id, 'partnerName': b.pro.name, 'partnerTrade': b.pro.trade}),
               backgroundColor: SL.teal,
               foregroundColor: Colors.white,
               icon: Icons.chat_bubble_outline_rounded,
@@ -512,7 +512,7 @@ class _MyBookingsListState extends State<MyBookingsList> {
                       Expanded(
                         child: _cardBtn('Message', filled: false,
                             onTap: () => Navigator.pushNamed(context, Routes.chat,
-                                arguments: {'partner': b.pro.name})),
+                                arguments: {'otherUserId': b.pro.id, 'partnerName': b.pro.name, 'partnerTrade': b.pro.trade})),
                       ),
                     ],
                   ),
@@ -533,7 +533,7 @@ class _MyBookingsListState extends State<MyBookingsList> {
                       Expanded(
                         child: _cardBtn('Message Pro', filled: false,
                             onTap: () => Navigator.pushNamed(context, Routes.chat,
-                                arguments: {'partner': b.pro.name})),
+                                arguments: {'otherUserId': b.pro.id, 'partnerName': b.pro.name, 'partnerTrade': b.pro.trade})),
                       ),
                     ],
                   ),

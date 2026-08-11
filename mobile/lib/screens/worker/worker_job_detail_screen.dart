@@ -91,7 +91,7 @@ class WorkerJobDetailScreen extends StatelessWidget {
                         ),
                         GestureDetector(
                           onTap: () => Navigator.pushNamed(context, Routes.chat,
-                              arguments: {'partner': clientName}),
+                              arguments: {'otherUserId': b?.clientId ?? '', 'partnerName': clientName}),
                           child: Container(
                             width: 40,
                             height: 40,

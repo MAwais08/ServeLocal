@@ -848,7 +848,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                 flex: (isPending || isProposed) ? 5 : 10,
                 child: GestureDetector(
                   onTap: () => Navigator.pushNamed(context, Routes.chat,
-                      arguments: {'partner': booking.clientName}),
+                      arguments: {'otherUserId': booking.clientId, 'partnerName': booking.clientName}),
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     alignment: Alignment.center,
