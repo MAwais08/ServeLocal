@@ -22,17 +22,30 @@ Widget _buildTestWidget({Object? arguments}) {
 }
 
 void main() {
-  testWidgets('ChatScreen opened with a partner argument shows that partner name', (tester) async {
-    await tester.pumpWidget(_buildTestWidget(arguments: {'partner': 'Sarah Chen'}));
-    await tester.pumpAndSettle();
+  testWidgets('ChatScreen opened with otherUserId and partnerName shows that name in the header',
+      (tester) async {
+    await tester.pumpWidget(_buildTestWidget(arguments: {
+      'otherUserId': 'worker-42',
+      'partnerName': 'Sarah Chen',
+    }));
+    await tester.pump();
 
     expect(find.text('Sarah Chen'), findsOneWidget);
   });
 
-  testWidgets('ChatScreen opened with no argument falls back to the default partner', (tester) async {
-    await tester.pumpWidget(_buildTestWidget());
-    await tester.pumpAndSettle();
+  testWidgets('ChatScreen opened without otherUserId shows the conversation-unavailable state, not a crash',
+      (tester) async {
+    await tester.pumpWidget(_buildTestWidget(arguments: {'partner': 'Legacy Name'}));
+    await tester.pump();
 
-    expect(find.text('Marcus Johnson'), findsOneWidget);
+    expect(find.text('Conversation unavailable'), findsOneWidget);
+  });
+
+  testWidgets('ChatScreen opened with no arguments at all shows the conversation-unavailable state',
+      (tester) async {
+    await tester.pumpWidget(_buildTestWidget());
+    await tester.pump();
+
+    expect(find.text('Conversation unavailable'), findsOneWidget);
   });
 }

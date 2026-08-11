@@ -12,12 +12,11 @@ import '../../utils/validators.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sl_text_field.dart';
 
-/// 05 — Chat. One shared conversation per pro (same pattern as
-/// [BookingController]'s shared booking list) rendered from either the
-/// client's or the worker's point of view depending on the signed-in role.
-/// Either side can compose a price quote or propose an appointment from the
-/// composer's "+" menu; the recipient accepting one creates a real confirmed
-/// booking via [BookingController.confirmFromChat].
+/// 05 — Chat. One real conversation per pair of users, resolved via
+/// [ChatController.open] from the [otherUserId] the caller supplies (see
+/// Task 5's navigation call sites). Either side can send a price quote from
+/// the composer's "+" menu; the recipient accepting one hands off to the
+/// booking-confirm flow via [BookingController.draft].
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
 
@@ -27,10 +26,9 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   bool _initialized = false;
-  String _threadKey = 'Marcus Johnson';
-  static const _dates = ['Wed, May 27', 'Thu, May 28', 'Fri, May 29', 'Sat, May 30'];
-  static const _times = ['9:00 AM', '11:00 AM', '1:00 PM', '3:00 PM', '5:00 PM'];
-  static const _durations = ['30 min', '45 min', '1 hr', '2 hr'];
+  String? _otherUserId;
+  String _partnerName = 'User';
+  String? _partnerTrade;
 
   final _composer = TextEditingController();
   final _scroll = ScrollController();
@@ -40,12 +38,22 @@ class _ChatScreenState extends State<ChatScreen> {
     super.didChangeDependencies();
     if (!_initialized) {
       final args = ModalRoute.of(context)?.settings.arguments;
-      if (args is Map && args['partner'] is String) {
-        _threadKey = args['partner'] as String;
-      } else {
-        _threadKey = context.read<SessionState>().isPro ? 'Jenna Torres' : 'Marcus Johnson';
+      if (args is Map) {
+        _otherUserId = args['otherUserId'] as String?;
+        _partnerName = (args['partnerName'] as String?) ?? 'User';
+        _partnerTrade = args['partnerTrade'] as String?;
       }
       _initialized = true;
+      final id = _otherUserId;
+      if (id != null && id.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final session = context.read<SessionState>();
+          context
+              .read<ChatController>()
+              .open(id, currentUserId: session.user?.id ?? '', isPro: session.isPro);
+        });
+      }
     }
   }
 
@@ -65,83 +73,116 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
-  void _send(bool isPro) {
+  Future<void> _send() async {
     final text = _composer.text.trim();
     if (text.isEmpty) return;
-    context.read<ChatController>().sendText(_threadKey, text, fromClient: !isPro);
     _composer.clear();
-    _scrollToEnd();
-  }
-
-  ChatItem? _lastOfKind(List<ChatItem> items, ChatItemKind kind) {
-    for (final it in items.reversed) {
-      if (it.kind == kind) return it;
+    try {
+      await context.read<ChatController>().sendText(text);
+      _scrollToEnd();
+    } catch (e) {
+      if (!mounted) return;
+      slSnack(context, 'Failed to send: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}',
+          icon: Icons.error_outline);
     }
-    return null;
   }
 
-  void _accept(ChatItem item, List<ChatItem> items) {
-    final chat = context.read<ChatController>();
-    final bookings = context.read<BookingController>();
-    chat.accept(item);
-    final quote = item.kind == ChatItemKind.quote ? item : _lastOfKind(items, ChatItemKind.quote);
-    final appt =
-        item.kind == ChatItemKind.appointment ? item : _lastOfKind(items, ChatItemKind.appointment);
-    final price =
-        quote != null ? (double.tryParse(quote.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 75) : 75.0;
-    bookings.confirmFromChat(
-      pro: MockData.marcus,
-      service: (quote != null && quote.title.isNotEmpty) ? quote.title : 'Service visit',
-      dateLabel: (appt != null && appt.date.isNotEmpty) ? appt.date : 'To be scheduled',
-      timeLabel: appt?.timeRange ?? '',
-      total: price,
-    );
-    slSnack(
-      context,
-      item.kind == ChatItemKind.quote
-          ? 'Quote accepted — booking confirmed!'
-          : 'Appointment confirmed — added to your bookings!',
-      icon: Icons.check_circle_outline,
-    );
+  String _initialsOf(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return 'U';
+    return parts.length == 1
+        ? parts.first.substring(0, 1).toUpperCase()
+        : (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
+  }
+
+  Future<void> _accept(ChatItem item) async {
+    try {
+      await context.read<ChatController>().acceptQuote(item);
+      if (!mounted) return;
+      final session = context.read<SessionState>();
+      final booking = context.read<BookingController>();
+      final pro = Pro(
+        id: _otherUserId ?? '',
+        name: _partnerName,
+        initials: _initialsOf(_partnerName),
+        gradient: session.isPro ? SL.avatarOrange : SL.avatarTeal,
+        trade: _partnerTrade ?? 'Service Pro',
+        rating: '0.0',
+        reviews: '0 reviews',
+        distance: '',
+        response: '',
+        price: item.price,
+        bio: '',
+      );
+      booking.startFor(pro);
+      booking.update((d) {
+        d.issueType = item.title.isNotEmpty ? item.title : 'Service visit';
+        d.description = item.title;
+        d.visitFee = double.tryParse(item.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
+        d.repairEst = 0;
+        d.quoteId = item.refId;
+        d.address = context.read<AddressController>().defaultAddress?.line ?? d.address;
+        if (item.date.isNotEmpty) d.dateLabel = item.date;
+      });
+      Navigator.pushNamed(context, Routes.bookingConfirm);
+    } catch (e) {
+      if (!mounted) return;
+      slSnack(context, 'Failed to accept: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}',
+          icon: Icons.error_outline);
+    }
+  }
+
+  Future<void> _decline(ChatItem item) async {
+    try {
+      await context.read<ChatController>().declineQuote(item);
+    } catch (e) {
+      if (!mounted) return;
+      slSnack(context, 'Failed to decline: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}',
+          icon: Icons.error_outline);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final isPro = context.watch<SessionState>().isPro;
-    final items = context.watch<ChatController>().thread(_threadKey);
-    final partnerName = _threadKey;
-    final parts = partnerName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    final partnerInitials = parts.isEmpty
-        ? 'U'
-        : (parts.length == 1 ? parts.first.substring(0, 1) : parts.first.substring(0, 1) + parts.last.substring(0, 1))
-            .toUpperCase();
+    final chat = context.watch<ChatController>();
+    final items = chat.items;
+    final partnerInitials = _initialsOf(_partnerName);
     final partnerGradient = isPro ? SL.avatarOrange : SL.avatarTeal;
-    final partnerFirst = partnerName.split(' ').first;
+    final partnerFirst = _partnerName.split(' ').first;
+    final hasConversation = _otherUserId != null && _otherUserId!.isNotEmpty;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         body: Column(
           children: [
-            _header(context, partnerName, partnerInitials, partnerGradient),
-            Expanded(
-              child: ListView(
-                controller: _scroll,
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                children: [
-                  Center(
-                    child: Text('Today, May 25',
-                        style: SL.manrope(11, weight: FontWeight.w700, color: SL.hint)),
-                  ),
-                  const SizedBox(height: 12),
-                  for (var i = 0; i < items.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 10),
-                    _item(context, items[i], items, isPro),
-                  ],
-                ],
+            _header(context, _partnerName, partnerInitials, partnerGradient),
+            if (!hasConversation)
+              const Expanded(
+                child: SLEmptyState(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  title: 'Conversation unavailable',
+                  subtitle: "This conversation can't be opened from here yet.",
+                ),
+              )
+            else ...[
+              Expanded(
+                child: chat.isLoading && items.isEmpty
+                    ? const Center(child: CircularProgressIndicator(color: SL.teal))
+                    : ListView(
+                        controller: _scroll,
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                        children: [
+                          for (var i = 0; i < items.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 10),
+                            _item(context, items[i], isPro),
+                          ],
+                        ],
+                      ),
               ),
-            ),
-            _inputBar(context, isPro, partnerFirst),
+              _inputBar(context, partnerFirst),
+            ],
           ],
         ),
       ),
@@ -163,68 +204,42 @@ class _ChatScreenState extends State<ChatScreen> {
           SLAvatar(initials, gradient: gradient, size: 40, fontSize: 13),
           const SizedBox(width: 11),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name, style: SL.manrope(14.5, weight: FontWeight.w800, color: Colors.white)),
-                Row(
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(color: SL.greenDot, shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 5),
-                    Text('Online now',
-                        style: SL.manrope(11, color: Colors.white.withValues(alpha: .85))),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          GestureDetector(
-            onTap: () => Navigator.pushNamed(context, Routes.call),
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration:
-                  BoxDecoration(color: Colors.white.withValues(alpha: .14), shape: BoxShape.circle),
-              child: const Icon(Icons.call_outlined, size: 16, color: Colors.white),
-            ),
+            child: Text(name, style: SL.manrope(14.5, weight: FontWeight.w800, color: Colors.white)),
           ),
         ],
       ),
     );
   }
 
-  Widget _item(BuildContext context, ChatItem item, List<ChatItem> items, bool isPro) {
+  Widget _item(BuildContext context, ChatItem item, bool isPro) {
     final mine = item.fromClient != isPro;
     return switch (item.kind) {
       ChatItemKind.text => _Bubble(incoming: !mine, text: item.text, time: item.time),
       ChatItemKind.quote => _QuoteCard(
           item: item,
           mine: mine,
-          onAccept: () => _accept(item, items),
-          onDismiss: () => context.read<ChatController>().dismiss(_threadKey, item),
+          onAccept: () => _accept(item),
+          onDecline: () => _decline(item),
         ),
-      ChatItemKind.appointment => _AppointmentCard(
-          item: item,
-          mine: mine,
-          onAccept: () => _accept(item, items),
-          onDismiss: () => context.read<ChatController>().dismiss(_threadKey, item),
-        ),
-      ChatItemKind.image => _ImageBubble(incoming: !mine, bytes: item.imageBytes!),
+      ChatItemKind.image => _ImageBubble(incoming: !mine, url: item.imageUrl!),
     };
   }
 
-  Future<void> _sendPhoto(BuildContext context, bool isPro) async {
+  Future<void> _sendPhoto(BuildContext context) async {
     final bytes = await pickImageBytes(context);
     if (bytes == null || !context.mounted) return;
-    context.read<ChatController>().sendImage(_threadKey, fromClient: !isPro, bytes: bytes);
-    _scrollToEnd();
+    try {
+      await context.read<ChatController>().sendImage(bytes, 'photo.jpg');
+      if (!context.mounted) return;
+      _scrollToEnd();
+    } catch (e) {
+      if (!context.mounted) return;
+      slSnack(context, 'Failed to send photo: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}',
+          icon: Icons.error_outline);
+    }
   }
 
-  Widget _inputBar(BuildContext context, bool isPro, String partnerFirst) {
+  Widget _inputBar(BuildContext context, String partnerFirst) {
     return Container(
       padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.paddingOf(context).bottom + 14),
       decoration: const BoxDecoration(
@@ -235,9 +250,9 @@ class _ChatScreenState extends State<ChatScreen> {
         children: [
           Semantics(
             button: true,
-            label: 'Send a quote or appointment',
+            label: 'Send a quote or photo',
             child: GestureDetector(
-              onTap: () => _openComposerMenu(context, isPro),
+              onTap: () => _openComposerMenu(context),
               child: const Icon(Icons.add_circle_outline_rounded, size: 23, color: SL.teal),
             ),
           ),
@@ -249,7 +264,7 @@ class _ChatScreenState extends State<ChatScreen> {
               child: TextField(
                 controller: _composer,
                 textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(isPro),
+                onSubmitted: (_) => _send(),
                 cursorColor: SL.teal,
                 style: SL.manrope(13.5, weight: FontWeight.w600, color: SL.ink),
                 decoration: InputDecoration(
@@ -263,7 +278,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           const SizedBox(width: 10),
           GestureDetector(
-            onTap: () => _send(isPro),
+            onTap: _send,
             child: Container(
               width: 40,
               height: 40,
@@ -276,7 +291,7 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Future<void> _openComposerMenu(BuildContext context, bool isPro) async {
+  Future<void> _openComposerMenu(BuildContext context) async {
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.white,
@@ -298,16 +313,11 @@ class _ChatScreenState extends State<ChatScreen> {
               _sheetAction(ctx, Icons.description_outlined, 'Send a quote',
                   'Propose a price for the job', () {
                 Navigator.pop(ctx);
-                _composeQuote(context, isPro);
-              }),
-              _sheetAction(ctx, Icons.calendar_today_outlined, 'Propose appointment',
-                  'Suggest a date, time & address', () {
-                Navigator.pop(ctx);
-                _composeAppointment(context, isPro);
+                _composeQuote(context);
               }),
               _sheetAction(ctx, Icons.photo_camera_outlined, 'Send a photo', 'From your gallery', () {
                 Navigator.pop(ctx);
-                _sendPhoto(context, isPro);
+                _sendPhoto(context);
               }),
             ],
           ),
@@ -334,10 +344,12 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Future<void> _composeQuote(BuildContext context, bool isPro) async {
-    final title = TextEditingController(text: isPro ? 'Kitchen Sink Leak Repair' : '');
+  Future<void> _composeQuote(BuildContext context) async {
+    final description = TextEditingController();
     final price = TextEditingController();
-    var duration = _durations[1];
+    var includeDateTime = false;
+    DateTime? selectedDate;
+    TimeOfDay? selectedTime;
     final formKey = GlobalKey<FormState>();
 
     await showModalBottomSheet<void>(
@@ -369,14 +381,6 @@ class _ChatScreenState extends State<ChatScreen> {
                 Text('They can accept it right from the chat.',
                     style: SL.manrope(12.5, color: SL.muted)),
                 const SizedBox(height: 16),
-                const SLFieldLabel('Service'),
-                SLTextField(
-                  controller: title,
-                  hint: 'e.g. Kitchen sink leak repair',
-                  textCapitalization: TextCapitalization.sentences,
-                  validator: (v) => Validators.required(v, 'Service'),
-                ),
-                const SizedBox(height: 14),
                 const SLFieldLabel('Price'),
                 SLTextField(
                   controller: price,
@@ -387,28 +391,92 @@ class _ChatScreenState extends State<ChatScreen> {
                   validator: (v) => Validators.amount(v, 'Price'),
                 ),
                 const SizedBox(height: 14),
-                const SLFieldLabel('Estimated time'),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final d in _durations)
-                      SLPill(d, selected: d == duration, onTap: () => setSheet(() => duration = d)),
-                  ],
+                const SLFieldLabel('Description (optional)'),
+                SLTextField(
+                  controller: description,
+                  hint: 'e.g. Kitchen sink leak repair',
+                  textCapitalization: TextCapitalization.sentences,
                 ),
+                const SizedBox(height: 16),
+                GestureDetector(
+                  onTap: () => setSheet(() => includeDateTime = !includeDateTime),
+                  child: Row(
+                    children: [
+                      SLCheckbox(checked: includeDateTime),
+                      const SizedBox(width: 10),
+                      Text('Suggest a date & time (optional)',
+                          style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.ink)),
+                    ],
+                  ),
+                ),
+                if (includeDateTime) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () async {
+                            final now = DateTime.now();
+                            final picked = await showDatePicker(
+                              context: ctx,
+                              initialDate: selectedDate ?? now,
+                              firstDate: now,
+                              lastDate: now.add(const Duration(days: 90)),
+                            );
+                            if (picked != null) setSheet(() => selectedDate = picked);
+                          },
+                          child: _pickerField(
+                            Icons.calendar_today_outlined,
+                            selectedDate == null
+                                ? 'Pick a date'
+                                : '${selectedDate!.month}/${selectedDate!.day}/${selectedDate!.year}',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () async {
+                            final picked =
+                                await showTimePicker(context: ctx, initialTime: selectedTime ?? TimeOfDay.now());
+                            if (picked != null) setSheet(() => selectedTime = picked);
+                          },
+                          child: _pickerField(
+                            Icons.access_time_rounded,
+                            selectedTime == null ? 'Pick a time' : selectedTime!.format(ctx),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 20),
-                SLPrimaryButton('Send Quote', onTap: () {
+                SLPrimaryButton('Send Quote', onTap: () async {
                   if (!formKey.currentState!.validate()) return;
-                  context.read<ChatController>().sendQuote(
-                        _threadKey,
-                        fromClient: !isPro,
-                        title: title.text.trim(),
-                        price: '\$${price.text.trim()}',
-                        estTime: duration,
-                      );
+                  final priceVal = double.tryParse(price.text.trim()) ?? 0;
+                  String? proposedAtIso;
+                  if (includeDateTime && selectedDate != null) {
+                    final t = selectedTime ?? const TimeOfDay(hour: 10, minute: 0);
+                    final combined = DateTime(
+                        selectedDate!.year, selectedDate!.month, selectedDate!.day, t.hour, t.minute);
+                    proposedAtIso = combined.toUtc().toIso8601String();
+                  }
                   Navigator.pop(ctx);
-                  slSnack(context, 'Quote sent');
-                  _scrollToEnd();
+                  try {
+                    await context.read<ChatController>().sendQuote(
+                          price: priceVal,
+                          message: description.text.trim().isEmpty ? null : description.text.trim(),
+                          proposedAtIso: proposedAtIso,
+                        );
+                    if (!context.mounted) return;
+                    slSnack(context, 'Quote sent');
+                    _scrollToEnd();
+                  } catch (e) {
+                    if (!context.mounted) return;
+                    slSnack(context,
+                        'Failed to send quote: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}',
+                        icon: Icons.error_outline);
+                  }
                 }),
               ],
             ),
@@ -418,78 +486,20 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Future<void> _composeAppointment(BuildContext context, bool isPro) async {
-    final address = TextEditingController(
-        text: context.read<AddressController>().defaultAddress?.line ??
-            '142 Market St, San Francisco');
-    var date = _dates.first;
-    var time = _times.first;
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape:
-          const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 14, 20, MediaQuery.viewInsetsOf(ctx).bottom + 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration:
-                      BoxDecoration(color: SL.dividerDark, borderRadius: BorderRadius.circular(99)),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text('Propose an appointment', style: SL.sora(17)),
-              const SizedBox(height: 4),
-              Text('They can confirm it right from the chat.',
-                  style: SL.manrope(12.5, color: SL.muted)),
-              const SizedBox(height: 16),
-              const SLFieldLabel('Date'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final d in _dates)
-                    SLPill(d, selected: d == date, onTap: () => setSheet(() => date = d)),
-                ],
-              ),
-              const SizedBox(height: 14),
-              const SLFieldLabel('Time'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final t in _times)
-                    SLPill(t, selected: t == time, onTap: () => setSheet(() => time = t)),
-                ],
-              ),
-              const SizedBox(height: 14),
-              const SLFieldLabel('Address'),
-              SLTextField(controller: address, hint: 'Service address', fill: SL.bgSubtle),
-              const SizedBox(height: 20),
-              SLPrimaryButton('Propose Appointment', onTap: () {
-                context.read<ChatController>().sendAppointment(
-                      _threadKey,
-                      fromClient: !isPro,
-                      date: date,
-                      timeRange: time,
-                      address: address.text.trim(),
-                    );
-                Navigator.pop(ctx);
-                slSnack(context, 'Appointment proposed');
-                _scrollToEnd();
-              }),
-            ],
-          ),
-        ),
+  Widget _pickerField(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: SL.bgSubtle,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: SL.border),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: SL.teal),
+          const SizedBox(width: 8),
+          Expanded(child: Text(label, style: SL.manrope(12.5, weight: FontWeight.w700))),
+        ],
       ),
     );
   }
@@ -536,11 +546,12 @@ class _Bubble extends StatelessWidget {
   }
 }
 
-/// Renders a [ChatItem] of kind image as a photo bubble.
+/// Renders a [ChatItem] of kind image as a photo bubble, fetched from the
+/// backend by URL (Cloudinary) rather than held as raw bytes.
 class _ImageBubble extends StatelessWidget {
-  const _ImageBubble({required this.incoming, required this.bytes});
+  const _ImageBubble({required this.incoming, required this.url});
   final bool incoming;
-  final Uint8List bytes;
+  final String url;
 
   @override
   Widget build(BuildContext context) {
@@ -556,22 +567,30 @@ class _ImageBubble extends StatelessWidget {
         child: Container(
           constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .6),
           decoration: BoxDecoration(boxShadow: SL.cardShadowLg),
-          child: Image.memory(bytes, fit: BoxFit.cover),
+          child: Image.network(
+            url,
+            fit: BoxFit.cover,
+            loadingBuilder: (context, child, progress) =>
+                progress == null ? child : const SizedBox(height: 160, child: Center(child: CircularProgressIndicator(color: SL.teal))),
+            errorBuilder: (context, error, stack) =>
+                const SizedBox(height: 120, child: Center(child: Icon(Icons.broken_image_outlined, color: SL.hint))),
+          ),
         ),
       ),
     );
   }
 }
 
-/// Renders a [ChatItem] of kind quote as a card: the recipient can accept it
-/// (which creates a real booking); the sender sees a pending state instead.
+/// Renders a [ChatItem] of kind quote as a card: the recipient can accept or
+/// decline it (accepting hands off to booking-confirm); the sender sees a
+/// pending state; a declined/superseded quote shows a closed state instead.
 class _QuoteCard extends StatelessWidget {
   const _QuoteCard(
-      {required this.item, required this.mine, required this.onAccept, required this.onDismiss});
+      {required this.item, required this.mine, required this.onAccept, required this.onDecline});
   final ChatItem item;
   final bool mine;
   final VoidCallback onAccept;
-  final VoidCallback onDismiss;
+  final VoidCallback onDecline;
 
   @override
   Widget build(BuildContext context) {
@@ -609,30 +628,28 @@ class _QuoteCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(item.title, style: SL.manrope(13.5, weight: FontWeight.w800)),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(child: Text('Total estimate', style: SL.manrope(12.5, color: SL.muted))),
-                      Text(item.price, style: SL.sora(15, weight: FontWeight.w800, color: SL.teal)),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Expanded(child: Text('Estimated time', style: SL.manrope(12.5, color: SL.muted))),
-                      Text(item.estTime, style: SL.manrope(12.5, weight: FontWeight.w700)),
-                    ],
-                  ),
+                  Text(item.price, style: SL.sora(20, weight: FontWeight.w800, color: SL.teal)),
+                  if (item.title.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(item.title, style: SL.manrope(13, color: SL.body, height: 1.4)),
+                  ],
+                  if (item.date.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const Icon(Icons.event_outlined, size: 13, color: SL.muted),
+                        const SizedBox(width: 5),
+                        Text(item.date, style: SL.manrope(12, color: SL.muted)),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 11),
                   _actionRow(
                     accepted: item.accepted,
+                    closed: item.closed,
                     mine: mine,
-                    acceptLabel: '✓ Accept Quote',
-                    pendingLabel: 'Sent — awaiting response',
-                    acceptedLabel: '✓ Accepted',
                     onAccept: onAccept,
-                    onDismiss: onDismiss,
+                    onDecline: onDecline,
                   ),
                 ],
               ),
@@ -644,87 +661,14 @@ class _QuoteCard extends StatelessWidget {
   }
 }
 
-/// Renders a [ChatItem] of kind appointment as a card: the recipient can
-/// confirm it (which creates a real booking); the sender sees a pending state.
-class _AppointmentCard extends StatelessWidget {
-  const _AppointmentCard(
-      {required this.item, required this.mine, required this.onAccept, required this.onDismiss});
-  final ChatItem item;
-  final bool mine;
-  final VoidCallback onAccept;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .86),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: SL.teal.withValues(alpha: .3), width: 1.4),
-          boxShadow: SL.cardShadowLg,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: double.infinity,
-              color: SL.teal.withValues(alpha: .07),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                children: [
-                  const Icon(Icons.calendar_today_outlined, size: 15, color: SL.tealDeep),
-                  const SizedBox(width: 8),
-                  Text('Appointment Request',
-                      style: SL.manrope(12, weight: FontWeight.w800, color: SL.tealDeep)),
-                  const Spacer(),
-                  if (item.accepted) const Icon(Icons.check_circle_rounded, size: 16, color: SL.green),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(item.date, style: SL.manrope(12.5, weight: FontWeight.w700)),
-                  const SizedBox(height: 5),
-                  Text(item.timeRange, style: SL.manrope(12.5, weight: FontWeight.w600, color: SL.muted)),
-                  const SizedBox(height: 5),
-                  Text(item.address, style: SL.manrope(12.5, weight: FontWeight.w600, color: SL.muted)),
-                  const SizedBox(height: 11),
-                  _actionRow(
-                    accepted: item.accepted,
-                    mine: mine,
-                    acceptLabel: '✓ Confirm Appointment',
-                    pendingLabel: 'Sent — awaiting confirmation',
-                    acceptedLabel: '✓ Confirmed',
-                    onAccept: onAccept,
-                    onDismiss: onDismiss,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Shared action row for quote/appointment cards: accepted state, my-own
-/// pending state, or (for the recipient) Accept + dismiss buttons.
+/// Shared action row for a quote card: accepted, declined/superseded
+/// ("closed"), my-own pending state, or (for the recipient) Accept + Decline.
 Widget _actionRow({
   required bool accepted,
+  required bool closed,
   required bool mine,
-  required String acceptLabel,
-  required String pendingLabel,
-  required String acceptedLabel,
   required VoidCallback onAccept,
-  required VoidCallback onDismiss,
+  required VoidCallback onDecline,
 }) {
   if (accepted) {
     return Container(
@@ -733,7 +677,16 @@ Widget _actionRow({
       alignment: Alignment.center,
       decoration:
           BoxDecoration(color: SL.green.withValues(alpha: .08), borderRadius: BorderRadius.circular(10)),
-      child: Text(acceptedLabel, style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.green)),
+      child: Text('✓ Accepted', style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.green)),
+    );
+  }
+  if (closed) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: SL.bgSubtle, borderRadius: BorderRadius.circular(10)),
+      child: Text('No longer active', style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.hint)),
     );
   }
   if (mine) {
@@ -742,7 +695,7 @@ Widget _actionRow({
       padding: const EdgeInsets.symmetric(vertical: 10),
       alignment: Alignment.center,
       decoration: BoxDecoration(color: SL.bgSubtle, borderRadius: BorderRadius.circular(10)),
-      child: Text(pendingLabel, style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.hint)),
+      child: Text('Sent — awaiting response', style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.hint)),
     );
   }
   return Row(
@@ -754,14 +707,13 @@ Widget _actionRow({
             padding: const EdgeInsets.symmetric(vertical: 10),
             alignment: Alignment.center,
             decoration: BoxDecoration(color: SL.teal, borderRadius: BorderRadius.circular(10)),
-            child:
-                Text(acceptLabel, style: SL.manrope(12.5, weight: FontWeight.w800, color: Colors.white)),
+            child: Text('✓ Accept Quote', style: SL.manrope(12.5, weight: FontWeight.w800, color: Colors.white)),
           ),
         ),
       ),
       const SizedBox(width: 8),
       GestureDetector(
-        onTap: onDismiss,
+        onTap: onDecline,
         child: Container(
           width: 38,
           height: 38,
