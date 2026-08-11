@@ -1,6 +1,6 @@
 import { Response } from 'express';
 import { z } from 'zod';
-import { Prisma, BookingStatus } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { VISIBLE_SUBSCRIPTION_STATUSES } from './workers.controller';
@@ -114,25 +114,41 @@ export async function acceptOffer(req: AuthenticatedRequest, res: Response): Pro
     return;
   }
 
-  const [updatedOffer] = await prisma.$transaction([
-    prisma.jobOffer.update({ where: { id }, data: { status: 'ACCEPTED' } }),
-    prisma.jobOffer.updateMany({
+  const [participantOneId, participantTwoId] = [userId, offer.workerId].sort();
+
+  const updatedOffer = await prisma.$transaction(async (tx) => {
+    const updated = await tx.jobOffer.update({ where: { id }, data: { status: 'ACCEPTED' } });
+
+    await tx.jobOffer.updateMany({
       where: { jobPostId: offer.jobPostId, id: { not: id }, status: 'PENDING' },
       data: { status: 'DECLINED' },
-    }),
-    prisma.jobPost.update({ where: { id: offer.jobPostId }, data: { status: 'FILLED' } }),
-    prisma.booking.create({
+    });
+
+    await tx.jobPost.update({ where: { id: offer.jobPostId }, data: { status: 'FILLED' } });
+
+    const conversation = await tx.conversation.upsert({
+      where: { participantOneId_participantTwoId: { participantOneId, participantTwoId } },
+      create: { participantOneId, participantTwoId },
+      update: {},
+    });
+
+    const quote = await tx.quote.create({
       data: {
-        clientId: userId,
-        workerId: offer.workerId,
-        scheduledAt: new Date(),
-        address: offer.jobPost.address,
-        description: `${offer.jobPost.title}\n\n${offer.jobPost.description}`,
-        finalAmount: offer.price,
-        status: BookingStatus.ACCEPTED,
+        conversationId: conversation.id,
+        jobPostId: offer.jobPostId,
+        senderRole: 'WORKER',
+        senderId: offer.workerId,
+        price: offer.price,
+        message: offer.message,
       },
-    }),
-  ]);
+    });
+
+    await tx.message.create({
+      data: { conversationId: conversation.id, senderId: offer.workerId, quoteId: quote.id },
+    });
+
+    return updated;
+  });
 
   res.status(200).json(updatedOffer);
 }

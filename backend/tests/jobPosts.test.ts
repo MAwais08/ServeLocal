@@ -518,6 +518,19 @@ describe('POST /api/offers/:id/accept', () => {
 
     const jobPost = await prisma.jobPost.findUniqueOrThrow({ where: { id: jobPostRes.body.id } });
     expect(jobPost.status).toBe('FILLED');
+
+    const directBookings = await prisma.booking.findMany({ where: { workerId: workerA.userId } });
+    expect(directBookings).toHaveLength(0);
+
+    const quotes = await prisma.quote.findMany({ where: { jobPostId: jobPostRes.body.id } });
+    expect(quotes).toHaveLength(1);
+    expect(quotes[0].senderRole).toBe('WORKER');
+    expect(quotes[0].senderId).toBe(workerA.userId);
+    expect(quotes[0].price.toString()).toBe('95');
+    expect(quotes[0].status).toBe('PENDING');
+
+    const messages = await prisma.message.findMany({ where: { quoteId: quotes[0].id } });
+    expect(messages).toHaveLength(1);
   }, 45000);
 
   it('rejects accept by a non-owner client', async () => {
