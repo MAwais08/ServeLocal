@@ -9,6 +9,7 @@ import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../services/gig_service.dart';
 import '../services/mock_services.dart' hide AuthService;
+import '../services/quote_service.dart';
 import '../theme.dart';
 
 String _parseInitials(String name) {
@@ -810,29 +811,6 @@ class BookingController extends ChangeNotifier {
     submitClientReview(b, rating: rating, tags: tags, comment: comment ?? 'Work completed successfully.');
   }
 
-  Booking confirmFromChat({
-    required Pro pro,
-    required String service,
-    required String dateLabel,
-    required String timeLabel,
-    required double total,
-  }) {
-    final booking = Booking(
-      ref: '#SL-2026-${DateTime.now().millisecondsSinceEpoch % 10000}',
-      pro: pro,
-      service: service,
-      dateLabel: dateLabel,
-      timeLabel: timeLabel,
-      address: draft.address.isNotEmpty ? draft.address : '142 Market St, San Francisco',
-      total: total,
-      status: BookingStatus.confirmed,
-    );
-    _allBookings.insert(0, booking);
-    _active = booking;
-    notifyListeners();
-    return booking;
-  }
-
   static double _feeFor(Pro pro) =>
       double.tryParse(pro.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 75;
 }
@@ -1174,120 +1152,87 @@ class WorkerProfileController extends ChangeNotifier {
 /// appointments are composed from the chat itself and, once accepted, become
 /// a real confirmed booking via [BookingController.confirmFromChat].
 class ChatController extends ChangeNotifier {
-  final Map<String, List<ChatItem>> _threads = {'Marcus Johnson': _seedMarcus()};
-  String? _activeThread;
+  final ChatService _chatService;
+  final QuoteService _quoteService;
 
-  String get activeThread => _activeThread ?? 'Marcus Johnson';
+  ChatController({ChatService? chatService, QuoteService? quoteService})
+      : _chatService = chatService ?? ChatService(),
+        _quoteService = quoteService ?? QuoteService();
 
-  void open(String partner) {
-    _activeThread = partner;
+  String? _conversationId;
+  String? _currentUserId;
+  bool _isPro = false;
+  List<ChatItem> _items = [];
+  bool isLoading = false;
+  String? errorMessage;
+
+  List<ChatItem> get items => List.unmodifiable(_items);
+
+  Future<void> open(String otherUserId, {required String currentUserId, required bool isPro}) async {
+    _currentUserId = currentUserId;
+    _isPro = isPro;
+    isLoading = true;
+    errorMessage = null;
     notifyListeners();
+    try {
+      _conversationId = await _chatService.startConversation(otherUserId);
+      await _loadMessages();
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
   }
 
-  List<ChatItem> thread(String partner) => List.unmodifiable(_threads[partner] ??= []);
-
-  void sendText(String partner, String text, {required bool fromClient}) {
-    (_threads[partner] ??= []).add(ChatItem.text(fromClient: fromClient, time: 'Just now', text: text));
-    notifyListeners();
+  Future<void> _loadMessages() async {
+    final id = _conversationId;
+    final userId = _currentUserId;
+    if (id == null || userId == null) return;
+    _items = await _chatService.getMessages(id, currentUserId: userId, isPro: _isPro);
   }
 
-  ChatItem sendQuote(
-    String partner, {
-    required bool fromClient,
-    required String title,
-    required String price,
-    required String estTime,
-  }) {
-    final item = ChatItem(
-      kind: ChatItemKind.quote,
-      fromClient: fromClient,
-      time: 'Just now',
-      title: title,
-      price: price,
-      estTime: estTime,
-    );
-    (_threads[partner] ??= []).add(item);
-    notifyListeners();
-    return item;
+  Future<void> refresh() async {
+    if (_conversationId == null) return;
+    try {
+      await _loadMessages();
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+    } finally {
+      notifyListeners();
+    }
   }
 
-  ChatItem sendAppointment(
-    String partner, {
-    required bool fromClient,
-    required String date,
-    required String timeRange,
-    required String address,
-  }) {
-    final item = ChatItem(
-      kind: ChatItemKind.appointment,
-      fromClient: fromClient,
-      time: 'Just now',
-      date: date,
-      timeRange: timeRange,
-      address: address,
-    );
-    (_threads[partner] ??= []).add(item);
-    notifyListeners();
-    return item;
+  Future<void> sendText(String text) async {
+    final id = _conversationId;
+    if (id == null) return;
+    await _chatService.sendMessage(id, text);
+    await refresh();
   }
 
-  ChatItem sendImage(String partner, {required bool fromClient, required Uint8List bytes}) {
-    final item = ChatItem.image(fromClient: fromClient, time: 'Just now', imageBytes: bytes);
-    (_threads[partner] ??= []).add(item);
-    notifyListeners();
-    return item;
+  Future<void> sendQuote({required double price, String? message, String? proposedAtIso}) async {
+    final id = _conversationId;
+    if (id == null) return;
+    await _quoteService.sendQuote(id, price: price, message: message, proposedAtIso: proposedAtIso);
+    await refresh();
   }
 
-  void accept(ChatItem item) {
-    item.accepted = true;
-    notifyListeners();
+  Future<void> acceptQuote(ChatItem item) async {
+    await _quoteService.acceptQuote(item.refId);
+    await refresh();
   }
 
-  void dismiss(String partner, ChatItem item) {
-    _threads[partner]?.remove(item);
-    notifyListeners();
+  Future<void> declineQuote(ChatItem item) async {
+    await _quoteService.declineQuote(item.refId);
+    await refresh();
   }
 
-  static List<ChatItem> _seedMarcus() => [
-        ChatItem.text(
-          fromClient: false,
-          time: '10:02 AM',
-          text: "Hi! I saw your request for a pipe repair. I'm available this week — "
-              "what's the issue exactly?",
-        ),
-        ChatItem.text(
-          fromClient: true,
-          time: '10:05 AM ✓✓',
-          text: "Hey Marcus! We have a leaky pipe under the kitchen sink. It's dripping constantly.",
-        ),
-        ChatItem.text(
-          fromClient: false,
-          time: '10:06 AM',
-          text: "Got it. That's usually a P-trap or supply line issue. Easy fix — "
-              "30–45 mins on-site. Here's my quote:",
-        ),
-        ChatItem(
-          kind: ChatItemKind.quote,
-          fromClient: false,
-          time: '10:06 AM',
-          title: 'Kitchen Sink Leak Repair',
-          price: r'$95',
-          estTime: '45 min',
-        ),
-        ChatItem.text(
-          fromClient: true,
-          time: '10:10 AM ✓✓',
-          text: 'That sounds fair! Can you come tomorrow morning?',
-        ),
-        ChatItem(
-          kind: ChatItemKind.appointment,
-          fromClient: false,
-          time: '10:11 AM',
-          date: 'Tue, May 26, 2026',
-          timeRange: '9:00 AM – 11:00 AM',
-          address: '142 Market St, San Francisco',
-        ),
-      ];
+  Future<void> sendImage(List<int> bytes, String filename) async {
+    final id = _conversationId;
+    if (id == null) return;
+    await _chatService.sendImage(id, bytes, filename);
+    await refresh();
+  }
 }
 
 /// App-wide preferences (Settings → Language / Currency / Appearance). These
