@@ -37,68 +37,34 @@ class _JobOffersScreenState extends State<JobOffersScreen> {
     setState(() => _acceptingOfferId = offer.id);
 
     final jobController = context.read<JobController>();
-    final bookingController = context.read<BookingController>();
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final job = jobController.current;
 
-    final price = double.tryParse(offer.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
-    final pro = Pro.fromJson({
-      'id': offer.workerId.isNotEmpty ? offer.workerId : MockData.marcus.id,
-      'fullName': offer.name,
-      'trade': (job != null && job.category.isNotEmpty) ? job.category : 'Service Pro',
-      'visitFee': price,
-    });
-
-    final offerPriceStr = offer.price.startsWith(r'$') ? offer.price : '\$${offer.price}';
-    final acceptedBooking = Booking(
-      id: job?.id ?? 'bk-${DateTime.now().millisecondsSinceEpoch}',
-      ref: 'BK-#${job != null && job.id.length >= 6 ? job.id.substring(0, 6).toUpperCase() : "ACCEPTED"}',
-      pro: pro,
-      service: job?.title ?? 'Service Task',
-      description: job?.description ?? '',
-      dateLabel: 'Today',
-      timeLabel: (job?.urgency != null && job!.urgency.isNotEmpty) ? job.urgency : 'ASAP',
-      address: (job?.location != null && job!.location.isNotEmpty) ? job.location : 'Client Address',
-      total: offerPriceStr,
-      status: BookingStatus.confirmed,
-    );
-
-    bookingController.select(acceptedBooking);
-
-    if (offer.id.isNotEmpty && job != null && job.id.isNotEmpty) {
-      try {
-        await jobController.acceptOffer(offer.id, jobPostId: job.id);
-        await bookingController.loadBookings();
-        final matchingInDb = bookingController.bookings.firstWhere(
-          (b) => (b.id.isNotEmpty && b.id == job.id) || b.service.toLowerCase() == job.title.toLowerCase(),
-          orElse: () => acceptedBooking,
-        );
-        bookingController.select(matchingInDb);
-        if (!mounted) return;
-        navigator.pushNamed(Routes.bookingConfirmed);
-        return;
-      } catch (e) {
-        if (!mounted) return;
-        setState(() => _acceptingOfferId = null);
-        messenger.showSnackBar(
-          SnackBar(content: Text('Failed to accept offer: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}')),
-        );
-        return;
-      }
+    if (offer.id.isEmpty || job == null || job.id.isEmpty) {
+      setState(() => _acceptingOfferId = null);
+      messenger.showSnackBar(const SnackBar(content: Text('This offer is missing required data.')));
+      return;
     }
 
-    bookingController.startFor(pro);
-    bookingController.update((d) {
-      d.issueType = job?.title ?? 'Kitchen sink leak repair';
-      d.description = job?.description ?? '';
-      d.address = job?.location ?? d.address;
-      d.visitFee = 0;
-      d.repairEst = price;
-    });
-    await bookingController.confirm();
-    if (!mounted) return;
-    navigator.pushNamed(Routes.bookingConfirmed);
+    try {
+      await jobController.acceptOffer(offer.id, jobPostId: job.id);
+      if (!mounted) return;
+      // Accepting an offer creates a Quote in the conversation with this
+      // worker (see backend acceptOffer) — the client reviews and accepts
+      // that quote from chat, same mechanism as any other quote, which is
+      // what turns it into a real Booking.
+      navigator.pushNamed(Routes.chat, arguments: {
+        'otherUserId': offer.workerId,
+        'partnerName': offer.name,
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _acceptingOfferId = null);
+      messenger.showSnackBar(
+        SnackBar(content: Text('Failed to accept offer: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}')),
+      );
+    }
   }
 
   @override
@@ -316,7 +282,7 @@ class _OfferCard extends StatelessWidget {
                 flex: 10,
                 child: GestureDetector(
                   onTap: () => Navigator.pushNamed(context, Routes.chat,
-                      arguments: {'partner': offer.name}),
+                      arguments: {'otherUserId': offer.workerId, 'partnerName': offer.name}),
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     alignment: Alignment.center,
