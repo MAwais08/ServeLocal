@@ -52,24 +52,18 @@ class ChatService {
     final quote = map['quote'] as Map<String, dynamic>?;
     if (quote != null) {
       final priceNum = double.tryParse(quote['price'].toString()) ?? 0;
-      var dateLabel = '';
-      final proposedAt = quote['proposedAt'] as String?;
-      if (proposedAt != null && proposedAt.isNotEmpty) {
-        try {
-          final dt = DateTime.parse(proposedAt).toLocal();
-          final hour = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
-          final period = dt.hour >= 12 ? 'PM' : 'AM';
-          final minute = dt.minute.toString().padLeft(2, '0');
-          dateLabel = '${dt.month}/${dt.day}/${dt.year} at $hour:$minute $period';
-        } catch (_) {}
-      }
+      // ONE parse of quote.proposedAt feeds both the raw DateTime (used to set
+      // BookingDraft.selectedDateTime when the quote is accepted) and the
+      // human-readable label rendered on the quote card.
+      final proposedAt = _parseProposedAt(quote['proposedAt'] as String?);
       return ChatItem(
         kind: ChatItemKind.quote,
         fromClient: fromClient,
         time: timeStr,
         title: quote['message'] as String? ?? '',
         price: '\$${priceNum.toStringAsFixed(0)}',
-        date: dateLabel,
+        date: proposedAt == null ? '' : _formatProposedAt(proposedAt),
+        proposedAt: proposedAt,
         refId: quote['id'] as String? ?? '',
         quoteStatus: quote['status'] as String?,
         accepted: quote['status'] == 'ACCEPTED',
@@ -82,7 +76,38 @@ class ChatService {
     }
 
     final content = map['content'] as String? ?? '';
+    if (content.isEmpty) {
+      // The job-marketplace flow creates messages carrying only a jobOfferId or
+      // an appointmentRequestId and no content — without a placeholder they
+      // render as an empty bubble (a client landing in a conversation right
+      // after accepting a job offer sees exactly such a message). A full card
+      // UI for these two types is deliberately out of scope; this is a stopgap.
+      if (map['jobOfferId'] != null) {
+        return ChatItem.text(fromClient: fromClient, time: timeStr, text: 'Sent an offer');
+      }
+      if (map['appointmentRequestId'] != null) {
+        return ChatItem.text(fromClient: fromClient, time: timeStr, text: 'Proposed an appointment');
+      }
+    }
     return ChatItem.text(fromClient: fromClient, time: timeStr, text: content);
+  }
+
+  /// Parses the backend's ISO-8601 `quote.proposedAt` into a local [DateTime],
+  /// returning null when it is absent, empty, or unparseable.
+  static DateTime? _parseProposedAt(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return DateTime.parse(raw).toLocal();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String _formatProposedAt(DateTime dt) {
+    final hour = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
+    final period = dt.hour >= 12 ? 'PM' : 'AM';
+    final minute = dt.minute.toString().padLeft(2, '0');
+    return '${dt.month}/${dt.day}/${dt.year} at $hour:$minute $period';
   }
 
   Future<void> sendMessage(String conversationId, String content) async {

@@ -73,6 +73,96 @@ void main() {
       expect(items.first.accepted, isFalse);
     });
 
+    test('maps a quote proposedAt into BOTH a display label and a raw DateTime', () async {
+      // Built local-then-UTC so the expectation holds in any timezone.
+      final proposed = DateTime(2026, 8, 15, 14, 30);
+      final service = ChatService(api: FakeApiClient({
+        'messages': [
+          {
+            'id': 'm1',
+            'senderId': 'other-user',
+            'createdAt': '2026-08-11T10:00:00.000Z',
+            'quote': {
+              'id': 'q1',
+              'price': '95.00',
+              'message': 'Kitchen sink leak repair',
+              'proposedAt': proposed.toUtc().toIso8601String(),
+              'status': 'PENDING',
+            },
+          },
+        ],
+      }));
+      final items = await service.getMessages('conv-1', currentUserId: 'me', isPro: false);
+      expect(items.first.date, '8/15/2026 at 2:30 PM');
+      // The raw DateTime is what BookingDraft.selectedDateTime needs — without
+      // it the booking gets scheduled by keyword-parsing the label instead.
+      expect(items.first.proposedAt, proposed);
+    });
+
+    test('leaves proposedAt null and the label empty when the quote proposed no date', () async {
+      final service = ChatService(api: FakeApiClient({
+        'messages': [
+          {
+            'id': 'm1',
+            'senderId': 'other-user',
+            'createdAt': '2026-08-11T10:00:00.000Z',
+            'quote': {'id': 'q1', 'price': '95.00', 'proposedAt': null, 'status': 'PENDING'},
+          },
+        ],
+      }));
+      final items = await service.getMessages('conv-1', currentUserId: 'me', isPro: false);
+      expect(items.first.proposedAt, isNull);
+      expect(items.first.date, '');
+    });
+
+    test('renders a job-offer message as a placeholder rather than an empty bubble', () async {
+      final service = ChatService(api: FakeApiClient({
+        'messages': [
+          {
+            'id': 'm1',
+            'senderId': 'other-user',
+            'createdAt': '2026-08-11T10:00:00.000Z',
+            'content': null,
+            'jobOfferId': 'jo-1',
+          },
+        ],
+      }));
+      final items = await service.getMessages('conv-1', currentUserId: 'me', isPro: false);
+      expect(items.first.text, 'Sent an offer');
+    });
+
+    test('renders an appointment-request message as a placeholder rather than an empty bubble', () async {
+      final service = ChatService(api: FakeApiClient({
+        'messages': [
+          {
+            'id': 'm1',
+            'senderId': 'other-user',
+            'createdAt': '2026-08-11T10:00:00.000Z',
+            'content': null,
+            'appointmentRequestId': 'ar-1',
+          },
+        ],
+      }));
+      final items = await service.getMessages('conv-1', currentUserId: 'me', isPro: false);
+      expect(items.first.text, 'Proposed an appointment');
+    });
+
+    test('a job-offer message that also carries content keeps its real content', () async {
+      final service = ChatService(api: FakeApiClient({
+        'messages': [
+          {
+            'id': 'm1',
+            'senderId': 'other-user',
+            'createdAt': '2026-08-11T10:00:00.000Z',
+            'content': 'I can do this Friday',
+            'jobOfferId': 'jo-1',
+          },
+        ],
+      }));
+      final items = await service.getMessages('conv-1', currentUserId: 'me', isPro: false);
+      expect(items.first.text, 'I can do this Friday');
+    });
+
     test('maps an image message using imageUrl, not imageBytes', () async {
       final service = ChatService(api: FakeApiClient({
         'messages': [

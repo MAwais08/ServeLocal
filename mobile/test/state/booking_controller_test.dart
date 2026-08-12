@@ -239,6 +239,89 @@ void main() {
     expect(controller.pastBookings.any((b) => b.id == 'b-55'), isTrue);
   });
 
+  test('BookingController merge keeps clientId when the refreshed booking omits it', () async {
+    final fakeService = FakeBookingService();
+    final booking = Booking(
+      id: 'b-55',
+      ref: 'BK-55',
+      pro: Pro(id: 'w1', name: 'P1', initials: 'P1', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B'),
+      service: 'S1',
+      dateLabel: 'D1',
+      timeLabel: 'T1',
+      address: 'A1',
+      total: '100',
+      status: BookingStatus.pending,
+      clientId: 'client-77',
+      clientName: 'Jenna Torres',
+      clientInitials: 'JT',
+    );
+    fakeService.mockBookingsToReturn = [booking];
+    final controller = BookingController(bookingService: fakeService, initialBookings: []);
+    await controller.loadBookings();
+    expect(controller.upcomingBookings.first.clientId, 'client-77');
+
+    // The status-change response doesn't echo the client object back.
+    fakeService.mockCancelledBooking = Booking(
+      id: 'b-55',
+      ref: 'BK-55',
+      pro: booking.pro,
+      service: 'S1',
+      dateLabel: 'D1',
+      timeLabel: 'T1',
+      address: 'A1',
+      total: '100',
+      status: BookingStatus.declined,
+    );
+
+    await controller.cancelBooking('b-55');
+
+    // Without the pass-through this is '' and the card's Message button breaks.
+    expect(controller.pastBookings.first.clientId, 'client-77');
+  });
+
+  test('BookingController submitBooking keeps the created booking clientId', () async {
+    final fakeService = FakeBookingService();
+    fakeService.mockCreatedBooking = Booking(
+      id: 'b-100',
+      ref: 'BK-#B100',
+      pro: Pro(id: 'pro-1', name: 'Pro One', initials: 'PO', gradient: SL.avatarTeal, trade: 'Electrician', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B'),
+      service: 'Fix light switch',
+      dateLabel: 'Tomorrow',
+      timeLabel: '10:00 AM',
+      address: '456 Market St',
+      total: '100',
+      status: BookingStatus.pending,
+      clientId: 'client-77',
+    );
+    final controller = BookingController(bookingService: fakeService, initialBookings: []);
+
+    final pro = Pro(id: 'pro-1', name: 'Pro One', initials: 'PO', gradient: SL.avatarTeal, trade: 'Electrician', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B');
+    final created = await controller.submitBooking(
+      BookingDraft(pro: pro)..description = 'Fix light switch',
+      clientName: 'Jenna Torres',
+    );
+
+    expect(created.clientId, 'client-77');
+    expect(controller.upcomingBookings.first.clientId, 'client-77');
+  });
+
+  test('BookingController submitBooking prefers draft.selectedDateTime over the label fallback', () async {
+    final fakeService = FakeBookingService();
+    final controller = BookingController(bookingService: fakeService, initialBookings: []);
+    final pro = Pro(id: 'pro-1', name: 'Pro One', initials: 'PO', gradient: SL.avatarTeal, trade: 'Electrician', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B');
+    final proposed = DateTime(2026, 8, 15, 14, 30);
+
+    // dateLabel/timeLabel deliberately disagree with selectedDateTime — this is
+    // the shape an accepted quote produces (a formatted label plus the raw
+    // DateTime), and the real DateTime must win.
+    await controller.submitBooking(BookingDraft(pro: pro)
+      ..dateLabel = '8/15/2026 at 2:30 PM'
+      ..timeLabel = ''
+      ..selectedDateTime = proposed);
+
+    expect(fakeService.lastScheduledAt, proposed.toUtc().toIso8601String());
+  });
+
   test('BookingController.cancel sets status to declined and notifies', () {
     final controller = BookingController(initialBookings: []);
     final pro = Pro(id: 'w1', name: 'Pro', initials: 'P', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B');

@@ -32,6 +32,39 @@ class FakeChatService extends ChatService {
   }
 }
 
+/// Resolves a distinct conversation id and a distinct message list per
+/// otherUserId, so the single app-wide [ChatController] can be driven through
+/// two different conversations within one test.
+class MultiConversationFakeChatService extends ChatService {
+  MultiConversationFakeChatService(this.threads, {this.failFor});
+
+  /// otherUserId -> that thread's messages.
+  final Map<String, List<ChatItem>> threads;
+
+  /// startConversation throws for this otherUserId (simulates a failed open).
+  final String? failFor;
+
+  /// Conversation ids that actually received a sent message.
+  final List<String> sentToConversationIds = [];
+
+  @override
+  Future<String> startConversation(String otherUserId) async {
+    if (otherUserId == failFor) throw Exception('Network unreachable');
+    return 'conv-$otherUserId';
+  }
+
+  @override
+  Future<List<ChatItem>> getMessages(String conversationId,
+      {required String currentUserId, required bool isPro}) async {
+    return threads[conversationId.replaceFirst('conv-', '')] ?? const [];
+  }
+
+  @override
+  Future<void> sendMessage(String conversationId, String content) async {
+    sentToConversationIds.add(conversationId);
+  }
+}
+
 class FakeQuoteService extends QuoteService {
   String? lastAcceptedId;
   String? lastDeclinedId;
@@ -134,5 +167,92 @@ void main() {
     final chat = ChatController(chatService: FakeChatService(), quoteService: FakeQuoteService());
     await chat.refresh();
     expect(chat.items, isEmpty);
+  });
+
+  test('opening a second conversation replaces the first one\'s messages entirely', () async {
+    final chatService = MultiConversationFakeChatService({
+      'worker-a': [ChatItem.text(fromClient: false, time: '10:00', text: "A's message")],
+      'worker-b': [ChatItem.text(fromClient: false, time: '11:00', text: "B's message")],
+    });
+    final chat = ChatController(chatService: chatService, quoteService: FakeQuoteService());
+
+    await chat.open('worker-a', currentUserId: 'client-1', isPro: false);
+    expect(chat.items.single.text, "A's message");
+
+    await chat.open('worker-b', currentUserId: 'client-1', isPro: false);
+
+    expect(chat.items.length, 1);
+    expect(chat.items.single.text, "B's message");
+    expect(chat.items.any((i) => i.text == "A's message"), isFalse);
+  });
+
+  test('open clears the previous conversation before resolving, so the stale messages are gone even while the new open is in flight', () async {
+    final chatService = MultiConversationFakeChatService({
+      'worker-a': [ChatItem.text(fromClient: false, time: '10:00', text: "A's message")],
+      'worker-b': [ChatItem.text(fromClient: false, time: '11:00', text: "B's message")],
+    });
+    final chat = ChatController(chatService: chatService, quoteService: FakeQuoteService());
+    await chat.open('worker-a', currentUserId: 'client-1', isPro: false);
+
+    // Start B's open but do not await it — this is the window in which
+    // ChatScreen would otherwise render A's messages under B's header.
+    final pending = chat.open('worker-b', currentUserId: 'client-1', isPro: false);
+    expect(chat.items, isEmpty);
+    expect(chat.isLoading, isTrue);
+
+    await pending;
+    expect(chat.items.single.text, "B's message");
+  });
+
+  test('a failed open drops the previous conversation id, so a later send cannot leak into it', () async {
+    final chatService = MultiConversationFakeChatService(
+      {'worker-a': [ChatItem.text(fromClient: false, time: '10:00', text: "A's message")]},
+      failFor: 'worker-b',
+    );
+    final chat = ChatController(chatService: chatService, quoteService: FakeQuoteService());
+
+    await chat.open('worker-a', currentUserId: 'client-1', isPro: false);
+    await chat.sendText('for A');
+    expect(chatService.sentToConversationIds, ['conv-worker-a']);
+
+    await chat.open('worker-b', currentUserId: 'client-1', isPro: false);
+    expect(chat.items, isEmpty);
+    expect(chat.errorMessage, 'Network unreachable');
+
+    final sent = await chat.sendText('meant for B');
+
+    expect(sent, isFalse);
+    // Still only the one message from A's thread — nothing leaked into it.
+    expect(chatService.sentToConversationIds, ['conv-worker-a']);
+    expect(chat.errorMessage, ChatController.noConversationError);
+  });
+
+  test('sends before any open report failure instead of silently doing nothing', () async {
+    final chat = ChatController(chatService: FakeChatService(), quoteService: FakeQuoteService());
+    var notifications = 0;
+    chat.addListener(() => notifications++);
+
+    expect(await chat.sendText('hello'), isFalse);
+    expect(chat.errorMessage, ChatController.noConversationError);
+    expect(await chat.sendQuote(price: 95), isFalse);
+    expect(await chat.sendImage([1, 2, 3], 'photo.jpg'), isFalse);
+    expect(
+        await chat.acceptQuote(
+            ChatItem(kind: ChatItemKind.quote, fromClient: false, time: '10:00', refId: 'q1')),
+        isFalse);
+    expect(
+        await chat.declineQuote(
+            ChatItem(kind: ChatItemKind.quote, fromClient: false, time: '10:00', refId: 'q1')),
+        isFalse);
+    expect(notifications, 5); // every failure is observable, not silent
+  });
+
+  test('a successful send returns true', () async {
+    final chat = ChatController(chatService: FakeChatService(), quoteService: FakeQuoteService());
+    await chat.open('worker-1', currentUserId: 'client-1', isPro: false);
+
+    expect(await chat.sendText('hi'), isTrue);
+    expect(await chat.sendQuote(price: 95), isTrue);
+    expect(await chat.sendImage([1], 'p.jpg'), isTrue);
   });
 }

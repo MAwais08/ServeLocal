@@ -444,6 +444,9 @@ class BookingController extends ChangeNotifier {
         total: totalStr,
         status: newBooking.status,
         description: draft.description.isNotEmpty ? draft.description : newBooking.description,
+        // clientId must survive this rebuild — chat navigation call sites use it
+        // as the otherUserId when a worker messages the client about this booking.
+        clientId: newBooking.clientId,
         clientName: cName,
         clientInitials: _parseInitials(cName),
       );
@@ -481,6 +484,11 @@ class BookingController extends ChangeNotifier {
     final keepClientInitials = (newB.clientName.isNotEmpty && newB.clientName != 'Client')
         ? newB.clientInitials
         : oldB.clientInitials;
+    // Accept/decline/cancel/complete/reschedule responses don't always echo the
+    // client object back, so an empty clientId on the fresh copy means "not
+    // reported", not "cleared" — fall back to what we already knew. Losing it
+    // breaks the Message button on that booking's card until a full reload.
+    final keepClientId = newB.clientId.isNotEmpty ? newB.clientId : oldB.clientId;
 
     final merged = Booking(
       id: newB.id,
@@ -495,6 +503,7 @@ class BookingController extends ChangeNotifier {
           ? oldB.status
           : newB.status,
       description: newB.description,
+      clientId: keepClientId,
       clientName: keepClientName,
       clientInitials: keepClientInitials,
       cashReceived: newB.cashReceived ?? oldB.cashReceived,
@@ -1168,11 +1177,22 @@ class ChatController extends ChangeNotifier {
 
   List<ChatItem> get items => List.unmodifiable(_items);
 
+  /// Error surfaced when a send/accept/decline is attempted before [open] has
+  /// successfully resolved a conversation id.
+  static const String noConversationError = 'Conversation is not available yet.';
+
   Future<void> open(String otherUserId, {required String currentUserId, required bool isPro}) async {
+    // This controller is a single app-wide instance, so the previous
+    // conversation's state MUST be dropped before resolving the new one —
+    // otherwise User A's messages render under User B's header for the length
+    // of the round-trip, and (worse) a failed open leaves _conversationId
+    // pointing at A, delivering B's next message into A's thread.
+    _items = [];
+    _conversationId = null;
+    errorMessage = null;
     _currentUserId = currentUserId;
     _isPro = isPro;
     isLoading = true;
-    errorMessage = null;
     notifyListeners();
     try {
       _conversationId = await _chatService.startConversation(otherUserId);
@@ -1203,35 +1223,54 @@ class ChatController extends ChangeNotifier {
     }
   }
 
-  Future<void> sendText(String text) async {
+  /// Records the "no conversation resolved yet" failure so the UI can surface
+  /// it. Deliberately does NOT throw — these methods keep their no-throw
+  /// contract for that case; callers read the returned bool instead.
+  bool _failNoConversation() {
+    errorMessage = noConversationError;
+    notifyListeners();
+    return false;
+  }
+
+  /// Returns true when the message was actually sent. False means the send was
+  /// skipped because no conversation is open — [errorMessage] explains why, and
+  /// the caller should keep the user's typed input rather than discard it.
+  Future<bool> sendText(String text) async {
     final id = _conversationId;
-    if (id == null) return;
+    if (id == null) return _failNoConversation();
     await _chatService.sendMessage(id, text);
     await refresh();
+    return true;
   }
 
-  Future<void> sendQuote({required double price, String? message, String? proposedAtIso}) async {
+  Future<bool> sendQuote({required double price, String? message, String? proposedAtIso}) async {
     final id = _conversationId;
-    if (id == null) return;
+    if (id == null) return _failNoConversation();
     await _quoteService.sendQuote(id, price: price, message: message, proposedAtIso: proposedAtIso);
     await refresh();
+    return true;
   }
 
-  Future<void> acceptQuote(ChatItem item) async {
+  Future<bool> acceptQuote(ChatItem item) async {
+    if (_conversationId == null) return _failNoConversation();
     await _quoteService.acceptQuote(item.refId);
     await refresh();
+    return true;
   }
 
-  Future<void> declineQuote(ChatItem item) async {
+  Future<bool> declineQuote(ChatItem item) async {
+    if (_conversationId == null) return _failNoConversation();
     await _quoteService.declineQuote(item.refId);
     await refresh();
+    return true;
   }
 
-  Future<void> sendImage(List<int> bytes, String filename) async {
+  Future<bool> sendImage(List<int> bytes, String filename) async {
     final id = _conversationId;
-    if (id == null) return;
+    if (id == null) return _failNoConversation();
     await _chatService.sendImage(id, bytes, filename);
     await refresh();
+    return true;
   }
 }
 

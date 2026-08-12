@@ -605,6 +605,7 @@ class ChatItem {
     this.title = '',
     this.price = '',
     this.date = '',
+    this.proposedAt,
     this.refId = '',
     this.quoteStatus,
     this.accepted = false,
@@ -616,6 +617,7 @@ class ChatItem {
         title = '',
         price = '',
         date = '',
+        proposedAt = null,
         refId = '',
         quoteStatus = null,
         accepted = false,
@@ -627,6 +629,7 @@ class ChatItem {
         title = '',
         price = '',
         date = '',
+        proposedAt = null,
         refId = '',
         quoteStatus = null,
         accepted = false;
@@ -638,6 +641,11 @@ class ChatItem {
   final String title; // quote: optional freeform description (backend Quote.message)
   final String price; // quote: e.g. $95
   final String date; // quote: formatted proposed date/time, empty if none was set
+  /// quote: the raw local [DateTime] behind [date], null if the quote proposed
+  /// no date/time. Kept alongside the display string so accepting a quote can
+  /// hand a real DateTime to [BookingDraft.selectedDateTime] rather than
+  /// making [BookingController.submitBooking] keyword-parse [date] back out.
+  final DateTime? proposedAt;
   final String refId; // quote: the backend Quote id, used to accept/decline via the API
   final String? quoteStatus; // PENDING | ACCEPTED | DECLINED | SUPERSEDED, null for non-quote items
   bool accepted; // true once quoteStatus == ACCEPTED

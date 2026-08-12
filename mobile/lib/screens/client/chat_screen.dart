@@ -73,12 +73,26 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
+  /// Surfaces the controller's recorded failure (e.g. no conversation was ever
+  /// resolved) as a toast. Callers bail out after calling it.
+  void _snackControllerError(String fallback) {
+    final message = context.read<ChatController>().errorMessage ?? fallback;
+    slSnack(context, message, icon: Icons.error_outline);
+  }
+
   Future<void> _send() async {
     final text = _composer.text.trim();
     if (text.isEmpty) return;
-    _composer.clear();
     try {
-      await context.read<ChatController>().sendText(text);
+      final sent = await context.read<ChatController>().sendText(text);
+      if (!mounted) return;
+      if (!sent) {
+        // Keep the typed text in the field — the user shouldn't lose it just
+        // because the conversation never opened.
+        _snackControllerError('Message not sent.');
+        return;
+      }
+      _composer.clear();
       _scrollToEnd();
     } catch (e) {
       if (!mounted) return;
@@ -95,36 +109,52 @@ class _ChatScreenState extends State<ChatScreen> {
         : (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
   }
 
+  /// Populates the booking draft from an accepted quote and hands off to the
+  /// booking-confirm flow. Shared by "Accept Quote" (which accepts the quote
+  /// first) and by the "Continue to booking" recovery affordance shown on a
+  /// quote that is already ACCEPTED but never became a booking.
+  void _startBookingFrom(ChatItem item) {
+    final session = context.read<SessionState>();
+    final booking = context.read<BookingController>();
+    final pro = Pro(
+      id: _otherUserId ?? '',
+      name: _partnerName,
+      initials: _initialsOf(_partnerName),
+      gradient: session.isPro ? SL.avatarOrange : SL.avatarTeal,
+      trade: _partnerTrade ?? 'Service Pro',
+      rating: '0.0',
+      reviews: '0 reviews',
+      distance: '',
+      response: '',
+      price: item.price,
+      bio: '',
+    );
+    booking.startFor(pro);
+    booking.update((d) {
+      d.issueType = item.title.isNotEmpty ? item.title : 'Service visit';
+      d.description = item.title;
+      d.visitFee = double.tryParse(item.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
+      d.repairEst = 0;
+      d.quoteId = item.refId;
+      d.address = context.read<AddressController>().defaultAddress?.line ?? d.address;
+      if (item.date.isNotEmpty) d.dateLabel = item.date;
+      // The formatted dateLabel alone is not enough: submitBooking only
+      // keyword-parses it ("today"/"tomorrow") as a fallback, so a quote
+      // proposing a real date would otherwise be booked for tomorrow.
+      if (item.proposedAt != null) d.selectedDateTime = item.proposedAt;
+    });
+    Navigator.pushNamed(context, Routes.bookingConfirm);
+  }
+
   Future<void> _accept(ChatItem item) async {
     try {
-      await context.read<ChatController>().acceptQuote(item);
+      final accepted = await context.read<ChatController>().acceptQuote(item);
       if (!mounted) return;
-      final session = context.read<SessionState>();
-      final booking = context.read<BookingController>();
-      final pro = Pro(
-        id: _otherUserId ?? '',
-        name: _partnerName,
-        initials: _initialsOf(_partnerName),
-        gradient: session.isPro ? SL.avatarOrange : SL.avatarTeal,
-        trade: _partnerTrade ?? 'Service Pro',
-        rating: '0.0',
-        reviews: '0 reviews',
-        distance: '',
-        response: '',
-        price: item.price,
-        bio: '',
-      );
-      booking.startFor(pro);
-      booking.update((d) {
-        d.issueType = item.title.isNotEmpty ? item.title : 'Service visit';
-        d.description = item.title;
-        d.visitFee = double.tryParse(item.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
-        d.repairEst = 0;
-        d.quoteId = item.refId;
-        d.address = context.read<AddressController>().defaultAddress?.line ?? d.address;
-        if (item.date.isNotEmpty) d.dateLabel = item.date;
-      });
-      Navigator.pushNamed(context, Routes.bookingConfirm);
+      if (!accepted) {
+        _snackControllerError('Quote not accepted.');
+        return;
+      }
+      _startBookingFrom(item);
     } catch (e) {
       if (!mounted) return;
       slSnack(context, 'Failed to accept: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}',
@@ -134,7 +164,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _decline(ChatItem item) async {
     try {
-      await context.read<ChatController>().declineQuote(item);
+      final declined = await context.read<ChatController>().declineQuote(item);
+      if (!mounted) return;
+      if (!declined) _snackControllerError('Quote not declined.');
     } catch (e) {
       if (!mounted) return;
       slSnack(context, 'Failed to decline: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}',
@@ -218,8 +250,13 @@ class _ChatScreenState extends State<ChatScreen> {
       ChatItemKind.quote => _QuoteCard(
           item: item,
           mine: mine,
+          // Only a client can turn an accepted quote into a booking (the
+          // backend derives "the worker" as whichever participant isn't the
+          // caller), so accept/continue are gated on the viewer's role.
+          viewerIsClient: !isPro,
           onAccept: () => _accept(item),
           onDecline: () => _decline(item),
+          onContinue: () => _startBookingFrom(item),
         ),
       ChatItemKind.image => _ImageBubble(incoming: !mine, url: item.imageUrl!),
     };
@@ -229,8 +266,12 @@ class _ChatScreenState extends State<ChatScreen> {
     final bytes = await pickImageBytes(context);
     if (bytes == null || !context.mounted) return;
     try {
-      await context.read<ChatController>().sendImage(bytes, 'photo.jpg');
+      final sent = await context.read<ChatController>().sendImage(bytes, 'photo.jpg');
       if (!context.mounted) return;
+      if (!sent) {
+        _snackControllerError('Photo not sent.');
+        return;
+      }
       _scrollToEnd();
     } catch (e) {
       if (!context.mounted) return;
@@ -463,12 +504,16 @@ class _ChatScreenState extends State<ChatScreen> {
                   }
                   Navigator.pop(ctx);
                   try {
-                    await context.read<ChatController>().sendQuote(
+                    final sent = await context.read<ChatController>().sendQuote(
                           price: priceVal,
                           message: description.text.trim().isEmpty ? null : description.text.trim(),
                           proposedAtIso: proposedAtIso,
                         );
                     if (!context.mounted) return;
+                    if (!sent) {
+                      _snackControllerError('Quote not sent.');
+                      return;
+                    }
                     slSnack(context, 'Quote sent');
                     _scrollToEnd();
                   } catch (e) {
@@ -581,16 +626,26 @@ class _ImageBubble extends StatelessWidget {
   }
 }
 
-/// Renders a [ChatItem] of kind quote as a card: the recipient can accept or
-/// decline it (accepting hands off to booking-confirm); the sender sees a
+/// Renders a [ChatItem] of kind quote as a card: a client recipient can accept
+/// or decline it (accepting hands off to booking-confirm); a worker recipient
+/// can only decline, since booking creation is client-only; the sender sees a
 /// pending state; a declined/superseded quote shows a closed state instead.
+/// An already-ACCEPTED quote offers the client a "Continue to booking" retry.
 class _QuoteCard extends StatelessWidget {
-  const _QuoteCard(
-      {required this.item, required this.mine, required this.onAccept, required this.onDecline});
+  const _QuoteCard({
+    required this.item,
+    required this.mine,
+    required this.viewerIsClient,
+    required this.onAccept,
+    required this.onDecline,
+    required this.onContinue,
+  });
   final ChatItem item;
   final bool mine;
+  final bool viewerIsClient;
   final VoidCallback onAccept;
   final VoidCallback onDecline;
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -648,8 +703,10 @@ class _QuoteCard extends StatelessWidget {
                     accepted: item.accepted,
                     closed: item.closed,
                     mine: mine,
+                    viewerIsClient: viewerIsClient,
                     onAccept: onAccept,
                     onDecline: onDecline,
+                    onContinue: onContinue,
                   ),
                 ],
               ),
@@ -661,67 +718,116 @@ class _QuoteCard extends StatelessWidget {
   }
 }
 
-/// Shared action row for a quote card: accepted, declined/superseded
-/// ("closed"), my-own pending state, or (for the recipient) Accept + Decline.
+/// A full-width informational strip (the "nothing to do here" quote states).
+Widget _quoteNotice(String label, {Color? background, Color? foreground}) {
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+    alignment: Alignment.center,
+    decoration:
+        BoxDecoration(color: background ?? SL.bgSubtle, borderRadius: BorderRadius.circular(10)),
+    child: Text(label,
+        textAlign: TextAlign.center,
+        style: SL.manrope(12.5, weight: FontWeight.w700, color: foreground ?? SL.hint)),
+  );
+}
+
+Widget _quoteDeclineButton(VoidCallback onDecline) {
+  return Semantics(
+    button: true,
+    label: 'Decline quote',
+    child: GestureDetector(
+      onTap: onDecline,
+      child: Container(
+        width: 38,
+        height: 38,
+        decoration:
+            BoxDecoration(border: Border.all(color: SL.border), borderRadius: BorderRadius.circular(10)),
+        child: const Icon(Icons.close_rounded, size: 16, color: SL.hint),
+      ),
+    ),
+  );
+}
+
+/// Shared action row for a quote card. The states, in order:
+/// accepted (plus a client-only "Continue to booking" retry, since an accepted
+/// quote whose booking never got created is otherwise a dead end);
+/// declined/superseded ("closed"); my-own pending state; a worker recipient
+/// (decline only — a worker can never create the booking, so letting them
+/// accept would strand the quote as permanently ACCEPTED with no booking);
+/// and finally a client recipient's Accept + Decline.
 Widget _actionRow({
   required bool accepted,
   required bool closed,
   required bool mine,
+  required bool viewerIsClient,
   required VoidCallback onAccept,
   required VoidCallback onDecline,
+  required VoidCallback onContinue,
 }) {
   if (accepted) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      alignment: Alignment.center,
-      decoration:
-          BoxDecoration(color: SL.green.withValues(alpha: .08), borderRadius: BorderRadius.circular(10)),
-      child: Text('✓ Accepted', style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.green)),
+    final banner = _quoteNotice('✓ Accepted',
+        background: SL.green.withValues(alpha: .08), foreground: SL.green);
+    if (!viewerIsClient) return banner;
+    return Column(
+      children: [
+        banner,
+        const SizedBox(height: 8),
+        Semantics(
+          button: true,
+          label: 'Continue to booking',
+          child: GestureDetector(
+            onTap: onContinue,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: SL.teal, width: 1.4),
+              ),
+              child: Text('Continue to booking',
+                  style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.teal)),
+            ),
+          ),
+        ),
+      ],
     );
   }
   if (closed) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: SL.bgSubtle, borderRadius: BorderRadius.circular(10)),
-      child: Text('No longer active', style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.hint)),
-    );
+    return _quoteNotice('No longer active');
   }
   if (mine) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: SL.bgSubtle, borderRadius: BorderRadius.circular(10)),
-      child: Text('Sent — awaiting response', style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.hint)),
+    return _quoteNotice('Sent — awaiting response');
+  }
+  if (!viewerIsClient) {
+    return Row(
+      children: [
+        Expanded(child: _quoteNotice('The client accepts this from their side')),
+        const SizedBox(width: 8),
+        _quoteDeclineButton(onDecline),
+      ],
     );
   }
   return Row(
     children: [
       Expanded(
-        child: GestureDetector(
-          onTap: onAccept,
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: SL.teal, borderRadius: BorderRadius.circular(10)),
-            child: Text('✓ Accept Quote', style: SL.manrope(12.5, weight: FontWeight.w800, color: Colors.white)),
+        child: Semantics(
+          button: true,
+          label: 'Accept quote',
+          child: GestureDetector(
+            onTap: onAccept,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: SL.teal, borderRadius: BorderRadius.circular(10)),
+              child: Text('✓ Accept Quote', style: SL.manrope(12.5, weight: FontWeight.w800, color: Colors.white)),
+            ),
           ),
         ),
       ),
       const SizedBox(width: 8),
-      GestureDetector(
-        onTap: onDecline,
-        child: Container(
-          width: 38,
-          height: 38,
-          decoration:
-              BoxDecoration(border: Border.all(color: SL.border), borderRadius: BorderRadius.circular(10)),
-          child: const Icon(Icons.close_rounded, size: 16, color: SL.hint),
-        ),
-      ),
+      _quoteDeclineButton(onDecline),
     ],
   );
 }
