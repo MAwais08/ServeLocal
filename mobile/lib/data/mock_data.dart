@@ -38,7 +38,7 @@ class Pro {
             : (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase());
 
     final trade = json['trade'] as String? ?? 'General Pro';
-    final ratingVal = json['rating'];
+    final ratingVal = json['avgRating'];
     final ratingStr = ratingVal != null ? ratingVal.toString() : '5.0';
     final reviewCount = json['reviewCount'] as int? ?? 0;
     final hourlyRate = json['hourlyRate'] ?? json['visitFee'] ?? 75;
