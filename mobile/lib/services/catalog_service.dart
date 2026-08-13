@@ -72,7 +72,7 @@ class CatalogService {
           .map((f) => f['workerId'] as String?)
           .whereType<String>()
           .toList();
-      final pros = await Future.wait(workerIds.map(fetchProProfile));
+      final pros = await Future.wait(workerIds.map((id) => fetchProProfile(id).catchError((_) => null)));
       return pros.whereType<Pro>().toList();
     }
     return [];
