@@ -9,24 +9,60 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/nav_bars.dart';
 
-/// Z3 — Dedicated Client Jobs Dashboard Screen.
-/// Displays all posted jobs, status tracking (Active, In Progress, Completed),
-/// summary metrics, and direct pro offers management.
-class ClientJobsScreen extends StatefulWidget {
+/// Z3 — Dedicated Client Jobs Dashboard Screen. A thin shell around
+/// [JobPostsList], which is also embedded in the Bookings tab's "Job Posts"
+/// segment (see bookings_screen.dart) so both entry points share one
+/// implementation.
+class ClientJobsScreen extends StatelessWidget {
   const ClientJobsScreen({super.key});
 
   @override
-  State<ClientJobsScreen> createState() => _ClientJobsScreenState();
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: Stack(
+          children: [
+            Column(
+              children: [
+                SLHeader(
+                  title: 'My Job Posts',
+                  subtitle: 'Track status & worker offers for all your posted tasks',
+                  showBack: Navigator.canPop(context),
+                ),
+                const Expanded(child: JobPostsList()),
+              ],
+            ),
+            const Align(
+              alignment: Alignment.bottomCenter,
+              child: ClientNavBar(active: ClientTab.bookings),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _ClientJobsScreenState extends State<ClientJobsScreen> {
+/// The posted-jobs list content: "Post a new job" CTA, stat summary, status
+/// filter chips, and job cards. Self-contained (owns its own filter state)
+/// so it can be embedded standalone in [ClientJobsScreen] or inside the
+/// Bookings tab's "Job Posts" segment.
+class JobPostsList extends StatefulWidget {
+  const JobPostsList({super.key});
+
+  @override
+  State<JobPostsList> createState() => _JobPostsListState();
+}
+
+class _JobPostsListState extends State<JobPostsList> {
   int _selectedFilter = 0; // 0: All, 1: Active, 2: In Progress, 3: Completed
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<JobController>().loadMyJobPosts();
+      if (mounted) context.read<JobController>().loadMyJobPosts();
     });
   }
 
@@ -74,11 +110,11 @@ class _ClientJobsScreenState extends State<ClientJobsScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: SL.teal.withValues(alpha: .1),
+                    color: SL.coral.withValues(alpha: .1),
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Text(job.category,
-                      style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.tealText)),
+                      style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.coralDeep)),
                 ),
                 const Spacer(),
                 Text(job.postedTime, style: SL.manrope(12, color: SL.muted)),
@@ -157,6 +193,8 @@ class _ClientJobsScreenState extends State<ClientJobsScreen> {
             if (job.status == JobStatus.active)
               SLPrimaryButton(
                 'View ${job.offers} Pro Offers →',
+                color: SL.coral,
+                shadow: SL.coralShadow,
                 onTap: () {
                   Navigator.pop(ctx);
                   Navigator.pushNamed(context, Routes.jobOffers);
@@ -176,6 +214,29 @@ class _ClientJobsScreenState extends State<ClientJobsScreen> {
     );
   }
 
+  Widget _filterChip(String label, int index) {
+    final selected = _selectedFilter == index;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedFilter = index),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? SL.coral : SL.bgSubtle,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: selected ? SL.coral : SL.border),
+          boxShadow: selected ? SL.coralShadow : null,
+        ),
+        child: Text(
+          label,
+          style: SL.manrope(11.5,
+              weight: selected ? FontWeight.w800 : FontWeight.w600,
+              color: selected ? Colors.white : SL.ink),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final jobController = context.watch<JobController>();
@@ -185,149 +246,112 @@ class _ClientJobsScreenState extends State<ClientJobsScreen> {
     final inProgressCount = posts.where((j) => j.status == JobStatus.inProgress).length;
     final completedCount = posts.where((j) => j.status == JobStatus.completed).length;
     final totalOffers = posts.fold<int>(0, (sum, j) => sum + j.offers);
-
     final filteredJobs = _getFilteredJobs(posts);
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        body: Stack(
-          children: [
-            Column(
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 110),
+      children: [
+        GestureDetector(
+          onTap: () => Navigator.pushNamed(context, Routes.postJob),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              gradient: SL.coralGradient,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: SL.coralShadow,
+            ),
+            child: Row(
               children: [
-                SLHeader(
-                  title: 'My Job Posts',
-                  subtitle: 'Track status & worker offers for all your posted tasks',
-                  showBack: Navigator.canPop(context),
-                  bottom: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        SLHeaderPill('All (${posts.length})',
-                            selected: _selectedFilter == 0,
-                            onTap: () => setState(() => _selectedFilter = 0)),
-                        const SizedBox(width: 8),
-                        SLHeaderPill('Active ($activeCount)',
-                            selected: _selectedFilter == 1,
-                            onTap: () => setState(() => _selectedFilter = 1)),
-                        const SizedBox(width: 8),
-                        SLHeaderPill('In Progress ($inProgressCount)',
-                            selected: _selectedFilter == 2,
-                            onTap: () => setState(() => _selectedFilter = 2)),
-                        const SizedBox(width: 8),
-                        SLHeaderPill('Completed ($completedCount)',
-                            selected: _selectedFilter == 3,
-                            onTap: () => setState(() => _selectedFilter = 3)),
-                      ],
-                    ),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .22),
+                    borderRadius: BorderRadius.circular(12),
                   ),
+                  child: const Icon(Icons.add_rounded, size: 22, color: Colors.white),
                 ),
+                const SizedBox(width: 14),
                 Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(22, 18, 22, 110),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // CTA to post a new job
-                      GestureDetector(
-                        onTap: () => Navigator.pushNamed(context, Routes.postJob),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [SL.navy, Color(0xFF104A58)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: SL.cardShadow,
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: .18),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Icon(Icons.add_rounded, size: 22, color: Colors.white),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Post a new task or job',
-                                        style: SL.sora(14, weight: FontWeight.w700, color: Colors.white)),
-                                    const SizedBox(height: 1),
-                                    Text('Local pros submit direct cash offers in minutes',
-                                        style: SL.manrope(11.5, color: Colors.white.withValues(alpha: .8))),
-                                  ],
-                                ),
-                              ),
-                              const Icon(Icons.arrow_forward_rounded, size: 18, color: Colors.white),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Overview stat summary card
-                      SLCard(
-                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-                        shadow: SL.floatShadow,
-                        child: Row(
-                          children: [
-                            SLStatCell('$activeCount', 'Active Posts'),
-                            SLStatCell('$totalOffers', 'Total Offers'),
-                            const SLStatCell(r'$0', 'Platform Fees', valueColor: SL.green, divider: false),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      const SLSectionLabel('Posted Jobs History'),
-                      const SizedBox(height: 10),
-                      if (filteredJobs.isEmpty)
-                        SLEmptyState(
-                          icon: Icons.post_add_rounded,
-                          title: 'No job posts in this status',
-                          subtitle: 'Tap the button above to post a job and get cash offers from top local pros.',
-                        )
-                      else
-                        for (final job in filteredJobs) ...[
-                          _JobCard(
-                            job: job,
-                            onTap: () {
-                              context.read<JobController>().select(job);
-                              _showJobSpecSheet(context, job);
-                            },
-                            onPrimaryAction: () {
-                              context.read<JobController>().select(job);
-                              if (job.status == JobStatus.active) {
-                                Navigator.pushNamed(context, Routes.jobOffers);
-                              } else if (job.status == JobStatus.inProgress) {
-                                Navigator.pushNamed(context, Routes.myBookings);
-                              }
-                            },
-                          ),
-                          const SizedBox(height: 14),
-                        ],
+                      Text('Post a new job',
+                          style: SL.sora(14, weight: FontWeight.w700, color: Colors.white)),
+                      const SizedBox(height: 1),
+                      Text('Local pros submit direct cash offers in minutes',
+                          style: SL.manrope(11.5, color: Colors.white.withValues(alpha: .85))),
                     ],
                   ),
                 ),
+                const Icon(Icons.arrow_forward_rounded, size: 18, color: Colors.white),
               ],
             ),
-            const Align(
-              alignment: Alignment.bottomCenter,
-              child: ClientNavBar(active: ClientTab.bookings),
-            ),
-          ],
+          ),
         ),
-      ),
+        const SizedBox(height: 16),
+        SLCard(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          shadow: SL.floatShadow,
+          child: Row(
+            children: [
+              SLStatCell('$activeCount', 'Active Posts'),
+              SLStatCell('$totalOffers', 'Total Offers'),
+              const SLStatCell(r'$0', 'Platform Fees', valueColor: SL.green, divider: false),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _filterChip('All (${posts.length})', 0),
+              const SizedBox(width: 8),
+              _filterChip('Active ($activeCount)', 1),
+              const SizedBox(width: 8),
+              _filterChip('In Progress ($inProgressCount)', 2),
+              const SizedBox(width: 8),
+              _filterChip('Completed ($completedCount)', 3),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        const SLSectionLabel('Posted Jobs History'),
+        const SizedBox(height: 10),
+        if (filteredJobs.isEmpty)
+          SLEmptyState(
+            icon: Icons.post_add_rounded,
+            title: 'No job posts in this status',
+            subtitle: 'Tap the button above to post a job and get cash offers from top local pros.',
+          )
+        else
+          for (final job in filteredJobs) ...[
+            JobCard(
+              job: job,
+              onTap: () {
+                context.read<JobController>().select(job);
+                _showJobSpecSheet(context, job);
+              },
+              onPrimaryAction: () {
+                context.read<JobController>().select(job);
+                if (job.status == JobStatus.active) {
+                  Navigator.pushNamed(context, Routes.jobOffers);
+                } else if (job.status == JobStatus.inProgress) {
+                  Navigator.pushNamed(context, Routes.myBookings);
+                }
+              },
+            ),
+            const SizedBox(height: 14),
+          ],
+      ],
     );
   }
 }
 
-class _JobCard extends StatelessWidget {
-  const _JobCard({
+class JobCard extends StatelessWidget {
+  const JobCard({
+    super.key,
     required this.job,
     required this.onTap,
     required this.onPrimaryAction,
@@ -340,8 +364,8 @@ class _JobCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (statusColor, statusBg, statusText) = switch (job.status) {
-      JobStatus.active => (SL.green, SL.green.withValues(alpha: .12), 'Active · ${job.offers} Offers'),
-      JobStatus.inProgress => (SL.teal, SL.tealSoft, 'In Progress · Hired Pro'),
+      JobStatus.active => (SL.coralDark, SL.coralBg, 'Active · ${job.offers} Offers'),
+      JobStatus.inProgress => (SL.tealDeep, SL.tealSoft, 'In Progress · Hired Pro'),
       JobStatus.completed => (SL.muted, SL.bg, 'Completed ✓'),
       JobStatus.cancelled => (SL.red, SL.redBg, 'Cancelled'),
     };
@@ -352,6 +376,7 @@ class _JobCard extends StatelessWidget {
       JobStatus.completed => '',
       JobStatus.cancelled => 'Repost Job',
     };
+    final isInProgress = job.status == JobStatus.inProgress;
 
     return SLCard(
       radius: 18,
@@ -368,11 +393,11 @@ class _JobCard extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: SL.teal.withValues(alpha: .09),
+                      color: SL.coral.withValues(alpha: .09),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(job.category,
-                        style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.tealText)),
+                        style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.coralDeep)),
                   ),
                 ),
               ),
@@ -422,13 +447,16 @@ class _JobCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Icon(Icons.payments_outlined, size: 15, color: SL.teal),
+                Icon(Icons.payments_outlined, size: 15, color: SL.coralDeep),
                 const SizedBox(width: 6),
-                Flexible(child: Text(job.budget, style: SL.manrope(12.5, weight: FontWeight.w800), overflow: TextOverflow.ellipsis)),
+                Flexible(
+                    child: Text(job.budget,
+                        style: SL.manrope(12.5, weight: FontWeight.w800), overflow: TextOverflow.ellipsis)),
                 if (job.status != JobStatus.completed && job.status != JobStatus.cancelled) ...[
                   const Spacer(),
-                  Flexible(child: Text('${job.views} views · ${job.offers} offers',
-                      style: SL.manrope(11.5, color: SL.muted), overflow: TextOverflow.ellipsis)),
+                  Flexible(
+                      child: Text('${job.views} views · ${job.offers} offers',
+                          style: SL.manrope(11.5, color: SL.muted), overflow: TextOverflow.ellipsis)),
                 ],
               ],
             ),
@@ -438,6 +466,8 @@ class _JobCard extends StatelessWidget {
             SLPrimaryButton(
               primaryBtnText,
               onTap: onPrimaryAction,
+              color: isInProgress ? SL.teal : SL.coral,
+              shadow: isInProgress ? SL.ctaShadow : SL.coralShadow,
             ),
           ],
         ],
