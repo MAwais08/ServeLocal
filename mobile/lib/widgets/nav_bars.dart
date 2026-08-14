@@ -4,7 +4,7 @@ import '../app_routes.dart';
 import '../routes.dart';
 import '../theme.dart';
 
-enum ClientTab { home, explore, jobs, chats, account }
+enum ClientTab { home, explore, bookings, chats, account }
 
 enum WorkerTab { dashboard, gigs, jobBoard, chats, profile }
 
@@ -19,7 +19,7 @@ class ClientNavBar extends StatelessWidget {
       items: [
         _NavItem(Icons.home_outlined, 'Home', ClientTab.home == active, Routes.home),
         _NavItem(Icons.search_rounded, 'Explore', ClientTab.explore == active, Routes.explore),
-        _NavItem(Icons.post_add_rounded, 'My Jobs', ClientTab.jobs == active, Routes.clientJobs),
+        _NavItem(Icons.calendar_month_rounded, 'Bookings', ClientTab.bookings == active, Routes.bookings),
         _NavItem(Icons.chat_bubble_outline_rounded, 'Chats', ClientTab.chats == active, Routes.messages),
         _NavItem(Icons.person_outline_rounded, 'Account', ClientTab.account == active, Routes.account),
       ],

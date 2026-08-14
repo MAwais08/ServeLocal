@@ -317,7 +317,7 @@ class _ClientJobsScreenState extends State<ClientJobsScreen> {
             ),
             const Align(
               alignment: Alignment.bottomCenter,
-              child: ClientNavBar(active: ClientTab.jobs),
+              child: ClientNavBar(active: ClientTab.bookings),
             ),
           ],
         ),
