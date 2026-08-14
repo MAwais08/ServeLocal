@@ -1704,3 +1704,98 @@ git status
 ```
 
 Only commit if `git status` shows real changes (it shouldn't, since Step 4 already reverted the throwaway scaffold) — this step exists purely to confirm the working tree is clean.
+
+---
+
+### Task 9: Fix the stale bottom-nav integration test (plan-gap fix)
+
+**Discovered during Task 6's full-suite regression check, not anticipated when this plan was written:** `mobile/test/widget_test.dart`'s `'My Bookings hides Back via the tab bar but shows it when pushed'` test encodes the pre-redesign bottom-nav contract and is now stale for two independent reasons, both intentional consequences of Tasks 3 and 5:
+
+1. It taps `find.byIcon(Icons.post_add_rounded).last` expecting to hit the bottom-nav's "My Jobs" icon. Task 3 changed that nav icon to `Icons.calendar_month_rounded`. `Icons.post_add_rounded` still exists elsewhere in the tree (`mobile/lib/screens/client/home_screen.dart:270`, a "Post a job" quick-action card) — so the tap now hits a different, unrelated widget and navigates to the wrong screen.
+2. It expects `find.text('My Job Posts')` immediately after that tap. Task 5 changed the bottom-nav "Bookings" destination to `BookingsScreen`, which defaults to the "Bookings" segment (title "Bookings"), not a screen titled "My Job Posts" — reaching Job Posts content now requires an extra in-screen segment tap.
+
+The underlying UX invariant the test is protecting — reached via bottom-nav tab-switch (a route replace): no Back button, but the nav bar itself is still visible so the user isn't stranded; reached via a real push (Account → Past Orders): Back works — still holds structurally in the new IA (`BookingsScreen` has no back-button code path at all; `MyBookingsScreen`, still pushed from Account exactly as before, uses `showBack: Navigator.canPop(context)` unchanged). Only the test's specific trigger and destination assertions are stale.
+
+**Files:**
+- Modify: `mobile/test/widget_test.dart:173-195`
+
+**Interfaces:**
+- Consumes: `Icons.calendar_month_rounded` (the new Bookings nav icon, Task 3), `BookingsScreen`'s header title `'Bookings'` and subtitle `"Everything you've booked or posted, in one place"` (Task 5) — both already landed and unchanged by this task.
+
+- [ ] **Step 1: Replace the stale test**
+
+In `mobile/test/widget_test.dart`, replace:
+
+```dart
+  testWidgets('My Bookings hides Back via the tab bar but shows it when pushed',
+      (WidgetTester tester) async {
+    await signInAsClient(tester);
+
+    // Reached via the bottom-nav tab (a replace, nothing to pop) — no Back button,
+    // and the nav bar itself must still be there to escape the screen.
+    await tester.tap(find.byIcon(Icons.post_add_rounded).last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('My Job Posts'), findsOneWidget);
+    expect(find.bySemanticsLabel('Back'), findsNothing);
+    expect(find.byIcon(Icons.home_outlined), findsOneWidget);
+
+    // Reached via a real push (Account → Past Orders) — Back should work.
+    await tester.tap(find.byIcon(Icons.person_outline_rounded).last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Past Orders'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('My bookings'), findsOneWidget);
+    expect(find.bySemanticsLabel('Back'), findsOneWidget);
+  });
+```
+
+with:
+
+```dart
+  testWidgets('Bookings tab hides Back via the tab bar but shows it when pushed',
+      (WidgetTester tester) async {
+    await signInAsClient(tester);
+
+    // Reached via the bottom-nav tab (a replace, nothing to pop) — no Back button,
+    // and the nav bar itself must still be there to escape the screen.
+    await tester.tap(find.byIcon(Icons.calendar_month_rounded).last);
+    await tester.pumpAndSettle();
+
+    expect(find.text("Everything you've booked or posted, in one place"), findsOneWidget);
+    expect(find.bySemanticsLabel('Back'), findsNothing);
+    expect(find.byIcon(Icons.home_outlined), findsOneWidget);
+
+    // Reached via a real push (Account → Past Orders) — Back should work.
+    await tester.tap(find.byIcon(Icons.person_outline_rounded).last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Past Orders'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('My bookings'), findsOneWidget);
+    expect(find.bySemanticsLabel('Back'), findsOneWidget);
+  });
+```
+
+- [ ] **Step 2: Run the updated test**
+
+Run: `cd mobile && flutter test test/widget_test.dart`
+Expected: all tests in this file pass, including the renamed test.
+
+- [ ] **Step 3: Full regression check**
+
+Run: `cd mobile && flutter analyze`
+Expected: 0 issues.
+
+Run: `cd mobile && flutter test`
+Expected: all passing except the one pre-existing, unrelated `review_screen_test.dart` failure documented in this plan's Global Constraints (confirm no other failures were introduced).
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add mobile/test/widget_test.dart
+git commit -m "test: fix stale bottom-nav test for the Bookings tab redesign"
+```
