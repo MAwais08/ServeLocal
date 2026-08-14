@@ -25,6 +25,7 @@ abstract final class Routes {
   static const chat = '/chat';
   static const review = '/review';
   static const account = '/account';
+  static const bookings = '/bookings';
   static const myBookings = '/my-bookings';
   static const bookingDetail = '/booking-detail';
   static const favourites = '/favourites';
