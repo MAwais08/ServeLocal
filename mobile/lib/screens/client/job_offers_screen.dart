@@ -78,12 +78,14 @@ class _JobOffersScreenState extends State<JobOffersScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
+        backgroundColor: SL.paperBg,
         body: Column(
           children: [
             SLHeader(
               title: 'My job post',
               subtitle: title,
               showBack: true,
+              gradient: SL.inkHeaderGradient,
               trailing: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                 decoration: BoxDecoration(
@@ -221,13 +223,25 @@ class _OfferCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Flexible(
+                        Expanded(
                           child: Text(offer.name,
                               style: SL.manrope(14, weight: FontWeight.w800),
                               overflow: TextOverflow.ellipsis),
                         ),
                         const SizedBox(width: 6),
                         const SLVerifiedIcon(size: 13),
+                        if (offer.highlighted) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: SL.coralBg,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text('★ Top Pick',
+                                style: SL.sora(9.5, weight: FontWeight.w800, color: SL.coralDark)),
+                          ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 2),
