@@ -15,8 +15,6 @@ import '../../widgets/motion.dart';
 import '../../widgets/nav_bars.dart';
 import '../../widgets/sl_text_field.dart';
 
-import 'my_bookings_screen.dart';
-
 /// 02 — Explore / Search Results. The search box, service chips and sort chips
 /// all filter/reorder the live pro list; Book seeds the booking draft.
 class ExploreScreen extends StatefulWidget {
@@ -26,11 +24,7 @@ class ExploreScreen extends StatefulWidget {
   State<ExploreScreen> createState() => _ExploreScreenState();
 }
 
-enum ExploreTab { gigs, myBookings }
-
 class _ExploreScreenState extends State<ExploreScreen> {
-  ExploreTab _exploreTab = ExploreTab.gigs;
-  BookingTab _bookingsTab = BookingTab.upcoming;
   static const _subFilters = ['All', 'Leak Repair', 'Drain Cleaning', 'Water Heater', 'Emergency'];
   // Keyword sets matched against each pro's trade + bio + response time.
   static const List<List<String>?> _subFilterKeywords = [
@@ -73,7 +67,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.read<GigController>().loadBrowseGigs();
-        context.read<BookingController>().loadBookings();
       }
     });
   }
@@ -85,7 +78,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
       final args = ModalRoute.of(context)?.settings.arguments;
       if (args is Map && args['category'] is String) {
         _categoryFilter = args['category'] as String;
-        _exploreTab = ExploreTab.gigs;
       }
       _initialized = true;
     }
@@ -228,48 +220,47 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Widget build(BuildContext context) {
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: SystemUiOverlayStyle.light,
       child: Scaffold(
+        backgroundColor: SL.paperBg,
         body: Stack(
           children: [
             Column(
               children: [
                 _header(context),
-                if (_exploreTab == ExploreTab.gigs) _sortRow(),
+                _sortRow(),
                 Expanded(
-                  child: _exploreTab == ExploreTab.gigs
-                      ? (context.watch<GigController>().isLoading && !context.watch<GigController>().hasLoadedBrowseGigs
-                          ? _gigsSkeletons()
-                          : (_gigsResults.isEmpty
-                              ? _empty()
-                              : RefreshIndicator(
-                                  color: SL.teal,
-                                  onRefresh: () => context.read<GigController>().loadBrowseGigs(),
-                                  child: ListView(
-                                    padding: const EdgeInsets.fromLTRB(22, 10, 22, 110),
-                                    children: [
-                                      Text.rich(
-                                        TextSpan(children: [
-                                          TextSpan(
-                                              text: '${_gigsResults.length} service gig${_gigsResults.length == 1 ? '' : 's'}',
-                                              style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.ink)),
-                                          const TextSpan(text: ' available near you'),
-                                        ]),
-                                        style: SL.manrope(12.5, color: SL.muted),
-                                      ),
-                                      const SizedBox(height: 10),
-                                      for (var i = 0; i < _gigsResults.length; i++) ...[
-                                        _GigCard(
-                                          gig: _gigsResults[i],
-                                          onTapDetail: () => showGigDetailSheet(context, _gigsResults[i]),
-                                          animationIndex: i,
-                                        ),
-                                        const SizedBox(height: 14),
-                                      ],
-                                    ],
+                  child: context.watch<GigController>().isLoading && !context.watch<GigController>().hasLoadedBrowseGigs
+                      ? _gigsSkeletons()
+                      : (_gigsResults.isEmpty
+                          ? _empty()
+                          : RefreshIndicator(
+                              color: SL.teal,
+                              onRefresh: () => context.read<GigController>().loadBrowseGigs(),
+                              child: ListView(
+                                padding: const EdgeInsets.fromLTRB(22, 10, 22, 110),
+                                children: [
+                                  Text.rich(
+                                    TextSpan(children: [
+                                      TextSpan(
+                                          text: '${_gigsResults.length} service gig${_gigsResults.length == 1 ? '' : 's'}',
+                                          style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.ink)),
+                                      const TextSpan(text: ' available near you'),
+                                    ]),
+                                    style: SL.manrope(12.5, color: SL.muted),
                                   ),
-                                )))
-                      : MyBookingsList(tab: _bookingsTab),
+                                  const SizedBox(height: 10),
+                                  for (var i = 0; i < _gigsResults.length; i++) ...[
+                                    _GigCard(
+                                      gig: _gigsResults[i],
+                                      onTapDetail: () => showGigDetailSheet(context, _gigsResults[i]),
+                                      animationIndex: i,
+                                    ),
+                                    const SizedBox(height: 14),
+                                  ],
+                                ],
+                              ),
+                            )),
                 ),
               ],
             ),
@@ -308,232 +299,135 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        gradient: SL.headerGradient,
+        gradient: SL.inkHeaderGradient,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
       ),
       padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 12, 0, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Segmented Control Tab Switcher
           Padding(
             padding: const EdgeInsets.only(right: 22),
-            child: Container(
-              padding: const EdgeInsets.all(3.5),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .18),
-                borderRadius: BorderRadius.circular(99),
-                border: Border.all(color: Colors.white.withValues(alpha: .15), width: 1),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _exploreTab = ExploreTab.gigs),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 9),
+            child: Row(
+              children: [
+                const SLBackButton(),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SLTextField(
+                    controller: _search,
+                    icon: Icons.search_rounded,
+                    hint: 'Search by name or service…',
+                    onChanged: (_) => setState(() {}),
+                    textInputAction: TextInputAction.search,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _showFilterSheet(context),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: _exploreTab == ExploreTab.gigs ? Colors.white : Colors.transparent,
-                          borderRadius: BorderRadius.circular(99),
-                          boxShadow: _exploreTab == ExploreTab.gigs
+                          color: hasActiveFilters ? Colors.white : Colors.white.withValues(alpha: .18),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: hasActiveFilters ? Colors.white : Colors.white.withValues(alpha: .25),
+                            width: 1.2,
+                          ),
+                          boxShadow: hasActiveFilters
                               ? const [
                                   BoxShadow(
-                                    color: Color(0x2E000000),
+                                    color: Color(0x26000000),
                                     blurRadius: 8,
                                     offset: Offset(0, 2),
                                   ),
                                 ]
                               : null,
                         ),
-                        child: Text(
-                          'Browse Gigs',
-                          style: SL.sora(12.5,
-                              weight: _exploreTab == ExploreTab.gigs ? FontWeight.w800 : FontWeight.w700,
-                              color: _exploreTab == ExploreTab.gigs ? SL.teal : Colors.white),
+                        child: Icon(
+                          Icons.tune_rounded,
+                          size: 18,
+                          color: hasActiveFilters ? SL.teal : Colors.white,
                         ),
                       ),
-                    ),
-                  ),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _exploreTab = ExploreTab.myBookings),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 9),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: _exploreTab == ExploreTab.myBookings ? Colors.white : Colors.transparent,
-                          borderRadius: BorderRadius.circular(99),
-                          boxShadow: _exploreTab == ExploreTab.myBookings
-                              ? const [
-                                  BoxShadow(
-                                    color: Color(0x2E000000),
-                                    blurRadius: 8,
-                                    offset: Offset(0, 2),
-                                  ),
-                                ]
-                              : null,
+                      if (hasActiveFilters)
+                        Positioned(
+                          top: -2,
+                          right: -2,
+                          child: Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                              color: SL.gold,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: SL.teal, width: 1.5),
+                            ),
+                          ),
                         ),
-                        child: Text(
-                          'My Bookings',
-                          style: SL.sora(12.5,
-                              weight: _exploreTab == ExploreTab.myBookings ? FontWeight.w800 : FontWeight.w700,
-                              color: _exploreTab == ExploreTab.myBookings ? SL.teal : Colors.white),
-                        ),
-                      ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          if (_exploreTab == ExploreTab.gigs) ...[
-            const SizedBox(height: 16),
-            // Search Bar & Filter Action Button
-            Padding(
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 34,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.only(right: 22),
-              child: Row(
-                children: [
-                  const SLBackButton(),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: SLTextField(
-                      controller: _search,
-                      icon: Icons.search_rounded,
-                      hint: 'Search by name or service…',
-                      onChanged: (_) => setState(() {}),
-                      textInputAction: TextInputAction.search,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _showFilterSheet(context),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: hasActiveFilters ? Colors.white : Colors.white.withValues(alpha: .18),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: hasActiveFilters ? Colors.white : Colors.white.withValues(alpha: .25),
-                              width: 1.2,
-                            ),
-                            boxShadow: hasActiveFilters
-                                ? const [
-                                    BoxShadow(
-                                      color: Color(0x26000000),
-                                      blurRadius: 8,
-                                      offset: Offset(0, 2),
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: Icon(
-                            Icons.tune_rounded,
-                            size: 18,
-                            color: hasActiveFilters ? SL.teal : Colors.white,
-                          ),
-                        ),
-                        if (hasActiveFilters)
-                          Positioned(
-                            top: -2,
-                            right: -2,
-                            child: Container(
-                              width: 9,
-                              height: 9,
-                              decoration: BoxDecoration(
-                                color: SL.gold,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: SL.teal, width: 1.5),
+              itemCount: _subFilters.length,
+              separatorBuilder: (_, index) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                final selected = i == _subFilter;
+                return GestureDetector(
+                  onTap: () => setState(() => _subFilter = i),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: selected ? Colors.white : Colors.white.withValues(alpha: .16),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                        color: selected ? Colors.white : Colors.white.withValues(alpha: .12),
+                        width: 1,
+                      ),
+                      boxShadow: selected
+                          ? const [
+                              BoxShadow(
+                                color: Color(0x2E000000),
+                                blurRadius: 8,
+                                offset: Offset(0, 2),
                               ),
-                            ),
-                          ),
+                            ]
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _subFilterIcons[i],
+                          size: 13,
+                          color: selected ? SL.teal : Colors.white,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          _subFilters[i],
+                          style: SL.sora(12,
+                              weight: selected ? FontWeight.w800 : FontWeight.w600,
+                              color: selected ? SL.teal : Colors.white),
+                        ),
                       ],
                     ),
                   ),
-                ],
-              ),
+                );
+              },
             ),
-            const SizedBox(height: 14),
-            // Sub-Filters Horizontal Selector
-            SizedBox(
-              height: 34,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.only(right: 22),
-                itemCount: _subFilters.length,
-                separatorBuilder: (_, index) => const SizedBox(width: 8),
-                itemBuilder: (context, i) {
-                  final selected = i == _subFilter;
-                  return GestureDetector(
-                    onTap: () => setState(() => _subFilter = i),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: selected ? Colors.white : Colors.white.withValues(alpha: .16),
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(
-                          color: selected ? Colors.white : Colors.white.withValues(alpha: .12),
-                          width: 1,
-                        ),
-                        boxShadow: selected
-                            ? const [
-                                BoxShadow(
-                                  color: Color(0x2E000000),
-                                  blurRadius: 8,
-                                  offset: Offset(0, 2),
-                                ),
-                              ]
-                            : null,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _subFilterIcons[i],
-                            size: 13,
-                            color: selected ? SL.teal : Colors.white,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            _subFilters[i],
-                            style: SL.sora(12,
-                                weight: selected ? FontWeight.w800 : FontWeight.w600,
-                                color: selected ? SL.teal : Colors.white),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-          if (_exploreTab == ExploreTab.myBookings) ...[
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.only(right: 22),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    SLHeaderPill('Upcoming',
-                        selected: _bookingsTab == BookingTab.upcoming,
-                        onTap: () => setState(() => _bookingsTab = BookingTab.upcoming)),
-                    const SizedBox(width: 8),
-                    SLHeaderPill('Past',
-                        selected: _bookingsTab == BookingTab.past,
-                        onTap: () => setState(() => _bookingsTab = BookingTab.past)),
-                  ],
-                ),
-              ),
-            ),
-          ],
+          ),
         ],
       ),
     );
@@ -987,7 +881,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 const SizedBox(height: 20),
                 if (_gigsResults.isNotEmpty || _results.isNotEmpty)
                   SLPrimaryButton(
-                    'Show ${_exploreTab == ExploreTab.gigs ? _gigsResults.length : _results.length} Result${(_exploreTab == ExploreTab.gigs ? _gigsResults.length : _results.length) == 1 ? '' : 's'}',
+                    'Show ${_gigsResults.length} Result${_gigsResults.length == 1 ? '' : 's'}',
                     onTap: () => Navigator.pop(ctx),
                   )
                 else
