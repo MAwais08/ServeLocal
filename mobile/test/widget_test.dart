@@ -170,16 +170,16 @@ void main() {
     expect(find.text('Elena Rodriguez'), findsOneWidget);
   });
 
-  testWidgets('My Bookings hides Back via the tab bar but shows it when pushed',
+  testWidgets('Bookings tab hides Back via the tab bar but shows it when pushed',
       (WidgetTester tester) async {
     await signInAsClient(tester);
 
     // Reached via the bottom-nav tab (a replace, nothing to pop) — no Back button,
     // and the nav bar itself must still be there to escape the screen.
-    await tester.tap(find.byIcon(Icons.post_add_rounded).last);
+    await tester.tap(find.byIcon(Icons.calendar_month_rounded).last);
     await tester.pumpAndSettle();
 
-    expect(find.text('My Job Posts'), findsOneWidget);
+    expect(find.text("Everything you've booked or posted, in one place"), findsOneWidget);
     expect(find.bySemanticsLabel('Back'), findsNothing);
     expect(find.byIcon(Icons.home_outlined), findsOneWidget);
 
