@@ -190,7 +190,7 @@ void main() {
     await tester.tap(find.text('Past Orders'));
     await tester.pumpAndSettle();
 
-    expect(find.text('My bookings'), findsOneWidget);
+    expect(find.text("Everything you've booked or posted, in one place"), findsOneWidget);
     expect(find.bySemanticsLabel('Back'), findsOneWidget);
   });
 

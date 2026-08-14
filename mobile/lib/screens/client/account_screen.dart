@@ -129,7 +129,7 @@ class AccountScreen extends StatelessWidget {
                         return SLCard(
                           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
                           onTap: b == null
-                              ? () => Navigator.pushNamed(context, Routes.myBookings)
+                              ? () => Navigator.pushNamed(context, Routes.bookings)
                               : () {
                                   context.read<BookingController>().select(b);
                                   Navigator.pushNamed(context, Routes.bookingDetail);
@@ -174,11 +174,12 @@ class AccountScreen extends StatelessWidget {
                         child: Column(
                           children: [
                             _row(context, Icons.receipt_long_outlined, 'Past Orders', '11',
-                                Routes.myBookings),
+                                Routes.bookings),
                             _row(context, Icons.favorite_border_rounded, 'Favourite Workers',
                                 '$favCount', Routes.favourites),
                             _row(context, Icons.description_outlined, 'My Job Posts',
-                                '${context.watch<JobController>().posts.length}', Routes.clientJobs),
+                                '${context.watch<JobController>().posts.length}', Routes.bookings,
+                                arguments: const {'segment': 'jobPosts'}),
                             _row(context, Icons.location_on_outlined, 'Saved Addresses',
                                 '$addressCount', Routes.savedAddresses),
                             _row(context, Icons.notifications_none_rounded, 'Notifications',
@@ -218,12 +219,12 @@ class AccountScreen extends StatelessWidget {
   }
 
   Widget _row(BuildContext context, IconData icon, String label, String badge, String? route,
-      {bool divider = true}) {
+      {bool divider = true, Map<String, dynamic>? arguments}) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: route == null
           ? () => slSnack(context, '$label — coming soon')
-          : () => Navigator.pushNamed(context, route),
+          : () => Navigator.pushNamed(context, route, arguments: arguments),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
         decoration: BoxDecoration(

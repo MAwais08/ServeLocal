@@ -25,6 +25,7 @@ class BookingsScreen extends StatefulWidget {
 class _BookingsScreenState extends State<BookingsScreen> {
   BookingsSegment _segment = BookingsSegment.bookings;
   BookingTab _bookingsTab = BookingTab.upcoming;
+  bool _initialized = false;
 
   @override
   void initState() {
@@ -34,6 +35,18 @@ class _BookingsScreenState extends State<BookingsScreen> {
       context.read<BookingController>().loadBookings();
       context.read<JobController>().loadMyJobPosts();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      final args = ModalRoute.of(context)?.settings.arguments;
+      if (args is Map && args['segment'] == 'jobPosts') {
+        _segment = BookingsSegment.jobPosts;
+      }
+      _initialized = true;
+    }
   }
 
   @override
@@ -79,13 +92,28 @@ class _BookingsScreenState extends State<BookingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Bookings', style: SL.pageTitle()),
-          const SizedBox(height: 4),
-          Text(
-            isBookings
-                ? "Everything you've booked or posted, in one place"
-                : "Track status & offers on jobs you've posted",
-            style: SL.manrope(12.5, color: Colors.white.withValues(alpha: .75)),
+          Row(
+            children: [
+              if (Navigator.canPop(context)) ...[
+                const SLBackButton(),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Bookings', style: SL.pageTitle()),
+                    const SizedBox(height: 4),
+                    Text(
+                      isBookings
+                          ? "Everything you've booked or posted, in one place"
+                          : "Track status & offers on jobs you've posted",
+                      style: SL.manrope(12.5, color: Colors.white.withValues(alpha: .75)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           Container(

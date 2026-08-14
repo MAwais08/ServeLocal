@@ -50,7 +50,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Bookings'), findsWidgets);
+    expect(find.text("Everything you've booked or posted, in one place"), findsOneWidget);
     expect(find.textContaining('Shower valve repair'), findsOneWidget);
   });
 

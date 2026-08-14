@@ -113,7 +113,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
         budgetMax: maxVal,
       );
       if (!mounted) return;
-      Navigator.pushReplacementNamed(context, Routes.clientJobs);
+      Navigator.pushReplacementNamed(context, Routes.bookings, arguments: {'segment': 'jobPosts'});
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);

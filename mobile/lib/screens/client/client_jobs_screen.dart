@@ -62,7 +62,12 @@ class _JobPostsListState extends State<JobPostsList> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<JobController>().loadMyJobPosts();
+      if (mounted) {
+        final ctrl = context.read<JobController>();
+        if (!ctrl.hasLoadedMyPosts && !ctrl.isLoading) {
+          ctrl.loadMyJobPosts();
+        }
+      }
     });
   }
 
