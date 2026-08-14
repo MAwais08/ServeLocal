@@ -85,6 +85,30 @@ abstract final class SL {
     BoxShadow(color: Color(0x800097A7), blurRadius: 20, offset: Offset(0, 8), spreadRadius: -8),
   ];
 
+  // Discover & Bookings redesign — warm paper surface + a two-color system
+  // (teal = browse/book, coral = post-a-job/offers). Scoped to Explore, the
+  // Bookings tab, and Job Offers; every other screen keeps SL.bg/headerGradient.
+  static const paperBg = Color(0xFFF7F3EC);
+  static const coral = Color(0xFFEF5F3B);
+  static const coralDark = Color(0xFFC8471F);
+  static const coralDeep = Color(0xFFB8431F);
+  static const coralBg = Color(0xFFFCE6DD);
+
+  static const inkHeaderGradient = RadialGradient(
+    center: Alignment(-0.6, -1.3),
+    radius: 1.5,
+    colors: [Color(0xFF234750), Color(0xFF13262D), Color(0xFF0F1E24)],
+    stops: [0, .55, 1],
+  );
+  static const coralGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [coral, coralDark],
+  );
+  static const coralShadow = [
+    BoxShadow(color: Color(0x47C8471F), blurRadius: 16, offset: Offset(0, 6), spreadRadius: -6),
+  ];
+
   // Radii
   static const rInput = 13.0;
   static const rBtn = 14.0;

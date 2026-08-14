@@ -35,6 +35,7 @@ class SLHeader extends StatelessWidget {
     this.bottom,
     this.large = false,
     this.radius = 26,
+    this.gradient = SL.headerGradient,
   });
 
   final String? title;
@@ -44,13 +45,14 @@ class SLHeader extends StatelessWidget {
   final Widget? bottom;
   final bool large;
   final double radius;
+  final Gradient gradient;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: SL.headerGradient,
+        gradient: gradient,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(radius)),
       ),
       padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 12, 22, large ? 24 : 18),
@@ -114,12 +116,20 @@ class SLBackButton extends StatelessWidget {
 
 class SLPrimaryButton extends StatelessWidget {
   const SLPrimaryButton(this.label,
-      {super.key, this.onTap, this.margin, this.fontSize = 15, this.loading = false});
+      {super.key,
+      this.onTap,
+      this.margin,
+      this.fontSize = 15,
+      this.loading = false,
+      this.color = SL.teal,
+      this.shadow = SL.ctaShadow});
   final String label;
   final VoidCallback? onTap;
   final EdgeInsetsGeometry? margin;
   final double fontSize;
   final bool loading;
+  final Color color;
+  final List<BoxShadow>? shadow;
 
   @override
   Widget build(BuildContext context) {
@@ -127,9 +137,9 @@ class SLPrimaryButton extends StatelessWidget {
     return Container(
       margin: margin,
       decoration: BoxDecoration(
-        color: enabled ? SL.teal : SL.teal.withValues(alpha: .6),
+        color: enabled ? color : color.withValues(alpha: .6),
         borderRadius: BorderRadius.circular(SL.rBtn),
-        boxShadow: enabled ? SL.ctaShadow : null,
+        boxShadow: enabled ? shadow : null,
       ),
       child: Material(
         color: Colors.transparent,
