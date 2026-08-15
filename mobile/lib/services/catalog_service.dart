@@ -21,11 +21,13 @@ class CatalogService {
 
   Future<List<Pro>> fetchProsFromApi({String? query}) async {
     final path = (query != null && query.isNotEmpty)
-        ? '/workers/search?query=${Uri.encodeComponent(query)}'
+        ? '/workers/search?q=${Uri.encodeComponent(query)}'
         : '/workers/search';
     final res = await _api.get(path);
-    if (res is List) {
-      final list = res.map((e) => Pro.fromJson(e as Map<String, dynamic>)).toList();
+    if (res is Map<String, dynamic> && res['workers'] is List) {
+      final list = (res['workers'] as List)
+          .map((e) => Pro.fromJson(e as Map<String, dynamic>))
+          .toList();
       if (list.isNotEmpty) {
         _cachedPros.clear();
         _cachedPros.addAll(list);
@@ -64,14 +66,20 @@ class CatalogService {
 
   Future<List<Pro>> fetchFavourites() async {
     final res = await _api.get('/favourites');
-    if (res is List) {
-      return res.map((e) => Pro.fromJson(e as Map<String, dynamic>)).toList();
+    if (res is Map<String, dynamic> && res['favourites'] is List) {
+      final workerIds = (res['favourites'] as List)
+          .whereType<Map<String, dynamic>>()
+          .map((f) => f['workerId'] as String?)
+          .whereType<String>()
+          .toList();
+      final pros = await Future.wait(workerIds.map((id) => fetchProProfile(id).catchError((_) => null)));
+      return pros.whereType<Pro>().toList();
     }
     return [];
   }
 
   Future<void> addFavourite(String workerId) async {
-    await _api.post('/favourites/$workerId', {});
+    await _api.post('/favourites', {'workerId': workerId});
   }
 
   Future<void> removeFavourite(String workerId) async {
