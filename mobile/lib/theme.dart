@@ -61,28 +61,68 @@ abstract final class SL {
     colors: [tealDark, teal, tealBright],
   );
   static const avatarTeal = LinearGradient(colors: [teal, tealMint]);
-  static const avatarPurple = LinearGradient(colors: [Color(0xFF7C5CD6), Color(0xFFA88BEB)]);
-  static const avatarOrange = LinearGradient(colors: [Color(0xFFE0762F), Color(0xFFF0A868)]);
-  static const avatarGreen = LinearGradient(colors: [Color(0xFF16A34A), Color(0xFF4ADE80)]);
-  static const avatarPink = LinearGradient(colors: [Color(0xFFD6467A), Color(0xFFF08BB1)]);
-  static const avatarBlue = LinearGradient(colors: [Color(0xFF2F6BD8), Color(0xFF6EA8F0)]);
+  static const tealButtonGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [tealBright, teal],
+  );
+  static const avatarPurple = LinearGradient(
+    colors: [Color(0xFF7C5CD6), Color(0xFFA88BEB)],
+  );
+  static const avatarOrange = LinearGradient(
+    colors: [Color(0xFFE0762F), Color(0xFFF0A868)],
+  );
+  static const avatarGreen = LinearGradient(
+    colors: [Color(0xFF16A34A), Color(0xFF4ADE80)],
+  );
+  static const avatarPink = LinearGradient(
+    colors: [Color(0xFFD6467A), Color(0xFFF08BB1)],
+  );
+  static const avatarBlue = LinearGradient(
+    colors: [Color(0xFF2F6BD8), Color(0xFF6EA8F0)],
+  );
   static const successGradient = LinearGradient(colors: [green, greenBright]);
 
   // Shadows
   static const cardShadow = [
-    BoxShadow(color: Color(0x1A082C34), blurRadius: 10, offset: Offset(0, 3), spreadRadius: -4),
+    BoxShadow(
+      color: Color(0x1A082C34),
+      blurRadius: 10,
+      offset: Offset(0, 3),
+      spreadRadius: -4,
+    ),
   ];
   static const cardShadowLg = [
-    BoxShadow(color: Color(0x24082C34), blurRadius: 14, offset: Offset(0, 4), spreadRadius: -6),
+    BoxShadow(
+      color: Color(0x24082C34),
+      blurRadius: 14,
+      offset: Offset(0, 4),
+      spreadRadius: -6,
+    ),
   ];
   static const floatShadow = [
-    BoxShadow(color: Color(0x38082C34), blurRadius: 26, offset: Offset(0, 10), spreadRadius: -10),
+    BoxShadow(
+      color: Color(0x38082C34),
+      blurRadius: 26,
+      offset: Offset(0, 10),
+      spreadRadius: -10,
+    ),
   ];
   static const navShadow = [
-    BoxShadow(color: Color(0x80082C34), blurRadius: 28, offset: Offset(0, 12), spreadRadius: -10),
+    BoxShadow(
+      color: Color(0x80082C34),
+      blurRadius: 28,
+      offset: Offset(0, 12),
+      spreadRadius: -10,
+    ),
   ];
   static const ctaShadow = [
-    BoxShadow(color: Color(0x800097A7), blurRadius: 20, offset: Offset(0, 8), spreadRadius: -8),
+    BoxShadow(
+      color: Color(0x800097A7),
+      blurRadius: 20,
+      offset: Offset(0, 8),
+      spreadRadius: -8,
+    ),
   ];
 
   // Discover & Bookings redesign — warm paper surface + a two-color system
@@ -90,6 +130,7 @@ abstract final class SL {
   // Bookings tab, and Job Offers; every other screen keeps SL.bg/headerGradient.
   static const paperBg = Color(0xFFF7F3EC);
   static const coral = Color(0xFFEF5F3B);
+  static const coralLight = Color(0xFFFF9E7F);
   static const coralDark = Color(0xFFC8471F);
   static const coralDeep = Color(0xFFB8431F);
   static const coralBg = Color(0xFFFCE6DD);
@@ -106,7 +147,12 @@ abstract final class SL {
     colors: [coral, coralDark],
   );
   static const coralShadow = [
-    BoxShadow(color: Color(0x47C8471F), blurRadius: 16, offset: Offset(0, 6), spreadRadius: -6),
+    BoxShadow(
+      color: Color(0x47C8471F),
+      blurRadius: 16,
+      offset: Offset(0, 6),
+      spreadRadius: -6,
+    ),
   ];
 
   // Radii
@@ -116,20 +162,43 @@ abstract final class SL {
   static const rCardLg = 18.0;
 
   // Text — Sora for display/headings/buttons, Manrope for body.
-  static TextStyle sora(double size,
-          {FontWeight weight = FontWeight.w700, Color color = ink, double? spacing, double? height}) =>
-      GoogleFonts.sora(fontSize: size, fontWeight: weight, color: color, letterSpacing: spacing, height: height);
+  static TextStyle sora(
+    double size, {
+    FontWeight weight = FontWeight.w700,
+    Color color = ink,
+    double? spacing,
+    double? height,
+  }) => GoogleFonts.sora(
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    letterSpacing: spacing,
+    height: height,
+  );
 
-  static TextStyle manrope(double size,
-          {FontWeight weight = FontWeight.w500, Color color = ink, double? spacing, double? height}) =>
-      GoogleFonts.manrope(fontSize: size, fontWeight: weight, color: color, letterSpacing: spacing, height: height);
+  static TextStyle manrope(
+    double size, {
+    FontWeight weight = FontWeight.w500,
+    Color color = ink,
+    double? spacing,
+    double? height,
+  }) => GoogleFonts.manrope(
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    letterSpacing: spacing,
+    height: height,
+  );
 
-  static TextStyle pageTitle({Color color = Colors.white}) => sora(18, color: color, spacing: -.3);
+  static TextStyle pageTitle({Color color = Colors.white}) =>
+      sora(18, color: color, spacing: -.3);
   static TextStyle sectionTitle({double size = 16}) => sora(size, spacing: -.2);
   static TextStyle eyebrow({Color color = hint}) =>
       manrope(11.5, weight: FontWeight.w800, color: color, spacing: 1);
-  static TextStyle fieldLabel() => manrope(12, weight: FontWeight.w700, color: label);
-  static TextStyle btn({double size = 15, Color color = Colors.white}) => sora(size, color: color);
+  static TextStyle fieldLabel() =>
+      manrope(12, weight: FontWeight.w700, color: label);
+  static TextStyle btn({double size = 15, Color color = Colors.white}) =>
+      sora(size, color: color);
 
   static ThemeData theme() {
     final base = ThemeData(
@@ -138,8 +207,13 @@ abstract final class SL {
       colorScheme: ColorScheme.fromSeed(seedColor: teal, primary: teal),
     );
     return base.copyWith(
-      textTheme: GoogleFonts.manropeTextTheme(base.textTheme).apply(bodyColor: ink, displayColor: ink),
-      appBarTheme: const AppBarTheme(backgroundColor: Colors.transparent, elevation: 0),
+      textTheme: GoogleFonts.manropeTextTheme(
+        base.textTheme,
+      ).apply(bodyColor: ink, displayColor: ink),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+      ),
       dividerColor: divider,
       pageTransitionsTheme: _pageTransitions,
     );
@@ -164,9 +238,13 @@ abstract final class SL {
       ),
     );
     return base.copyWith(
-      textTheme: GoogleFonts.manropeTextTheme(base.textTheme)
-          .apply(bodyColor: Colors.white, displayColor: Colors.white),
-      appBarTheme: const AppBarTheme(backgroundColor: Colors.transparent, elevation: 0),
+      textTheme: GoogleFonts.manropeTextTheme(
+        base.textTheme,
+      ).apply(bodyColor: Colors.white, displayColor: Colors.white),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+      ),
       dividerColor: Colors.white24,
       pageTransitionsTheme: _pageTransitions,
     );

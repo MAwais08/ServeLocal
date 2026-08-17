@@ -27,7 +27,7 @@ void main() {
 
     expect(find.text('Review & confirm'), findsOneWidget);
     expect(find.text('Booking Overview'), findsOneWidget);
-    expect(find.text('Pricing Breakdown'), findsOneWidget);
-    expect(find.text('Send Booking Request'), findsOneWidget);
+    expect(find.text('Pricing & Payment'), findsOneWidget);
+    expect(find.text('Send booking request →'), findsOneWidget);
   });
 }

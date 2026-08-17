@@ -8,11 +8,13 @@ import '../../services/location_service.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../utils/image_pick.dart';
+import '../../widgets/booking_flow.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sl_text_field.dart';
 
-/// 04b — Booking · Job Details. Address, issue type and description are written
-/// into the booking draft.
+/// 04b — Booking · Job Details. Step 2 of 3: a 4-section progressive
+/// accordion (Address → Issue → Access notes → Photos & description).
+/// Address, issue type and description are written into the booking draft.
 class BookingDetailsScreen extends StatefulWidget {
   const BookingDetailsScreen({super.key});
 
@@ -21,20 +23,47 @@ class BookingDetailsScreen extends StatefulWidget {
 }
 
 class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
-  static const _issueSuggestions = [
-    'Leak Repair',
-    'Drain Cleaning',
-    'Water Heater',
-    'Pipe Install',
-    'Emergency Repair',
+  static const _accessNoteOptions = [
+    (Icons.pets_rounded, 'Pet in home'),
+    (Icons.vpn_key_rounded, 'Gate code'),
+    (Icons.local_parking_rounded, 'Parking info'),
+    (Icons.phone_in_talk_rounded, 'Call on arrival'),
   ];
 
-  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _addressCtl;
   late final TextEditingController _issueCtl;
+  late final TextEditingController _accessDetailCtl;
   late final TextEditingController _descriptionCtl;
+  late final FocusNode _addressFocusNode;
   late final List<Uint8List> _photos;
   bool _locating = false;
+
+  /// 1-4: which accordion section is expanded (0 = all collapsed).
+  int _activeSection = 1;
+  /// Highest section user has unlocked (1 to 4).
+  int _maxUnlockedSection = 1;
+  bool _isSection4Confirmed = false;
+  bool _addressError = false;
+  bool _issueError = false;
+
+  // Section-3 "access notes" — presentational/local only.
+  final Set<String> _selectedAccessNotes = {};
+
+  bool get _isAddressValid => _addressCtl.text.trim().length >= 5;
+  bool get _isIssueValid =>
+      _issueCtl.text.trim().length >= 3 && _issueCtl.text.trim().length <= 60;
+  bool get _isDescriptionValid =>
+      _descriptionCtl.text.trim().length >= 10 &&
+      _descriptionCtl.text.trim().length <= 500;
+
+  int get _completedCount {
+    var count = 0;
+    if (_isAddressValid && _maxUnlockedSection >= 2) count++;
+    if (_isIssueValid && _maxUnlockedSection >= 3) count++;
+    if (_maxUnlockedSection >= 4) count++;
+    if (_isSection4Confirmed && _isDescriptionValid) count++;
+    return count;
+  }
 
   void _onFieldChanged() {
     if (mounted) setState(() {});
@@ -46,14 +75,23 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     final draft = context.read<BookingController>().draft;
     _photos = draft.photos;
     _addressCtl = TextEditingController(
-        text: draft.address.isEmpty ? '142 Market St, San Francisco' : draft.address);
+        text: draft.address.isEmpty ? '' : draft.address);
     _issueCtl = TextEditingController(
-        text: draft.issueType.isEmpty ? 'Leak Repair' : draft.issueType);
+        text: draft.issueType.isEmpty ? '' : draft.issueType);
+    _accessDetailCtl = TextEditingController();
     _descriptionCtl = TextEditingController(
-      text: draft.description.isEmpty
-          ? 'Leaky pipe under the kitchen sink — dripping constantly into the cabinet. Started yesterday. Need it fixed ASAP before it warps the wood.'
-          : draft.description,
+      text: draft.description.isEmpty ? '' : draft.description,
     );
+    _addressFocusNode = FocusNode();
+
+    if (draft.description.isNotEmpty && draft.description.length >= 10) {
+      _isSection4Confirmed = true;
+      _maxUnlockedSection = 4;
+    } else if (draft.issueType.isNotEmpty) {
+      _maxUnlockedSection = 2;
+    } else if (draft.address.isNotEmpty) {
+      _maxUnlockedSection = 2;
+    }
 
     _addressCtl.addListener(_onFieldChanged);
     _issueCtl.addListener(_onFieldChanged);
@@ -67,7 +105,9 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     _descriptionCtl.removeListener(_onFieldChanged);
     _addressCtl.dispose();
     _issueCtl.dispose();
+    _accessDetailCtl.dispose();
     _descriptionCtl.dispose();
+    _addressFocusNode.dispose();
     super.dispose();
   }
 
@@ -77,7 +117,10 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     try {
       final loc = await LocationService.getCurrentLocation();
       if (loc != null && mounted) {
-        setState(() => _addressCtl.text = loc);
+        setState(() {
+          _addressCtl.text = loc;
+          _addressError = false;
+        });
         slSnack(context, 'Location updated: $loc', icon: Icons.my_location_rounded);
       }
     } catch (_) {
@@ -89,440 +132,776 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     }
   }
 
-  void _review() {
-    if (!_formKey.currentState!.validate()) return;
+  SLAccordionState _stateFor(int index) {
+    if (index == _activeSection) return SLAccordionState.active;
+    if (index == 4) {
+      return _isSection4Confirmed ? SLAccordionState.done : SLAccordionState.locked;
+    }
+    if (index <= _maxUnlockedSection) return SLAccordionState.done;
+    return SLAccordionState.locked;
+  }
+
+  // ---- Per-section confirm / advance ----
+
+  void _confirmAddress() {
+    final v = _addressCtl.text.trim();
+    if (v.isEmpty || v.length < 5) {
+      setState(() => _addressError = true);
+      slSnack(context, 'Enter a valid address (at least 5 characters)', icon: Icons.error_outline);
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _addressError = false;
+      if (_isSection4Confirmed) {
+        _activeSection = 0;
+      } else if (_maxUnlockedSection >= 4) {
+        _activeSection = 4;
+      } else {
+        if (_maxUnlockedSection < 2) _maxUnlockedSection = 2;
+        _activeSection = 2;
+      }
+    });
+  }
+
+  void _confirmIssue() {
+    final v = _issueCtl.text.trim();
+    if (v.isEmpty || v.length < 3) {
+      setState(() => _issueError = true);
+      slSnack(context, 'Enter a valid issue title (at least 3 characters)', icon: Icons.error_outline);
+      return;
+    }
+    if (v.length > 60) {
+      slSnack(context, 'Issue title cannot exceed 60 characters', icon: Icons.error_outline);
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _issueError = false;
+      if (_isSection4Confirmed) {
+        _activeSection = 0;
+      } else if (_maxUnlockedSection >= 4) {
+        _activeSection = 4;
+      } else {
+        if (_maxUnlockedSection < 3) _maxUnlockedSection = 3;
+        _activeSection = 3;
+      }
+    });
+  }
+
+  void _confirmAccessNotes() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      if (_isSection4Confirmed) {
+        _activeSection = 0;
+      } else {
+        _maxUnlockedSection = 4;
+        _activeSection = 4;
+      }
+    });
+  }
+
+  void _confirmSection4() {
+    final desc = _descriptionCtl.text.trim();
+    if (desc.isEmpty || desc.length < 10) {
+      slSnack(context, 'Description must be at least 10 characters', icon: Icons.error_outline);
+      return;
+    }
+    if (desc.length > 500) {
+      slSnack(context, 'Description cannot exceed 500 characters', icon: Icons.error_outline);
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isSection4Confirmed = true;
+      _maxUnlockedSection = 4;
+      _activeSection = 0;
+    });
+  }
+
+  Future<void> _review() async {
+    final desc = _descriptionCtl.text.trim();
+    if (desc.isEmpty || desc.length < 10) {
+      slSnack(context, 'Description must be at least 10 characters', icon: Icons.error_outline);
+      return;
+    }
+    if (desc.length > 500) {
+      slSnack(context, 'Description cannot exceed 500 characters', icon: Icons.error_outline);
+      return;
+    }
     context.read<BookingController>().update((d) {
       d.address = _addressCtl.text.trim();
       d.issueType = _issueCtl.text.trim().isEmpty ? 'General Service' : _issueCtl.text.trim();
-      d.description = _descriptionCtl.text.trim();
+      d.description = desc;
+      d.accessNotes = (_selectedAccessNotes.isEmpty && _accessDetailCtl.text.trim().isEmpty)
+          ? ''
+          : _accessNotesSummary;
+      d.photos.clear();
+      d.photos.addAll(_photos);
     });
     FocusScope.of(context).unfocus();
-    Navigator.pushNamed(context, Routes.bookingConfirm);
+    final result = await Navigator.pushNamed<dynamic>(context, Routes.bookingConfirm);
+    if (result is int && mounted) {
+      if (result == 0) {
+        // Go back to Step 1 (BookingTimeScreen)
+        Navigator.pop(context);
+      } else if (result >= 1 && result <= 4) {
+        setState(() {
+          _maxUnlockedSection = 4;
+          _activeSection = result;
+        });
+      }
+    }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final savedAddresses = context.watch<AddressController>().addresses;
+  // ---- Section content builders ----
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        body: Column(
+  Widget _gpsPill() => GestureDetector(
+        onTap: _getLiveLocation,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE0F2F1),
+            borderRadius: BorderRadius.circular(99),
+            border: Border.all(color: const Color(0xFF80CBC4)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _locating
+                  ? const SizedBox(
+                      width: 12,
+                      height: 12,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: SL.tealDeep),
+                    )
+                  : const Icon(Icons.my_location_rounded, size: 13, color: SL.tealDeep),
+              const SizedBox(width: 5),
+              Text(_locating ? 'Locating…' : 'Use live location',
+                  style: SL.sora(11, weight: FontWeight.w800, color: SL.tealDeep)),
+            ],
+          ),
+        ),
+      );
+
+  Widget _addressChip({
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFE0F2F1) : SL.bgSubtle,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: selected ? SL.teal : SL.border, width: selected ? 1.4 : 1),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            SLHeader(
-              title: 'Job details',
-              subtitle: 'Step 2 of 3 · Where & what',
-              bottom: const _BookingProgress(step: 2),
-            ),
-            Expanded(
-              child: Form(
-                key: _formKey,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
-                  children: [
-                    // SECTION 1: SERVICE ADDRESS (Matches Signup & Saved Addresses format + Live Location GPS)
-                    SLCard(
-                      padding: const EdgeInsets.all(16),
-                      radius: 18,
-                      shadow: SL.cardShadow,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.location_on_rounded, size: 18, color: SL.teal),
-                                  const SizedBox(width: 8),
-                                  Text('Service Address',
-                                      style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
-                                ],
-                              ),
-                              // Live GPS Location button (Matches Signup & Preferences)
-                              GestureDetector(
-                                onTap: _getLiveLocation,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFE0F2F1),
-                                    borderRadius: BorderRadius.circular(99),
-                                    border: Border.all(color: const Color(0xFF80CBC4)),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      _locating
-                                          ? const SizedBox(
-                                              width: 12,
-                                              height: 12,
-                                              child: CircularProgressIndicator(
-                                                  strokeWidth: 2, color: SL.tealDeep),
-                                            )
-                                          : const Icon(Icons.my_location_rounded, size: 13, color: SL.tealDeep),
-                                      const SizedBox(width: 5),
-                                      Text(_locating ? 'Locating…' : 'Use live location',
-                                          style: SL.sora(11, weight: FontWeight.w800, color: SL.tealDeep)),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (savedAddresses.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            Text('Quick Select Saved Address:',
-                                style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.muted)),
-                            const SizedBox(height: 6),
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: savedAddresses.map((a) {
-                                  final isSelected = _addressCtl.text.contains(a.line) ||
-                                      _addressCtl.text == a.line;
-                                  return Padding(
-                                    padding: const EdgeInsets.only(right: 8),
-                                    child: GestureDetector(
-                                      onTap: () => setState(() => _addressCtl.text = a.line),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                                        decoration: BoxDecoration(
-                                          color: isSelected ? const Color(0xFFE0F2F1) : SL.bgSubtle,
-                                          borderRadius: BorderRadius.circular(99),
-                                          border: Border.all(
-                                            color: isSelected ? SL.teal : SL.border,
-                                            width: isSelected ? 1.4 : 1,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Icon(
-                                              a.kind == AddressKind.home
-                                                  ? Icons.home_rounded
-                                                  : Icons.work_rounded,
-                                              size: 13,
-                                              color: isSelected ? SL.tealDeep : SL.muted,
-                                            ),
-                                            const SizedBox(width: 5),
-                                            Text(a.label,
-                                                style: SL.sora(11.5,
-                                                    weight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                                    color: isSelected ? SL.tealDeep : SL.ink)),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 12),
-                          SLTextField(
-                            controller: _addressCtl,
-                            icon: Icons.location_on_outlined,
-                            hint: 'Enter service address (e.g. 142 Market St, SF)',
-                            validator: (v) {
-                              if (v == null || v.trim().isEmpty) return 'Service address is required';
-                              if (v.trim().length < 5) return 'Address must be at least 5 characters';
-                              return null;
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // SECTION 2: WHAT'S THE ISSUE (Custom Input Field + Quick Hint Suggestions)
-                    SLCard(
-                      padding: const EdgeInsets.all(16),
-                      radius: 18,
-                      shadow: SL.cardShadow,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.build_circle_rounded, size: 18, color: SL.teal),
-                                  const SizedBox(width: 8),
-                                  Text("What's the issue?",
-                                      style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
-                                ],
-                              ),
-                              Text(
-                                '${_issueCtl.text.length}/60 chars',
-                                style: SL.manrope(11.5,
-                                    weight: FontWeight.w600,
-                                    color: _issueCtl.text.length > 60 || (_issueCtl.text.isNotEmpty && _issueCtl.text.trim().length < 3)
-                                        ? SL.redDark
-                                        : _issueCtl.text.trim().length >= 3
-                                            ? SL.tealDeep
-                                            : SL.muted),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text('Type custom issue below or tap a common hint suggestion to auto-fill:',
-                              style: SL.manrope(11.5, color: SL.muted)),
-                          const SizedBox(height: 12),
-
-                          // Custom Issue Input Field
-                          SLTextField(
-                            controller: _issueCtl,
-                            icon: Icons.construction_rounded,
-                            hint: 'Type issue title (e.g. Leaky faucet, Water heater fault)...',
-                            validator: (v) {
-                              if (v == null || v.trim().isEmpty) return 'Issue title is required';
-                              if (v.trim().length < 3) return 'Issue title must be at least 3 characters';
-                              if (v.trim().length > 60) return 'Issue title cannot exceed 60 characters';
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 12),
-
-                          // Common Suggestion Chips (Hint Fill)
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: _issueSuggestions.map((suggestion) {
-                              final isSelected = _issueCtl.text.trim() == suggestion;
-                              return GestureDetector(
-                                onTap: () => setState(() => _issueCtl.text = suggestion),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: isSelected ? const Color(0xFFE0F2F1) : SL.bgSubtle,
-                                    borderRadius: BorderRadius.circular(99),
-                                    border: Border.all(
-                                      color: isSelected ? SL.teal : SL.border,
-                                      width: isSelected ? 1.4 : 1,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Text('💡', style: TextStyle(fontSize: 12)),
-                                      const SizedBox(width: 5),
-                                      Text(suggestion,
-                                          style: SL.sora(11.5,
-                                              weight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                              color: isSelected ? SL.tealDeep : SL.body)),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // SECTION 3: PROBLEM PHOTOS (Optional)
-                    SLCard(
-                      padding: const EdgeInsets.all(16),
-                      radius: 18,
-                      shadow: SL.cardShadow,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.add_a_photo_rounded, size: 18, color: SL.teal),
-                                  const SizedBox(width: 8),
-                                  Text('Problem Photos (Optional)',
-                                      style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
-                                ],
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: SL.bgSubtle,
-                                  borderRadius: BorderRadius.circular(99),
-                                  border: Border.all(color: SL.border),
-                                ),
-                                child: Text(
-                                  '${_photos.length}/3 Photos',
-                                  style: SL.sora(11, weight: FontWeight.w700, color: SL.muted),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final photo in _photos)
-                                SizedBox(
-                                  width: 96,
-                                  height: 54,
-                                  child: Stack(
-                                    clipBehavior: Clip.none,
-                                    children: [
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(10),
-                                        child: Image.memory(photo, width: 96, height: 54, fit: BoxFit.cover),
-                                      ),
-                                      Positioned(
-                                        top: -6,
-                                        right: -6,
-                                        child: GestureDetector(
-                                          onTap: () => setState(() => _photos.remove(photo)),
-                                          child: Container(
-                                            width: 20,
-                                            height: 20,
-                                            decoration:
-                                                const BoxDecoration(color: SL.navy, shape: BoxShape.circle),
-                                            child: const Icon(Icons.close_rounded, size: 12, color: Colors.white),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              if (_photos.length < 3)
-                                GestureDetector(
-                                  onTap: () async {
-                                    final bytes = await pickImageBytes(context);
-                                    if (bytes != null) setState(() => _photos.add(bytes));
-                                  },
-                                  child: Container(
-                                    width: 96,
-                                    height: 54,
-                                    decoration: BoxDecoration(
-                                      color: SL.bgSubtle,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: SL.border, width: 1.5),
-                                    ),
-                                    child: Center(
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            const Icon(Icons.add_rounded, size: 15, color: SL.teal),
-                                            const SizedBox(width: 3),
-                                            Text('Add Photo',
-                                                style: SL.sora(10.5, weight: FontWeight.w800, color: SL.tealDeep)),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // SECTION 4: DESCRIBE THE ISSUE
-                    SLCard(
-                      padding: const EdgeInsets.all(16),
-                      radius: 18,
-                      shadow: SL.cardShadow,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.edit_note_rounded, size: 20, color: SL.teal),
-                                  const SizedBox(width: 8),
-                                  Text('Describe the issue',
-                                      style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
-                                ],
-                              ),
-                              Builder(
-                                builder: (_) {
-                                  final descLen = _descriptionCtl.text.length;
-                                  final descErr = descLen < 10 || descLen > 500;
-                                  return Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: descErr ? SL.redBg : SL.bgSubtle,
-                                      borderRadius: BorderRadius.circular(99),
-                                      border: Border.all(color: descErr ? SL.redBorder : SL.border),
-                                    ),
-                                    child: Text(
-                                      '$descLen/500 chars',
-                                      style: SL.sora(11, weight: FontWeight.w700, color: descErr ? SL.red : SL.muted),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          SLTextField(
-                            controller: _descriptionCtl,
-                            hint: 'Describe what needs doing so the pro can prepare the right tools…',
-                            maxLines: 4,
-                            validator: (v) {
-                              if (v == null || v.trim().isEmpty) return 'Description is required';
-                              if (v.trim().length < 10) return 'Description must be at least 10 characters';
-                              if (v.trim().length > 500) return 'Description cannot exceed 500 characters';
-                              return null;
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Privacy Assurance Banner
-                    SLBanner(
-                      'Your address is kept private and only shared after the pro accepts your request.',
-                      bold: 'Address Privacy Protected.',
-                      icon: Icons.shield_outlined,
-                      green: true,
-                    ),
-                    const SizedBox(height: 22),
-
-                    // Review Booking Button
-                    SLPrimaryButton('Review Booking →', onTap: _review),
-                  ],
-                ),
-              ),
-            ),
+            Icon(icon, size: 13, color: selected ? SL.tealDeep : SL.muted),
+            const SizedBox(width: 5),
+            Text(label,
+                style: SL.sora(11.5,
+                    weight: selected ? FontWeight.w800 : FontWeight.w600,
+                    color: selected ? SL.tealDeep : SL.ink)),
           ],
         ),
       ),
     );
   }
-}
 
-/// Shared 3-segment progress bar for the booking flow.
-class _BookingProgress extends StatelessWidget {
-  const _BookingProgress({required this.step});
-  final int step;
+  Widget _sectionConfirmButton(String label, VoidCallback onTap) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(SL.rBtn),
+        child: Ink(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          decoration: BoxDecoration(
+            gradient: SL.tealButtonGradient,
+            borderRadius: BorderRadius.circular(SL.rBtn),
+            boxShadow: SL.ctaShadow,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(label, style: SL.sora(13, weight: FontWeight.w700, color: Colors.white)),
+              const SizedBox(width: 6),
+              const Icon(Icons.arrow_forward_rounded, size: 15, color: Colors.white),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _addressSectionContent(List<SavedAddress> savedAddresses) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Align(alignment: Alignment.centerRight, child: _gpsPill()),
+        const SizedBox(height: 10),
+        if (savedAddresses.isNotEmpty) ...[
+          Text('Quick select saved address:',
+              style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.muted)),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final a in savedAddresses) ...[
+                  _addressChip(
+                    icon: a.kind == AddressKind.home
+                        ? Icons.home_rounded
+                        : (a.kind == AddressKind.work ? Icons.work_rounded : Icons.place_rounded),
+                    label: a.label,
+                    selected: _addressCtl.text.trim() == a.line.trim(),
+                    onTap: () => setState(() {
+                      _addressCtl.text = a.line;
+                      _addressError = false;
+                    }),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                _addressChip(
+                  icon: Icons.add_rounded,
+                  label: 'Add new',
+                  selected: false,
+                  onTap: () {
+                    setState(() {
+                      _addressCtl.clear();
+                      _addressError = false;
+                    });
+                    _addressFocusNode.requestFocus();
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        SLTextField(
+          controller: _addressCtl,
+          focusNode: _addressFocusNode,
+          icon: Icons.location_on_outlined,
+          hint: 'Enter service address (e.g. 142 Market St, SF)',
+          hasError: _addressError,
+          onChanged: (_) {
+            if (_addressError) setState(() => _addressError = false);
+          },
+        ),
+        const SizedBox(height: 12),
+        _sectionConfirmButton('Confirm Address', _confirmAddress),
+      ],
+    );
+  }
+
+  List<String> _getSuggestionsForTrade(String trade) {
+    final t = trade.toLowerCase();
+    if (t.contains('electr')) {
+      return const [
+        'Circuit Breaker Tripping',
+        'Outlet Not Working',
+        'Light Fixture Install',
+        'Ceiling Fan Issue',
+        'Wiring Inspection',
+      ];
+    }
+    if (t.contains('plumb')) {
+      return const [
+        'Leaking Pipe / Faucet',
+        'Clogged Drain',
+        'Running Toilet',
+        'Water Heater Issue',
+        'Garbage Disposal',
+      ];
+    }
+    if (t.contains('clean')) {
+      return const [
+        'Deep Home Clean',
+        'Move-in / Move-out',
+        'Kitchen & Bathroom',
+        'Window Cleaning',
+        'Carpet Stain Removal',
+      ];
+    }
+    if (t.contains('handy') || t.contains('carpenter') || t.contains('assembl')) {
+      return const [
+        'Furniture Assembly',
+        'TV Wall Mounting',
+        'Door & Lock Repair',
+        'Drywall Patching',
+        'Shelf Installation',
+      ];
+    }
+    if (t.contains('paint')) {
+      return const [
+        'Interior Room Painting',
+        'Wall Touch-up',
+        'Trim & Molding',
+        'Ceiling Painting',
+        'Cabinet Refinishing',
+      ];
+    }
+    if (t.contains('hvac') || t.contains('air') || t.contains('heat')) {
+      return const [
+        'AC Not Cooling',
+        'Heater Not Working',
+        'Thermostat Fault',
+        'Filter Replacement',
+        'Duct Inspection',
+      ];
+    }
+    return const [
+      'Repair / Fix Issue',
+      'New Installation',
+      'Troubleshooting Fault',
+      'General Maintenance',
+      'Emergency Repair',
+    ];
+  }
+
+  Widget _issueSectionContent(String trade) {
+    final suggestions = _getSuggestionsForTrade(trade);
+    final len = _issueCtl.text.trim().length;
+    final hasTyped = len > 0;
+    final over = len > 60;
+    // Only show error colour once user has started typing
+    final counterColor = over
+        ? SL.redDark
+        : (hasTyped && len >= 3 ? SL.tealDeep : SL.muted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Text('What problem are you experiencing?',
+                  style: SL.manrope(11.5, color: SL.muted)),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: over ? SL.redBg : const Color(0xFFEEF7F6),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: over ? SL.redBorder : const Color(0xFFB2DDD9)),
+              ),
+              child: Text('$len / 60',
+                  style: SL.manrope(10.5, weight: FontWeight.w800, color: counterColor)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SLTextField(
+          controller: _issueCtl,
+          icon: Icons.construction_rounded,
+          hint: 'e.g. Leaking kitchen faucet, sparking outlet, running toilet…',
+          hasError: _issueError,
+          onChanged: (_) {
+            if (_issueError) setState(() => _issueError = false);
+          },
+        ),
+        const SizedBox(height: 12),
+        // Quick-fill hint chips
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: suggestions.map((suggestion) {
+            final isSelected = _issueCtl.text.trim() == suggestion;
+            return GestureDetector(
+              onTap: () => setState(() => _issueCtl.text = suggestion),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                decoration: BoxDecoration(
+                  color: isSelected ? const Color(0xFFDEF5F3) : Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isSelected ? SL.teal : SL.border,
+                    width: isSelected ? 1.5 : 1,
+                  ),
+                  boxShadow: isSelected ? null : SL.cardShadow,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isSelected ? Icons.check_circle_rounded : Icons.lightbulb_outline_rounded,
+                      size: 13,
+                      color: isSelected ? SL.tealDeep : SL.muted,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(suggestion,
+                        style: SL.sora(11.5,
+                            weight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                            color: isSelected ? SL.tealDeep : SL.body)),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 14),
+        _sectionConfirmButton('Confirm issue', _confirmIssue),
+      ],
+    );
+  }
+
+  Widget _accessNotesSectionContent() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Optional — lets the pro arrive fully prepared.',
+            style: SL.manrope(11.5, color: SL.muted)),
+        const SizedBox(height: 12),
+        // 2-column grid of toggleable access note tiles
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final tileW = (constraints.maxWidth - 10) / 2;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: _accessNoteOptions.map((opt) {
+                final icon = opt.$1;
+                final label = opt.$2;
+                final selected = _selectedAccessNotes.contains(label);
+                return GestureDetector(
+                  onTap: () => setState(() {
+                    selected
+                        ? _selectedAccessNotes.remove(label)
+                        : _selectedAccessNotes.add(label);
+                  }),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    width: tileW,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: selected ? const Color(0xFFDEF5F3) : Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: selected ? SL.teal : SL.border,
+                        width: selected ? 1.5 : 1,
+                      ),
+                      boxShadow: SL.cardShadow,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? SL.teal.withValues(alpha: .12)
+                                : const Color(0xFFF0F4F4),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(icon, size: 15,
+                              color: selected ? SL.tealDeep : SL.muted),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(label,
+                              style: SL.sora(11,
+                                  weight: selected
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  color: selected ? SL.tealDeep : SL.body)),
+                        ),
+                        if (selected)
+                          const Icon(Icons.check_circle_rounded,
+                              size: 14, color: SL.teal),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+        SLTextField(
+          controller: _accessDetailCtl,
+          icon: Icons.sticky_note_2_outlined,
+          hint: 'Any other details for the pro? (optional)',
+          maxLines: 3,
+          minLines: 2,
+        ),
+        const SizedBox(height: 14),
+        _sectionConfirmButton('Save & continue', _confirmAccessNotes),
+      ],
+    );
+  }
+
+  Widget _photosAndDescriptionContent() {
+    final descLen = _descriptionCtl.text.length;
+    final hasTyped = descLen > 0;
+    // Only show error state once user has started typing
+    final descErr = hasTyped && (descLen < 10 || descLen > 500);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // ── Photos row ──
+        Row(
+          children: [
+            const Icon(Icons.photo_library_outlined, size: 16, color: SL.teal),
+            const SizedBox(width: 6),
+            Text('Problem photos',
+                style: SL.sora(12.5, weight: FontWeight.w700, color: SL.ink)),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEEF7F6),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: const Color(0xFFB2DDD9)),
+              ),
+              child: Text(
+                '${_photos.length} / 3',
+                style: SL.manrope(10.5, weight: FontWeight.w800, color: SL.tealDeep),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text('Optional — helps the pro arrive ready.',
+            style: SL.manrope(11, color: SL.muted)),
+        const SizedBox(height: 10),
+        // Responsive 3-column photo grid
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final slotW = (constraints.maxWidth - 16) / 3;
+            final slotH = slotW * 0.62;
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final photo in _photos)
+                  SizedBox(
+                    width: slotW,
+                    height: slotH,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.memory(photo,
+                              width: slotW, height: slotH, fit: BoxFit.cover),
+                        ),
+                        Positioned(
+                          top: -6,
+                          right: -6,
+                          child: GestureDetector(
+                            onTap: () => setState(() => _photos.remove(photo)),
+                            child: Container(
+                              width: 22,
+                              height: 22,
+                              decoration: const BoxDecoration(
+                                  color: SL.navy, shape: BoxShape.circle),
+                              child: const Icon(Icons.close_rounded,
+                                  size: 13, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (_photos.length < 3)
+                  GestureDetector(
+                    onTap: () async {
+                      final bytes = await pickImageBytes(context);
+                      if (bytes != null) setState(() => _photos.add(bytes));
+                    },
+                    child: Container(
+                      width: slotW,
+                      height: slotH,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF4FAFA),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                            color: const Color(0xFFB2DDD9), width: 1.5),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: SL.teal.withValues(alpha: .12),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.add_photo_alternate_outlined,
+                                size: 17, color: SL.tealDeep),
+                          ),
+                          const SizedBox(height: 5),
+                          Text('Add photo',
+                              style: SL.sora(9.5,
+                                  weight: FontWeight.w700, color: SL.tealDeep)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 20),
+        // ── Description ──
+        Row(
+          children: [
+            const Icon(Icons.edit_note_rounded, size: 16, color: SL.teal),
+            const SizedBox(width: 6),
+            Text('Describe the issue',
+                style: SL.sora(12.5, weight: FontWeight.w700, color: SL.ink)),
+            const Spacer(),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: descErr ? SL.redBg : const Color(0xFFEEF7F6),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                    color: descErr ? SL.redBorder : const Color(0xFFB2DDD9)),
+              ),
+              child: Text(
+                '$descLen / 500',
+                style: SL.manrope(10.5,
+                    weight: FontWeight.w800,
+                    color: descErr ? SL.red : SL.tealDeep),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SLTextField(
+          controller: _descriptionCtl,
+          hint:
+              'Describe what needs doing — what\'s broken, when it started, any relevant details…',
+          maxLines: 5,
+          minLines: 4,
+        ),
+        const SizedBox(height: 18),
+        _sectionConfirmButton('Confirm details', _confirmSection4),
+      ],
+    );
+  }
+
+  String get _descriptionSummary {
+    final desc = _descriptionCtl.text.trim();
+    if (desc.isEmpty) return 'Photos & description added';
+    if (_photos.isNotEmpty) {
+      return '$desc (${_photos.length} photo${_photos.length > 1 ? 's' : ''})';
+    }
+    return desc;
+  }
+
+  String get _accessNotesSummary {
+    final detail = _accessDetailCtl.text.trim();
+    if (_selectedAccessNotes.isEmpty && detail.isEmpty) return 'No special notes';
+    final parts = <String>[
+      if (_selectedAccessNotes.isNotEmpty) _selectedAccessNotes.join(', '),
+      if (detail.isNotEmpty) detail,
+    ];
+    return parts.join(' — ');
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var i = 1; i <= 3; i++) ...[
-          if (i > 1) const SizedBox(width: 6),
-          Expanded(
-            child: Container(
-              height: 4,
-              decoration: BoxDecoration(
-                color: i <= step ? Colors.white : Colors.white.withValues(alpha: .25),
-                borderRadius: BorderRadius.circular(99),
+    final savedAddresses = context.watch<AddressController>().addresses;
+    final draft = context.watch<BookingController>().draft;
+    final proFirstName = (draft.pro?.name ?? 'your pro').split(' ').first;
+
+    final isAllCompleted =
+        _isAddressValid && _isIssueValid && _isDescriptionValid && _isSection4Confirmed;
+    final doneCount = isAllCompleted ? 4 : _completedCount;
+
+    final summary = isAllCompleted
+        ? '${draft.dateLabel} · ${draft.timeLabel} · ${_issueCtl.text.trim()}'
+        : '$doneCount of 4 sections confirmed · Confirm all to review';
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: SL.paperBg,
+        body: Column(
+          children: [
+            SLFlowHeader(
+              title: 'Job details',
+              subtitle: 'Step 2 of 3 · $doneCount of 4 done',
+              totalSteps: 3,
+              currentStep: 2,
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
+                children: [
+                  SLAccordionSection(
+                    state: _stateFor(1),
+                    index: 1,
+                    title: 'Service address',
+                    doneLabel: 'Address',
+                    doneValue: _addressCtl.text.trim(),
+                    onEdit: () => setState(() => _activeSection = 1),
+                    onLockedTap: _maxUnlockedSection >= 1 ? () => setState(() => _activeSection = 1) : null,
+                    child: _addressSectionContent(savedAddresses),
+                  ),
+                  const SizedBox(height: 12),
+                  SLAccordionSection(
+                    state: _stateFor(2),
+                    index: 2,
+                    title: "What's the issue?",
+                    doneLabel: 'Issue',
+                    doneValue: _issueCtl.text.trim(),
+                    onEdit: () => setState(() => _activeSection = 2),
+                    onLockedTap: _maxUnlockedSection >= 2 ? () => setState(() => _activeSection = 2) : null,
+                    child: _issueSectionContent(draft.pro?.trade ?? ''),
+                  ),
+                  const SizedBox(height: 12),
+                  SLAccordionSection(
+                    state: _stateFor(3),
+                    index: 3,
+                    title: 'Anything $proFirstName should know?',
+                    doneLabel: 'Access notes',
+                    doneValue: _accessNotesSummary,
+                    onEdit: () => setState(() => _activeSection = 3),
+                    onLockedTap: _maxUnlockedSection >= 3 ? () => setState(() => _activeSection = 3) : null,
+                    child: _accessNotesSectionContent(),
+                  ),
+                  const SizedBox(height: 12),
+                  SLAccordionSection(
+                    state: _stateFor(4),
+                    index: 4,
+                    title: 'Photos & description',
+                    doneLabel: 'Details',
+                    doneValue: _descriptionSummary,
+                    onEdit: () => setState(() => _activeSection = 4),
+                    onLockedTap: _maxUnlockedSection >= 4 ? () => setState(() => _activeSection = 4) : null,
+                    child: _photosAndDescriptionContent(),
+                  ),
+                  const SizedBox(height: 16),
+                  SLBanner(
+                    'Your address is kept private and only shared after the pro accepts your request.',
+                    bold: 'Address Privacy Protected.',
+                    icon: Icons.shield_outlined,
+                    green: true,
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
-      ],
+          ],
+        ),
+        bottomNavigationBar: SLStickyContinueBar(
+          summary: summary,
+          ctaLabel: 'Review booking →',
+          onTap: isAllCompleted ? _review : null,
+        ),
+      ),
     );
   }
 }

@@ -18,6 +18,7 @@ abstract final class Routes {
   static const bookingDetails = '/booking/details';
   static const bookingConfirm = '/booking/confirm';
   static const bookingConfirmed = '/booking/confirmed';
+  static const bookingProposal = '/booking/proposal';
   static const postJob = '/post-job';
   static const clientJobs = '/client-jobs';
   static const jobOffers = '/job-offers';

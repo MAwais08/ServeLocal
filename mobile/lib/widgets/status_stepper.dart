@@ -80,6 +80,7 @@ class SLStatusStepper extends StatelessWidget {
 int? bookingStepperStage(Booking b) {
   switch (b.status) {
     case BookingStatus.declined:
+    case BookingStatus.expired:
       return null;
     case BookingStatus.pending:
       return 0;

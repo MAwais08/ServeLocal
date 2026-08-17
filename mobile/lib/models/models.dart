@@ -83,7 +83,7 @@ class SignupDraft {
   AppUser toUser(UserRole role) => AppUser(name: name, email: email, phone: phone, role: role);
 }
 
-enum BookingStatus { pending, confirmed, inProgress, proposed, declined, awaitingClientReview, past }
+enum BookingStatus { pending, confirmed, inProgress, proposed, declined, awaitingClientReview, past, expired }
 
 /// Dynamic helper for displaying a client's real average rating (calculated from worker reviews).
 String displayClientRating(Booking b) {
@@ -107,13 +107,14 @@ class BookingDraft {
   DateTime? selectedDateTime;
   String dateLabel = '';
   String timeLabel = '';
-  String address = '142 Market St, San Francisco';
+  String address = '';
   String? quoteId;
 
   String issueType = '';
   String description = '';
+  String accessNotes = '';
   double visitFee = 75;
-  double repairEst = 95;
+  double repairEst = 0;
   final List<Uint8List> photos = [];
 
   double get total => visitFee + repairEst;
@@ -167,6 +168,7 @@ class Booking {
       'COMPLETED' => BookingStatus.past,
       'DECLINED' => BookingStatus.declined,
       'CANCELLED' => BookingStatus.declined,
+      'EXPIRED' => BookingStatus.expired,
       _ => BookingStatus.pending,
     };
 

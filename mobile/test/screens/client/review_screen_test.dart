@@ -35,6 +35,7 @@ void main() {
         providers: [
           ChangeNotifierProvider<SessionState>.value(value: session),
           ChangeNotifierProvider<BookingController>.value(value: bookingCtl),
+          ChangeNotifierProvider<JobController>(create: (_) => JobController()),
         ],
         child: const MaterialApp(
           home: ReviewScreen(),
@@ -44,7 +45,7 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('Leave a review'), findsOneWidget);
+    expect(find.text('Receipt & Review'), findsOneWidget);
     expect(find.text('Marcus Johnson'), findsOneWidget);
     expect(find.text('How was your experience with Marcus?'), findsOneWidget);
     expect(find.text('Great job!'), findsOneWidget);

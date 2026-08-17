@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -6,9 +8,15 @@ import 'package:provider/provider.dart';
 
 import 'app_routes.dart';
 import 'firebase_options.dart';
+import 'models/models.dart';
 import 'routes.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
+import 'widgets/booking_flow.dart';
+
+/// Hosts the Navigator so app-wide overlays (the "pro accepted" toast) can be
+/// inserted from outside any single screen's own BuildContext.
+final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,6 +59,7 @@ class ServLocalApp extends StatelessWidget {
           return MaterialApp(
             title: 'ServLocal',
             debugShowCheckedModeBanner: false,
+            navigatorKey: _rootNavigatorKey,
             theme: SL.theme(),
             darkTheme: SL.darkTheme(),
             themeMode: themeMode,
@@ -68,26 +77,119 @@ class ServLocalApp extends StatelessWidget {
               );
               // Phones: full-bleed. Tablet / desktop: centre a phone-width column on
               // a neutral backdrop instead of stretching the mobile layout wide.
-              if (mq.size.width < 600) return scaled;
-              return ColoredBox(
-                color: const Color(0xFF0C171C),
-                child: Center(
-                  child: Container(
-                    width: 428,
-                    height: double.infinity,
-                    decoration: const BoxDecoration(
-                      color: SL.bg,
-                      boxShadow: [BoxShadow(color: Color(0x55000000), blurRadius: 42)],
+              final Widget content;
+              if (mq.size.width < 600) {
+                content = scaled;
+              } else {
+                content = ColoredBox(
+                  color: const Color(0xFF0C171C),
+                  child: Center(
+                    child: Container(
+                      width: 428,
+                      height: double.infinity,
+                      decoration: const BoxDecoration(
+                        color: SL.bg,
+                        boxShadow: [BoxShadow(color: Color(0x55000000), blurRadius: 42)],
+                      ),
+                      clipBehavior: Clip.hardEdge,
+                      child: scaled,
                     ),
-                    clipBehavior: Clip.hardEdge,
-                    child: scaled,
                   ),
-                ),
-              );
+                );
+              }
+              return BookingAcceptanceWatcher(navigatorKey: _rootNavigatorKey, child: content);
             },
           );
         },
       ),
     );
   }
+}
+
+/// Polls for bookings the client is waiting on and fires a "pro accepted"
+/// toast the moment one flips from pending/proposed to confirmed, regardless
+/// of which screen is currently on top. Mounted once near the app root
+/// (inside [MaterialApp.builder]) rather than per-screen. Chat and the rest
+/// of this REST-only backend already rely on polling rather than push /
+/// WebSockets — this follows the same pattern.
+class BookingAcceptanceWatcher extends StatefulWidget {
+  const BookingAcceptanceWatcher({super.key, required this.navigatorKey, required this.child});
+
+  final GlobalKey<NavigatorState> navigatorKey;
+  final Widget child;
+
+  @override
+  State<BookingAcceptanceWatcher> createState() => _BookingAcceptanceWatcherState();
+}
+
+class _BookingAcceptanceWatcherState extends State<BookingAcceptanceWatcher> {
+  Timer? _timer;
+  Map<String, BookingStatus> _lastKnown = {};
+  bool _seeded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 25), (_) => _poll());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _poll() async {
+    final navState = widget.navigatorKey.currentState;
+    final ctx = widget.navigatorKey.currentContext;
+    if (navState == null || ctx == null) return;
+
+    final session = ctx.read<SessionState>();
+    if (session.user == null) return;
+
+    final controller = ctx.read<BookingController>();
+    try {
+      await controller.loadBookings();
+    } catch (_) {
+      return;
+    }
+
+    final current = <String, BookingStatus>{
+      for (final b in controller.upcomingBookings)
+        if (b.id.isNotEmpty) b.id: b.status,
+    };
+
+    if (_seeded) {
+      for (final entry in current.entries) {
+        final prev = _lastKnown[entry.key];
+        if (prev != null && prev != BookingStatus.confirmed && entry.value == BookingStatus.confirmed) {
+          final overlay = navState.overlay;
+          if (overlay == null) continue;
+          Booking? booking;
+          for (final b in controller.upcomingBookings) {
+            if (b.id == entry.key) {
+              booking = b;
+              break;
+            }
+          }
+          if (booking == null) continue;
+          final acceptedBooking = booking;
+          showBookingAcceptedToast(
+            overlay,
+            proName: acceptedBooking.pro.name.split(' ').first,
+            whenLabel: '${acceptedBooking.dateLabel} · ${acceptedBooking.timeLabel}',
+            onTap: () {
+              controller.select(acceptedBooking);
+              widget.navigatorKey.currentState?.pushNamed(Routes.bookingDetail);
+            },
+          );
+        }
+      }
+    }
+    _lastKnown = current;
+    _seeded = true;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

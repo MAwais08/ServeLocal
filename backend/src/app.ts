@@ -66,7 +66,13 @@ export function createApp(): Express {
   // parameters, so Express recognizes it as error-handling middleware.
   // Without this, a rejected promise forwarded via asyncHandler's next(err)
   // would have nowhere to go and the request would hang.
-  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+    if (err?.code === 'ECONNABORTED' || err?.type === 'request.aborted') {
+      if (!res.headersSent) {
+        res.status(400).json({ error: 'Request aborted by client' });
+      }
+      return;
+    }
     console.error(err);
     if (res.headersSent) {
       return;

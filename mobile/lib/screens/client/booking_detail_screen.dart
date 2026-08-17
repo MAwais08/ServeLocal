@@ -171,75 +171,35 @@ class BookingDetailScreen extends StatelessWidget {
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE0F2F1),
+                        color: const Color(0xFFFDF0DC),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: SL.teal.withValues(alpha: .3)),
+                        border: Border.all(color: SL.amber.withValues(alpha: .3)),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Row(
                         children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.edit_calendar_rounded, size: 18, color: SL.tealDeep),
-                              const SizedBox(width: 8),
-                              Text('Reschedule Requested', style: SL.sora(14, weight: FontWeight.w800, color: SL.tealDeep)),
-                            ],
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                            child: const Icon(Icons.schedule_rounded, size: 16, color: SL.amber),
                           ),
-                          const SizedBox(height: 6),
-                          Text.rich(
-                            TextSpan(children: [
-                              TextSpan(text: '${pro.name.split(' ').first} suggested a new time: '),
-                              TextSpan(
-                                  text: '${booking?.proposedDate} · ${booking?.proposedTime}',
-                                  style: SL.sora(13, weight: FontWeight.w800, color: SL.ink)),
-                            ]),
-                            style: SL.manrope(12.5, color: SL.body, height: 1.45),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Text(
+                              '${pro.name.split(' ').first} proposed a new time',
+                              style: SL.sora(12.5, weight: FontWeight.w800, color: SL.ink),
+                            ),
                           ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: GestureDetector(
-                                  onTap: () {
-                                    if (booking != null) {
-                                      context.read<BookingController>().acceptProposal(booking);
-                                      slSnack(context, 'Booking confirmed for ${booking.timeLabel}');
-                                    }
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(vertical: 11),
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: SL.teal,
-                                      borderRadius: BorderRadius.circular(12),
-                                      boxShadow: SL.cardShadow,
-                                    ),
-                                    child: Text('Accept New Time', style: SL.sora(12.5, weight: FontWeight.w800, color: Colors.white)),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: GestureDetector(
-                                  onTap: () {
-                                    if (booking != null) {
-                                      context.read<BookingController>().declineProposal(booking);
-                                      slSnack(context, 'Booking cancelled', icon: Icons.cancel_outlined);
-                                    }
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(vertical: 11),
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      border: Border.all(color: SL.redBorder, width: 1.4),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text('Cancel Booking', style: SL.sora(12.5, weight: FontWeight.w800, color: SL.redDark)),
-                                  ),
-                                ),
-                              ),
-                            ],
+                          GestureDetector(
+                            onTap: () => Navigator.pushNamed(context, Routes.bookingProposal),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('View Update', style: SL.manrope(12, weight: FontWeight.w800, color: SL.amber)),
+                                const SizedBox(width: 2),
+                                const Icon(Icons.arrow_forward_rounded, size: 14, color: SL.amber),
+                              ],
+                            ),
                           ),
                         ],
                       ),

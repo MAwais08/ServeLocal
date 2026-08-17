@@ -36,13 +36,15 @@ void main() {
     expect(find.text('Filter Professionals'), findsOneWidget);
     expect(find.text('Service Category'), findsOneWidget);
     expect(find.text('Distance Radius'), findsOneWidget);
-    expect(find.text('Max Visit Fee'), findsOneWidget);
-    expect(find.text('Minimum Rating'), findsOneWidget);
-    expect(find.text('Response Time'), findsOneWidget);
+    expect(find.text('Price range'), findsOneWidget);
+    expect(find.text('Availability'), findsOneWidget);
 
-    // Tap '<$60' max price chip
-    await tester.tap(find.text('<\$60'));
+    // Tap '<5 mi' distance chip to activate a filter
+    await tester.tap(find.text('<5 mi'));
     await tester.pumpAndSettle();
+
+    // Verify active badge in top right appears
+    expect(find.text('1 Active'), findsOneWidget);
 
     // Tap Apply/Show Filters button
     final applyBtn = find.textContaining('Show');

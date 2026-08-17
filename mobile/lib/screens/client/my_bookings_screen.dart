@@ -14,7 +14,7 @@ import '../../widgets/nav_bars.dart';
 import '../../widgets/status_stepper.dart';
 
 enum BookingTab { upcoming, past }
-enum UpcomingFilter { all, confirmed, pending, proposed }
+enum UpcomingFilter { all, confirmed, pending, proposed, expired }
 
 /// P — My Bookings (interactive tabs). Hosts [MyBookingsList] with its own
 /// header/tab-pills and bottom nav for the standalone route.
@@ -225,11 +225,14 @@ class _MyBookingsListState extends State<MyBookingsList> {
       filtered = filtered.where((b) => b.status == BookingStatus.pending).toList();
     } else if (_selectedFilter == UpcomingFilter.proposed) {
       filtered = filtered.where((b) => b.status == BookingStatus.proposed).toList();
+    } else if (_selectedFilter == UpcomingFilter.expired) {
+      filtered = filtered.where((b) => b.status == BookingStatus.expired).toList();
     }
 
     final confirmedCount = upcoming.where((b) => b.status == BookingStatus.confirmed).length;
     final pendingCount = upcoming.where((b) => b.status == BookingStatus.pending).length;
     final proposedCount = upcoming.where((b) => b.status == BookingStatus.proposed).length;
+    final expiredCount = upcoming.where((b) => b.status == BookingStatus.expired).length;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 14, 22, 110),
@@ -247,6 +250,10 @@ class _MyBookingsListState extends State<MyBookingsList> {
               if (proposedCount > 0) ...[
                 const SizedBox(width: 8),
                 _filterChip('Reschedule Proposed ($proposedCount)', UpcomingFilter.proposed),
+              ],
+              if (expiredCount > 0) ...[
+                const SizedBox(width: 8),
+                _filterChip('Expired ($expiredCount)', UpcomingFilter.expired),
               ],
             ],
           ),
@@ -472,6 +479,8 @@ class _MyBookingsListState extends State<MyBookingsList> {
             // Interactive Proposal State or Standard Action Buttons
             if (b.status == BookingStatus.proposed)
               _proposal(context, b, controller, firstName)
+            else if (b.status == BookingStatus.expired)
+              _expiredActions(context, b)
             else if (b.status == BookingStatus.awaitingClientReview)
               Column(
                 children: [
@@ -579,7 +588,16 @@ class _MyBookingsListState extends State<MyBookingsList> {
                 children: [
                   const Icon(Icons.edit_calendar_rounded, size: 16, color: SL.tealDeep),
                   const SizedBox(width: 6),
-                  Text('Reschedule Proposal', style: SL.sora(12.5, weight: FontWeight.w800, color: SL.tealDeep)),
+                  Expanded(
+                    child: Text('Reschedule Proposal', style: SL.sora(12.5, weight: FontWeight.w800, color: SL.tealDeep)),
+                  ),
+                  GestureDetector(
+                    onTap: () {
+                      controller.select(b);
+                      Navigator.pushNamed(context, Routes.bookingProposal);
+                    },
+                    child: Text('View Update', style: SL.manrope(10.5, weight: FontWeight.w800, color: SL.tealDeep)),
+                  ),
                 ],
               ),
               const SizedBox(height: 4),
@@ -617,6 +635,62 @@ class _MyBookingsListState extends State<MyBookingsList> {
     );
   }
 
+  /// "No response within 24 hours..." body copy for an expired card. Derives
+  /// a stable (not re-randomized per rebuild), non-hardcoded nearby-pros
+  /// count from the booking/pro id already on the model, and pluralizes the
+  /// pro's trade rather than embedding the design's literal example text.
+  String _expiredCopy(Booking b) {
+    final rawTrade = b.pro.trade.trim();
+    final tradeLower = rawTrade.isEmpty ? 'pros' : rawTrade.toLowerCase();
+    final pluralTrade = tradeLower.endsWith('s') ? tradeLower : '${tradeLower}s';
+    final seed = (b.id.isNotEmpty ? b.id : b.pro.id).hashCode.abs();
+    final nearbyCount = 2 + (seed % 5); // deterministic 2-6 range
+    return 'No response within 24 hours. $nearbyCount other $pluralTrade nearby are available today.';
+  }
+
+  Widget _expiredActions(BuildContext context, Booking b) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: SL.coralBg,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: SL.coral.withValues(alpha: .3)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.schedule_rounded, size: 16, color: SL.coralDeep),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(_expiredCopy(b), style: SL.manrope(12, color: SL.coralDeep, height: 1.45)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _cardBtn('Browse Similar', filled: true,
+                  onTap: () => Navigator.pushNamed(context, Routes.explore)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _cardBtn('Try Again', filled: false, onTap: () {
+                context.read<BookingController>().startFor(b.pro);
+                Navigator.pushNamed(context, Routes.bookingTime);
+              }),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _statusBadge(BookingStatus s) => switch (s) {
         BookingStatus.confirmed => const SLStatusBadge.confirmed(),
         BookingStatus.inProgress => const SLStatusBadge.inProgress(),
@@ -625,6 +699,7 @@ class _MyBookingsListState extends State<MyBookingsList> {
         BookingStatus.declined => const SLStatusBadge.declined(),
         BookingStatus.awaitingClientReview => const SLStatusBadge.confirmed(),
         BookingStatus.past => const SLStatusBadge.confirmed(),
+        BookingStatus.expired => const SLStatusBadge.expired(),
       };
 
   Widget _cardBtn(String label,

@@ -10,6 +10,12 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 
 /// D — Booking Confirmed. Shows the booking that was just created.
+///
+/// Matches the Book Now Flow design's "4 · Request Sent (pending)" screen: a
+/// resolution screen, not a form step — no header chrome, centered icon
+/// badge + status copy on the warm-paper background, then a flat detail
+/// card. The "Booking confirmed" branch below isn't part of this redesign;
+/// it keeps its existing look, just restyled onto the same paper background.
 class BookingConfirmedScreen extends StatelessWidget {
   const BookingConfirmedScreen({super.key});
 
@@ -22,33 +28,58 @@ class BookingConfirmedScreen extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
+        backgroundColor: SL.paperBg,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(22, 24, 22, 26),
+            padding: const EdgeInsets.fromLTRB(22, 26, 22, 26),
             children: [
               Column(
                 children: [
                   Container(
-                    width: 84,
-                    height: 84,
+                    width: 80,
+                    height: 80,
                     decoration: BoxDecoration(
-                      gradient: pending ? SL.headerGradient : SL.successGradient,
+                      gradient: pending ? SL.tealButtonGradient : SL.successGradient,
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                            color: (pending ? SL.teal : SL.green).withValues(alpha: .5),
-                            blurRadius: 30,
-                            offset: const Offset(0, 12),
+                            color: (pending ? SL.teal : SL.green).withValues(alpha: .4),
+                            blurRadius: 32,
+                            offset: const Offset(0, 14),
                             spreadRadius: -10),
                       ],
                     ),
-                    child: Icon(pending ? Icons.schedule_send_rounded : Icons.check_rounded,
-                        size: 38, color: Colors.white),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Positioned(
+                          top: 9,
+                          left: 15,
+                          child: Container(
+                            width: 32,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(20),
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.white.withValues(alpha: .38),
+                                  Colors.white.withValues(alpha: 0),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Icon(pending ? Icons.schedule_send_rounded : Icons.check_rounded,
+                            size: 36, color: Colors.white),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Text(pending ? 'Request sent' : 'Booking confirmed',
-                      style: SL.sora(23, weight: FontWeight.w800, spacing: -.5)),
-                  const SizedBox(height: 6),
+                      style: SL.sora(22, weight: FontWeight.w800, spacing: -.4)),
+                  const SizedBox(height: 10),
                   if (pending)
                     Text("Awaiting $firstName's confirmation",
                         textAlign: TextAlign.center,
@@ -65,11 +96,11 @@ class BookingConfirmedScreen extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
               Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(SL.rCard),
                   boxShadow: SL.cardShadowLg,
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -93,13 +124,13 @@ class BookingConfirmedScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+                    SLKeyValueRow('Service', booking?.service ?? 'Sink leak repair'),
                     SLKeyValueRow(
                         'Date & time',
                         booking == null
                             ? 'Tue May 26 · 9:00 AM'
                             : '${booking.dateLabel} · ${booking.timeLabel}'),
                     SLKeyValueRow('Address', booking?.address ?? '142 Market St'),
-                    SLKeyValueRow('Service', booking?.service ?? 'Sink leak repair'),
                     SLKeyValueRow(
                       'Est. total',
                       booking == null

@@ -27,7 +27,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
   final _formKey = GlobalKey<FormState>();
   final _title = TextEditingController(text: 'Kitchen sink is leaking');
   final _description = TextEditingController(
-      text: 'Leaky pipe under the kitchen sink — dripping constantly into the cabinet. Started yesterday. Need it fixed ASAP.');
+    text:
+        'Leaky pipe under the kitchen sink — dripping constantly into the cabinet. Started yesterday. Need it fixed ASAP.',
+  );
   final _location = TextEditingController(text: '142 Market St, San Francisco');
   final _budgetMin = TextEditingController(text: '100');
   final _budgetMax = TextEditingController(text: '200');
@@ -35,6 +37,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
   int _when = 0;
   int _budget = 0;
   bool _busy = false;
+  bool _success = false;
   late final List<Uint8List> _photos;
 
   @override
@@ -57,7 +60,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
   }
 
   Future<void> _post() async {
-    if (_busy) return;
+    if (_busy || _success) return;
     if (!_formKey.currentState!.validate()) return;
     final gigController = context.read<GigController>();
     final jobController = context.read<JobController>();
@@ -69,7 +72,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
     final categoryName = _categories[_category];
     var categoryId = gigController.getCategoryId(categoryName);
     if (categoryId == null && gigController.categoryNames.isNotEmpty) {
-      categoryId = gigController.getCategoryId(gigController.categoryNames.first);
+      categoryId = gigController.getCategoryId(
+        gigController.categoryNames.first,
+      );
     }
     if (categoryId == null) {
       slSnack(context, 'Please select a valid category');
@@ -83,12 +88,19 @@ class _PostJobScreenState extends State<PostJobScreen> {
     };
 
     final budgetModeApi = _budget == 1 ? 'SET_RANGE' : 'OPEN_TO_QUOTES';
-    final minVal = _budget == 1 ? double.tryParse(_budgetMin.text.trim()) : null;
-    final maxVal = _budget == 1 ? double.tryParse(_budgetMax.text.trim()) : null;
+    final minVal = _budget == 1
+        ? double.tryParse(_budgetMin.text.trim())
+        : null;
+    final maxVal = _budget == 1
+        ? double.tryParse(_budgetMax.text.trim())
+        : null;
 
     if (_budget == 1) {
       if (minVal == null || maxVal == null || minVal <= 0 || maxVal <= 0) {
-        slSnack(context, 'Please enter valid minimum and maximum budget values');
+        slSnack(
+          context,
+          'Please enter valid minimum and maximum budget values',
+        );
         return;
       }
       if (maxVal <= minVal) {
@@ -113,11 +125,26 @@ class _PostJobScreenState extends State<PostJobScreen> {
         budgetMax: maxVal,
       );
       if (!mounted) return;
-      Navigator.pushReplacementNamed(context, Routes.bookings, arguments: {'segment': 'jobPosts'});
+      setState(() {
+        _busy = false;
+        _success = true;
+      });
+      // Brief success flash before navigating — never a silent double-tap
+      // gap between "loading" and the next screen appearing.
+      await Future.delayed(const Duration(milliseconds: 700));
+      if (!mounted) return;
+      Navigator.pushReplacementNamed(
+        context,
+        Routes.bookings,
+        arguments: {'segment': 'jobPosts'},
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      slSnack(context, 'Failed to post job: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}');
+      slSnack(
+        context,
+        'Failed to post job: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}',
+      );
     }
   }
 
@@ -128,7 +155,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
       child: Scaffold(
         body: Column(
           children: [
-            const SLHeader(title: 'Post a job', subtitle: 'Describe it once — pros come to you'),
+            const SLHeader(
+              title: 'Post a job',
+              subtitle: 'Describe it once — pros come to you',
+            ),
             Expanded(
               child: Form(
                 key: _formKey,
@@ -141,8 +171,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
                       runSpacing: 8,
                       children: [
                         for (var i = 0; i < _categories.length; i++)
-                          SLPill(i == 3 ? 'More ▾' : _categories[i],
-                              selected: i == _category, onTap: () => setState(() => _category = i)),
+                          SLPill(
+                            i == 3 ? 'More ▾' : _categories[i],
+                            selected: i == _category,
+                            onTap: () => setState(() => _category = i),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -159,7 +192,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
                       controller: _description,
                       hint: 'Tell pros what needs doing…',
                       maxLines: 3,
-                      validator: (v) => Validators.minLength(v, 10, 'Description'),
+                      validator: (v) =>
+                          Validators.minLength(v, 10, 'Description'),
                     ),
                     const SizedBox(height: 14),
                     const SLFieldLabel('Photos'),
@@ -178,20 +212,32 @@ class _PostJobScreenState extends State<PostJobScreen> {
                                   bottom: 0,
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(12),
-                                    child: Image.memory(photo, width: 64, height: 64, fit: BoxFit.cover),
+                                    child: Image.memory(
+                                      photo,
+                                      width: 64,
+                                      height: 64,
+                                      fit: BoxFit.cover,
+                                    ),
                                   ),
                                 ),
                                 Positioned(
                                   top: 0,
                                   right: 0,
                                   child: GestureDetector(
-                                    onTap: () => setState(() => _photos.remove(photo)),
+                                    onTap: () =>
+                                        setState(() => _photos.remove(photo)),
                                     child: Container(
                                       width: 19,
                                       height: 19,
-                                      decoration:
-                                          const BoxDecoration(color: SL.navy, shape: BoxShape.circle),
-                                      child: const Icon(Icons.close_rounded, size: 11, color: Colors.white),
+                                      decoration: const BoxDecoration(
+                                        color: SL.navy,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.close_rounded,
+                                        size: 11,
+                                        color: Colors.white,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -201,7 +247,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
                         GestureDetector(
                           onTap: () async {
                             final bytes = await pickImageBytes(context);
-                            if (bytes != null) setState(() => _photos.add(bytes));
+                            if (bytes != null) {
+                              setState(() => _photos.add(bytes));
+                            }
                           },
                           child: Container(
                             width: 64,
@@ -209,9 +257,16 @@ class _PostJobScreenState extends State<PostJobScreen> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFB9C6CD), width: 1.8),
+                              border: Border.all(
+                                color: const Color(0xFFB9C6CD),
+                                width: 1.8,
+                              ),
                             ),
-                            child: const Icon(Icons.add_rounded, size: 17, color: SL.hint),
+                            child: const Icon(
+                              Icons.add_rounded,
+                              size: 17,
+                              color: SL.hint,
+                            ),
                           ),
                         ),
                       ],
@@ -223,17 +278,28 @@ class _PostJobScreenState extends State<PostJobScreen> {
                         const SLFieldLabel('Location'),
                         GestureDetector(
                           onTap: () async {
-                            final loc = await LocationService.getCurrentLocation();
+                            final loc =
+                                await LocationService.getCurrentLocation();
                             if (loc != null && mounted) {
                               setState(() => _location.text = loc);
                             }
                           },
                           child: Row(
                             children: [
-                              const Icon(Icons.my_location_rounded, size: 13, color: SL.teal),
+                              const Icon(
+                                Icons.my_location_rounded,
+                                size: 13,
+                                color: SL.teal,
+                              ),
                               const SizedBox(width: 4),
-                              Text('Use current location',
-                                  style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.teal)),
+                              Text(
+                                'Use current location',
+                                style: SL.manrope(
+                                  11.5,
+                                  weight: FontWeight.w700,
+                                  color: SL.teal,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -246,8 +312,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
                       validator: (v) => Validators.required(v, 'Location'),
                     ),
                     const SizedBox(height: 6),
-                    Text('Only your area is shown publicly — exact address after you accept an offer',
-                        style: SL.manrope(11.5, color: SL.hint)),
+                    Text(
+                      'Only your area is shown publicly — exact address after you accept an offer',
+                      style: SL.manrope(11.5, color: SL.hint),
+                    ),
                     const SizedBox(height: 14),
                     const SLFieldLabel('When do you need it?'),
                     Row(
@@ -255,10 +323,17 @@ class _PostJobScreenState extends State<PostJobScreen> {
                         for (var i = 0; i < _urgencies.length; i++) ...[
                           if (i > 0) const SizedBox(width: 8),
                           Expanded(
-                            child: _urgencyChip(_urgencies[i], i,
-                                selectedBg: i == 0 ? SL.redBg : const Color(0x140097A7),
-                                selectedBorder: i == 0 ? const Color(0xFFE5B5B2) : SL.teal,
-                                selectedText: i == 0 ? SL.redDark : SL.tealDeep),
+                            child: _urgencyChip(
+                              _urgencies[i],
+                              i,
+                              selectedBg: i == 0
+                                  ? SL.redBg
+                                  : const Color(0x140097A7),
+                              selectedBorder: i == 0
+                                  ? const Color(0xFFE5B5B2)
+                                  : SL.teal,
+                              selectedText: i == 0 ? SL.redDark : SL.tealDeep,
+                            ),
                           ),
                         ],
                       ],
@@ -276,11 +351,20 @@ class _PostJobScreenState extends State<PostJobScreen> {
                       const SizedBox(height: 12),
                       Builder(
                         builder: (context) {
-                          final minVal = double.tryParse(_budgetMin.text.trim());
-                          final maxVal = double.tryParse(_budgetMax.text.trim());
-                          final isMinErr = _budgetMin.text.trim().isNotEmpty && (minVal == null || minVal <= 0);
-                          final isMaxErr = _budgetMax.text.trim().isNotEmpty &&
-                              (maxVal == null || maxVal <= 0 || (minVal != null && maxVal <= minVal));
+                          final minVal = double.tryParse(
+                            _budgetMin.text.trim(),
+                          );
+                          final maxVal = double.tryParse(
+                            _budgetMax.text.trim(),
+                          );
+                          final isMinErr =
+                              _budgetMin.text.trim().isNotEmpty &&
+                              (minVal == null || minVal <= 0);
+                          final isMaxErr =
+                              _budgetMax.text.trim().isNotEmpty &&
+                              (maxVal == null ||
+                                  maxVal <= 0 ||
+                                  (minVal != null && maxVal <= minVal));
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -295,7 +379,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
                                       hint: '100',
                                       hasError: isMinErr,
                                       keyboardType: TextInputType.number,
-                                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.digitsOnly,
+                                      ],
                                       onChanged: (_) => setState(() {}),
                                     ),
                                   ],
@@ -313,7 +399,9 @@ class _PostJobScreenState extends State<PostJobScreen> {
                                       hint: '200',
                                       hasError: isMaxErr,
                                       keyboardType: TextInputType.number,
-                                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.digitsOnly,
+                                      ],
                                       onChanged: (_) => setState(() {}),
                                     ),
                                   ],
@@ -325,10 +413,19 @@ class _PostJobScreenState extends State<PostJobScreen> {
                       ),
                     ],
                     const SizedBox(height: 16),
-                    const SLBanner('can send offers. You choose who to hire.',
-                        bold: 'Only verified pros', icon: Icons.shield_outlined),
+                    const SLBanner(
+                      'can send offers. You choose who to hire.',
+                      bold: 'Only verified pros',
+                      icon: Icons.shield_outlined,
+                    ),
                     const SizedBox(height: 16),
-                    SLPrimaryButton("Post Job — It's Free", loading: _busy, onTap: _post),
+                    SLPrimaryButton(
+                      "Post Job — It's Free",
+                      loading: _busy,
+                      success: _success,
+                      successLabel: 'Posted!',
+                      onTap: _post,
+                    ),
                   ],
                 ),
               ),
@@ -339,8 +436,13 @@ class _PostJobScreenState extends State<PostJobScreen> {
     );
   }
 
-  Widget _urgencyChip(String label, int index,
-      {required Color selectedBg, required Color selectedBorder, required Color selectedText}) {
+  Widget _urgencyChip(
+    String label,
+    int index, {
+    required Color selectedBg,
+    required Color selectedBorder,
+    required Color selectedText,
+  }) {
     final selected = _when == index;
     return GestureDetector(
       onTap: () => setState(() => _when = index),
@@ -349,13 +451,20 @@ class _PostJobScreenState extends State<PostJobScreen> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? selectedBg : Colors.white,
-          border: Border.all(color: selected ? selectedBorder : SL.border, width: selected ? 1.4 : 1),
+          border: Border.all(
+            color: selected ? selectedBorder : SL.border,
+            width: selected ? 1.4 : 1,
+          ),
           borderRadius: BorderRadius.circular(11),
         ),
-        child: Text(label,
-            style: SL.manrope(12,
-                weight: selected ? FontWeight.w800 : FontWeight.w700,
-                color: selected ? selectedText : SL.label)),
+        child: Text(
+          label,
+          style: SL.manrope(
+            12,
+            weight: selected ? FontWeight.w800 : FontWeight.w700,
+            color: selected ? selectedText : SL.label,
+          ),
+        ),
       ),
     );
   }
@@ -369,13 +478,20 @@ class _PostJobScreenState extends State<PostJobScreen> {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? SL.teal.withValues(alpha: .08) : Colors.white,
-          border: Border.all(color: selected ? SL.teal : SL.border, width: selected ? 1.4 : 1),
+          border: Border.all(
+            color: selected ? SL.teal : SL.border,
+            width: selected ? 1.4 : 1,
+          ),
           borderRadius: BorderRadius.circular(11),
         ),
-        child: Text(label,
-            style: SL.manrope(12,
-                weight: selected ? FontWeight.w800 : FontWeight.w700,
-                color: selected ? SL.tealDeep : SL.label)),
+        child: Text(
+          label,
+          style: SL.manrope(
+            12,
+            weight: selected ? FontWeight.w800 : FontWeight.w700,
+            color: selected ? SL.tealDeep : SL.label,
+          ),
+        ),
       ),
     );
   }
