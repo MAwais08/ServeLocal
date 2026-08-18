@@ -27,9 +27,12 @@ class ApiClient {
 
   static String? get sharedToken => _sharedToken;
 
+  static const String liveApiUrl = 'https://servelocal-production.up.railway.app/api';
+
   static String get defaultBaseUrl {
     const override = String.fromEnvironment('API_BASE_URL');
     if (override.isNotEmpty) return override;
+    if (kReleaseMode) return liveApiUrl;
     if (kIsWeb) return 'http://localhost:5000/api';
     if (Platform.isAndroid) return 'http://10.0.2.2:5000/api';
     return 'http://localhost:5000/api';
