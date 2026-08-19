@@ -47,7 +47,6 @@ import 'screens/worker/create_gig_screen.dart';
 import 'screens/worker/earnings_screen.dart';
 import 'screens/worker/edit_public_profile_screen.dart';
 import 'screens/worker/incoming_request_screen.dart';
-import 'screens/worker/job_board_screen.dart';
 import 'screens/worker/send_offer_screen.dart';
 import 'screens/worker/services_pricing_screen.dart';
 import 'screens/worker/subscription_screen.dart';
@@ -116,7 +115,7 @@ final Map<String, WidgetBuilder> appRoutes = {
   Routes.workerLive: (_) => const WorkerLiveScreen(),
   Routes.workerDashboard: (_) => const WorkerDashboardScreen(),
   Routes.incomingRequest: (_) => const IncomingRequestScreen(),
-  Routes.jobBoard: (_) => const JobBoardScreen(),
+  Routes.jobBoard: (_) => const WorkerJobsScreen(initialSegment: JobsSegment.jobBoard),
   Routes.sendOffer: (_) => const SendOfferScreen(),
   Routes.workerJobs: (_) => const WorkerJobsScreen(),
   Routes.workerJobDetail: (_) => const WorkerJobDetailScreen(),

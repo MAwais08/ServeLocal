@@ -178,88 +178,96 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        gradient: SL.headerGradient,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+        gradient: SL.inkHeaderGradient,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
       ),
-      padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 16, 22, 48),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            alignment: Alignment.center,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: .2),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white.withValues(alpha: .4), width: 2),
-            ),
-            child: avatarBytes != null
-                ? Image.memory(
-                    avatarBytes,
-                    width: 52,
-                    height: 52,
-                    fit: BoxFit.cover,
-                  )
-                : (avatarUrl != null && avatarUrl.isNotEmpty)
-                    ? Image.network(
-                        avatarUrl,
-                        width: 52,
-                        height: 52,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Text(initials, style: SL.sora(16, color: Colors.white)),
-                      )
-                    : Text(initials, style: SL.sora(16, color: Colors.white)),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
+        child: CustomPaint(
+          painter: const SLDottedTexturePainter(),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 16, 22, 48),
+            child: Row(
               children: [
-                Text(name,
-                    style: SL.sora(17, color: Colors.white, spacing: -.3)),
-                Text.rich(
-                  TextSpan(children: [
-                    const TextSpan(text: 'Master Plumber · '),
-                    const WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: Icon(Icons.star_rounded, size: 11, color: SL.yellow),
+                Container(
+                  width: 52,
+                  height: 52,
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .2),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white.withValues(alpha: .4), width: 2),
+                  ),
+                  child: avatarBytes != null
+                      ? Image.memory(
+                          avatarBytes,
+                          width: 52,
+                          height: 52,
+                          fit: BoxFit.cover,
+                        )
+                      : (avatarUrl != null && avatarUrl.isNotEmpty)
+                          ? Image.network(
+                              avatarUrl,
+                              width: 52,
+                              height: 52,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Text(initials, style: SL.sora(16, color: Colors.white)),
+                            )
+                          : Text(initials, style: SL.sora(16, color: Colors.white)),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name,
+                          style: SL.sora(17, color: Colors.white, spacing: -.3)),
+                      Text.rich(
+                        TextSpan(children: [
+                          const TextSpan(text: 'Master Plumber · '),
+                          const WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: Icon(Icons.star_rounded, size: 11, color: SL.yellow),
+                          ),
+                          TextSpan(text: ' ${MockData.getWorkerRatingFormatted(name)} (${MockData.getWorkerReviewCount(name)})'),
+                        ]),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: SL.manrope(12, color: Colors.white.withValues(alpha: .8)),
+                      ),
+                    ],
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => setState(() => _available = !_available),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .16),
+                      borderRadius: BorderRadius.circular(99),
                     ),
-                    TextSpan(text: ' ${MockData.getWorkerRatingFormatted(name)} (${MockData.getWorkerReviewCount(name)})'),
-                  ]),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: SL.manrope(12, color: Colors.white.withValues(alpha: .8)),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: _available ? SL.greenDot : SL.faint,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Text(_available ? 'Available' : 'Away',
+                            style: SL.manrope(11.5, weight: FontWeight.w800, color: Colors.white)),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-          GestureDetector(
-            onTap: () => setState(() => _available = !_available),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .16),
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: _available ? SL.greenDot : SL.faint,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Text(_available ? 'Available' : 'Away',
-                      style: SL.manrope(11.5, weight: FontWeight.w800, color: Colors.white)),
-                ],
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

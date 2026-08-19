@@ -6,7 +6,7 @@ import '../theme.dart';
 
 enum ClientTab { home, explore, bookings, chats, account }
 
-enum WorkerTab { dashboard, gigs, jobBoard, chats, profile }
+enum WorkerTab { dashboard, gigs, jobs, chats, profile }
 
 /// Floating dark navigation bar with a teal active pill — client variant.
 class ClientNavBar extends StatelessWidget {
@@ -38,7 +38,7 @@ class WorkerNavBar extends StatelessWidget {
       items: [
         _NavItem(Icons.dashboard_outlined, 'Dashboard', WorkerTab.dashboard == active, Routes.workerDashboard),
         _NavItem(Icons.storefront_outlined, 'My Gigs', WorkerTab.gigs == active, Routes.servicesPricing),
-        _NavItem(Icons.work_outline_rounded, 'Job Board', WorkerTab.jobBoard == active, Routes.jobBoard),
+        _NavItem(Icons.work_outline_rounded, 'Jobs', WorkerTab.jobs == active, Routes.workerJobs),
         _NavItem(Icons.chat_bubble_outline_rounded, 'Chats', WorkerTab.chats == active, Routes.messages),
         _NavItem(Icons.person_outline_rounded, 'Profile', WorkerTab.profile == active, Routes.workerProfile),
       ],

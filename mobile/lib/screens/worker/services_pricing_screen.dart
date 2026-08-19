@@ -1,23 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
 import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
-import '../../widgets/gig_photo_card.dart';
-import '../../widgets/motion.dart';
 import '../../widgets/nav_bars.dart';
 
-enum WorkerGigsTab { listedGigs, bookingRequests }
-enum BookingFilterStatus { all, pending, confirmed, completed, cancelled }
-
-/// W — Worker · Services & Pricing (My Gigs Tab).
-/// High-converting Fiverr-seller style Gig Management Hub matching Client Explore layout.
+/// Worker · Services & Pricing (My Gigs Storefront Grid).
+/// Pure storefront and listing management screen matching Design 1a Phone A1.
 class ServicesPricingScreen extends StatefulWidget {
   const ServicesPricingScreen({super.key});
 
@@ -26,10 +19,6 @@ class ServicesPricingScreen extends StatefulWidget {
 }
 
 class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
-  WorkerGigsTab _currentTab = WorkerGigsTab.listedGigs;
-  BookingFilterStatus _selectedBookingFilter = BookingFilterStatus.all;
-  String? _filteredGigTitle;
-
   final List<ServiceGig> _myGigs = [];
 
   @override
@@ -48,10 +37,9 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
     final gigCtrl = context.watch<GigController>();
     final bookingCtl = context.watch<BookingController>();
     final myGigs = gigCtrl.myGigs;
-    final activeCount = myGigs.where((g) => g.isActive).length;
 
     final allBookings = bookingCtl.bookings;
-    final pendingCount = allBookings.where((b) => b.status == BookingStatus.pending).length;
+    final totalBookings = allBookings.length;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -60,14 +48,12 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
           children: [
             Column(
               children: [
-                // Top Header matching Client Explore layout (Pill switch inside header + Create Gig action bar)
-                _buildHeader(context, pendingCount),
+                // Top Header matching Design 1a Phone A1
+                _buildHeader(context, myGigs, totalBookings),
 
-                // Main Tab Content
+                // Main Storefront Gigs Grid / List
                 Expanded(
-                  child: _currentTab == WorkerGigsTab.listedGigs
-                      ? _buildListedGigsTab(myGigs, activeCount, allBookings)
-                      : _buildBookingRequestsTab(allBookings),
+                  child: _buildStorefrontContent(myGigs, allBookings, gigCtrl.isLoading),
                 ),
               ],
             ),
@@ -81,180 +67,166 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
     );
   }
 
-  // --- HEADER WITH TOGGLE SWITCH INSIDE HEADER + CREATE GIG BAR (MATCHING CLIENT EXPLORE!) ---
-  Widget _buildHeader(BuildContext context, int pendingCount) {
+  // --- HEADER WITH METRICS & HERO CREATE GIG CTA (DESIGN 1A PHONE A1) ---
+  Widget _buildHeader(BuildContext context, List<ServiceGig> myGigs, int totalBookings) {
     return Container(
+      width: double.infinity,
       decoration: const BoxDecoration(
-        gradient: SL.headerGradient,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        gradient: SL.inkHeaderGradient,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
       ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 14, 22, 18),
-          child: Column(
-            children: [
-              // Row 1: Title & Segmented Toggle Switch inside header (Matching Client Explore)
-              Row(
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
+        child: CustomPaint(
+          painter: const SLDottedTexturePainter(),
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 14, 22, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('My Service Gigs',
-                            style: SL.sora(20, weight: FontWeight.w800, color: Colors.white)),
-                        const SizedBox(height: 2),
-                        Text('Manage gigs & client bookings',
-                            style: SL.manrope(12, color: Colors.white.withValues(alpha: .85))),
-                      ],
+                  Text(
+                    'My Gigs',
+                    style: SL.sora(20, weight: FontWeight.w800, color: Colors.white),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${myGigs.length} listing${myGigs.length == 1 ? '' : 's'} · storefront & pricing',
+                    style: SL.manrope(12, color: Colors.white.withValues(alpha: .85)),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Metrics Row (Bookings & Rating)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .16),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.white.withValues(alpha: .25)),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                '$totalBookings',
+                                style: SL.sora(16, weight: FontWeight.w800, color: Colors.white),
+                              ),
+                              const SizedBox(height: 2),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(Icons.calendar_month_outlined, size: 12, color: Colors.white),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Bookings',
+                                    style: SL.manrope(10, weight: FontWeight.w600, color: Colors.white.withValues(alpha: .8)),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .16),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.white.withValues(alpha: .25)),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                '4.8★',
+                                style: SL.sora(16, weight: FontWeight.w800, color: Colors.white),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Rating',
+                                style: SL.manrope(10, weight: FontWeight.w600, color: Colors.white.withValues(alpha: .8)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Hero "+ Create New Gig" Action Card
+                  GestureDetector(
+                    onTap: () async {
+                      final newGig = await Navigator.pushNamed(context, Routes.createGig);
+                      if (newGig is ServiceGig) {
+                        setState(() => _myGigs.insert(0, newGig));
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF00A9B5), Color(0xFF0097A7)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x660097A7), blurRadius: 16, offset: Offset(0, 6)),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: .22),
+                            ),
+                            child: const Center(
+                              child: Icon(Icons.add, size: 15, color: Colors.white),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Create New Gig',
+                            style: SL.sora(14, weight: FontWeight.w800, color: Colors.white),
+                          ),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: .22),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              '+ New',
+                              style: SL.manrope(10.5, weight: FontWeight.w800, color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-
-              // Segmented Toggle Switch inside Header
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .18),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.white.withValues(alpha: .25)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _headerTabButton(
-                        title: 'My Listed Gigs',
-                        isSelected: _currentTab == WorkerGigsTab.listedGigs,
-                        onTap: () => setState(() {
-                          _currentTab = WorkerGigsTab.listedGigs;
-                          _filteredGigTitle = null;
-                        }),
-                      ),
-                    ),
-                    Expanded(
-                      child: _headerTabButton(
-                        title: 'Client Bookings',
-                        isSelected: _currentTab == WorkerGigsTab.bookingRequests,
-                        badge: pendingCount > 0 ? '$pendingCount' : null,
-                        pulseBadge: pendingCount > 0,
-                        onTap: () => setState(() => _currentTab = WorkerGigsTab.bookingRequests),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Row 2: "+ Create New Service Gig" Action Bar (Positioned where search bar is on Client Explore!)
-              GestureDetector(
-                onTap: () async {
-                  final newGig = await Navigator.pushNamed(context, Routes.createGig);
-                  if (newGig is ServiceGig) {
-                    setState(() => _myGigs.insert(0, newGig));
-                  }
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x1A000000), blurRadius: 10, offset: Offset(0, 3)),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.add_circle_rounded, size: 20, color: SL.tealDeep),
-                      const SizedBox(width: 10),
-                      Text('+ Create New Service Gig',
-                          style: SL.sora(13.5, weight: FontWeight.w800, color: SL.tealDeep)),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: SL.teal.withValues(alpha: .12),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text('Publish', style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.tealDeep)),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _headerTabButton({
-    required String title,
-    required bool isSelected,
-    String? badge,
-    bool isBadgeMint = false,
-    bool pulseBadge = false,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: isSelected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(11),
-          boxShadow: isSelected
-              ? const [BoxShadow(color: Color(0x1F000000), blurRadius: 6, offset: Offset(0, 2))]
-              : null,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              title,
-              style: SL.sora(12.5,
-                  weight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  color: isSelected ? SL.ink : Colors.white),
-            ),
-            if (badge != null) ...[
-              const SizedBox(width: 6),
-              Builder(builder: (context) {
-                final chip = Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? (isBadgeMint ? const Color(0xFFE0F2F1) : SL.bgSubtle)
-                        : Colors.white.withValues(alpha: .25),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Text(
-                    badge,
-                    style: SL.manrope(10.5,
-                        weight: FontWeight.w800,
-                        color: isSelected ? (isBadgeMint ? SL.tealDeep : SL.body) : Colors.white),
-                  ),
-                );
-                if (!pulseBadge) return chip;
-                return chip
-                    .animate(onPlay: (c) => c.repeat(reverse: true))
-                    .scaleXY(begin: 1, end: 1.15, duration: slMotion(context, 700.ms));
-              }),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  // --- TAB 1: LISTED GIGS TAB ---
-  Widget _buildListedGigsTab(List<ServiceGig> myGigs, int activeCount, List<Booking> allBookings) {
-    final gigCtrl = context.watch<GigController>();
-    if (gigCtrl.isLoading || (!gigCtrl.hasLoadedMyGigs && myGigs.isEmpty)) {
+  // --- STOREFRONT GIGS LIST ---
+  Widget _buildStorefrontContent(List<ServiceGig> myGigs, List<Booking> allBookings, bool isLoading) {
+    if (isLoading && myGigs.isEmpty) {
       return ListView(
-        padding: const EdgeInsets.fromLTRB(22, 14, 22, 110),
+        padding: const EdgeInsets.fromLTRB(22, 16, 22, 110),
         children: const [
           SLSkeletonCard(),
           SizedBox(height: 12),
@@ -263,112 +235,61 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
       );
     }
 
-    final totalViews = myGigs.fold(0, (sum, g) => sum + g.viewsCount);
-    final totalBookings = myGigs.fold(0, (sum, g) => sum + g.bookingsCount);
+    if (myGigs.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.storefront_outlined, size: 48, color: SL.muted),
+              const SizedBox(height: 14),
+              Text(
+                'No Gigs Listed Yet',
+                style: SL.sora(16, weight: FontWeight.w800, color: SL.navy),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Tap "+ Create New Gig" above to publish your first service listing on the marketplace.',
+                style: SL.manrope(13, color: SL.muted),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 14, 22, 110),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
       children: [
-        // Performance Dashboard Metrics
-        _buildSellerPerformanceCard(activeCount, totalViews, totalBookings),
-        const SizedBox(height: 18),
-
-        // Listed Service Gigs Section Header
+        // Section Header
         Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Expanded(child: SLSectionLabel('Your Listed Service Gigs')),
-            Text('${myGigs.length} gigs active', style: SL.manrope(12, color: SL.muted)),
+            Text(
+              'YOUR LISTED GIGS',
+              style: SL.manrope(11, weight: FontWeight.w800, color: const Color(0xFF8A97A3), spacing: .6),
+            ),
+            Text(
+              '${myGigs.length} gig${myGigs.length == 1 ? '' : 's'}',
+              style: SL.manrope(11.5, weight: FontWeight.w500, color: SL.body),
+            ),
           ],
         ),
         const SizedBox(height: 12),
 
-        if (myGigs.isEmpty)
-          SLCard(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              children: [
-                const Icon(Icons.inventory_2_outlined, size: 38, color: SL.muted),
-                const SizedBox(height: 10),
-                Text('No service gigs listed yet', style: SL.sora(14, weight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                Text('Tap "+ Create New Service Gig" above to publish your first service gig.',
-                    style: SL.manrope(12.5, color: SL.muted), textAlign: TextAlign.center),
-              ],
-            ),
-          )
-        else
-          for (int i = 0; i < myGigs.length; i++) ...[
-            _buildWorkerGigCard(myGigs[i], i, allBookings),
-            const SizedBox(height: 16),
-          ],
+        // List of Storefront Gig Cards
+        for (int i = 0; i < myGigs.length; i++) ...[
+          _buildStorefrontGigCard(myGigs[i], i, allBookings),
+          const SizedBox(height: 14),
+        ],
       ],
     );
   }
 
-  // --- PERFORMANCE CARD ---
-  Widget _buildSellerPerformanceCard(int activeCount, int totalViews, int totalBookings) {
-    return SLCard(
-      radius: 18,
-      padding: const EdgeInsets.all(16),
-      shadow: SL.cardShadowLg,
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: SL.teal.withValues(alpha: .1),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.storefront_rounded, size: 14, color: SL.tealDeep),
-                    const SizedBox(width: 5),
-                    Text('Pro Seller Dashboard',
-                        style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.tealDeep)),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              SLBadge('$activeCount active gigs'),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _metricStatTile(
-                  icon: Icons.remove_red_eye_outlined,
-                  label: 'Impressions',
-                  value: '$totalViews',
-                ),
-              ),
-              Container(width: 1, height: 28, color: SL.divider),
-              Expanded(
-                child: _metricStatTile(
-                  icon: Icons.calendar_month_outlined,
-                  label: 'Bookings',
-                  value: '$totalBookings',
-                ),
-              ),
-              Container(width: 1, height: 28, color: SL.divider),
-              Expanded(
-                child: _metricStatTile(
-                  icon: Icons.star_rounded,
-                  label: 'Rating',
-                  value: '${MockData.getWorkerRatingFormatted(Provider.of<SessionState?>(context)?.user?.name ?? 'Ali')} ★',
-                  iconColor: SL.amber,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWorkerGigCard(ServiceGig gig, int index, List<Booking> allBookings) {
+  // --- STOREFRONT GIG CARD (MATCHING DESIGN 1A PHONE A1) ---
+  Widget _buildStorefrontGigCard(ServiceGig gig, int index, List<Booking> allBookings) {
     final gigBookingsCount = allBookings
         .where((b) =>
             b.service.toLowerCase().contains(gig.category.toLowerCase()) ||
@@ -378,773 +299,230 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
             allBookings.length == 1)
         .length;
 
-    return SLGigPhotoCard(
-      animationIndex: index,
-      categoryLabel: gig.category,
-      title: gig.title,
-      descriptionText: gig.description,
-      photoUrl: gig.photoUrls.isNotEmpty ? gig.photoUrls.first : null,
-      onTitleTap: () async {
-        final deleted = await Navigator.pushNamed(context, Routes.workerGigDetail, arguments: gig);
-        if (deleted == true) {
-          setState(() => _myGigs.removeAt(index));
-        } else {
-          setState(() {});
-        }
-      },
-      trailingPhotoControl: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .92), borderRadius: BorderRadius.circular(99)),
-        child: Transform.scale(
-          scale: 0.85,
-          child: Switch.adaptive(
-            value: gig.isActive,
-            activeThumbColor: SL.teal,
-            onChanged: (val) async {
-              HapticFeedback.lightImpact();
-              setState(() => gig.isActive = val);
-              if (gig.id.isNotEmpty) {
-                try {
-                  await context.read<GigController>().setGigActive(gig, val);
-                } catch (_) {}
-              }
-              if (mounted) slSnack(context, gig.isActive ? 'Gig activated' : 'Gig paused');
-            },
-          ),
-        ),
-      ),
-      infoRow: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text.rich(
-            TextSpan(children: [
-              TextSpan(text: gig.price, style: SL.sora(16.5, weight: FontWeight.w800, color: SL.teal)),
-              TextSpan(
-                  text: ' ${gig.priceType.isEmpty ? 'flat rate' : gig.priceType.toLowerCase()} · ${gig.turnaround}',
-                  style: SL.manrope(11, color: SL.muted)),
-            ]),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 4,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.visibility_outlined, size: 13, color: SL.muted),
-                  const SizedBox(width: 4),
-                  Text('${gig.viewsCount} views', style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w700)),
-                ],
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.event_available_outlined, size: 13, color: SL.muted),
-                  const SizedBox(width: 4),
-                  Text('$gigBookingsCount bookings', style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w700)),
-                ],
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.star_rounded, size: 13, color: SL.amber),
-                  const SizedBox(width: 3),
-                  Text('${gig.workerRating} (${gig.reviewCount})',
-                      style: SL.manrope(11.5, color: SL.ink, weight: FontWeight.w700)),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
-      footer: Column(
-        children: [
-          if (gig.whatsIncluded.isNotEmpty) ...[
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: gig.whatsIncluded.take(2).map((item) {
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: SL.bgSubtle,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: SL.border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.check_circle_rounded, size: 12, color: SL.teal),
-                      const SizedBox(width: 4),
-                      Text(item, style: SL.manrope(11, weight: FontWeight.w600, color: SL.body)),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 12),
-          ],
-          Row(
-            children: [
-              Expanded(
-                flex: 5,
-                child: GestureDetector(
-                  onTap: () => setState(() {
-                    _filteredGigTitle = gig.title;
-                    _currentTab = WorkerGigsTab.bookingRequests;
-                    _selectedBookingFilter = BookingFilterStatus.all;
-                  }),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: SL.teal, borderRadius: BorderRadius.circular(12), boxShadow: SL.cardShadow),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.confirmation_number_outlined, size: 14, color: Colors.white),
-                        const SizedBox(width: 6),
-                        Text('Bookings ($gigBookingsCount)', style: SL.sora(12.5, color: Colors.white)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 5,
-                child: GestureDetector(
-                  onTap: () async {
-                    final deleted = await Navigator.pushNamed(context, Routes.workerGigDetail, arguments: gig);
-                    if (deleted == true) {
-                      setState(() => _myGigs.removeAt(index));
-                    } else {
-                      setState(() {});
-                    }
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: Colors.white, border: Border.all(color: SL.border, width: 1.4), borderRadius: BorderRadius.circular(12)),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.article_outlined, size: 15, color: SL.ink),
-                        const SizedBox(width: 6),
-                        Text('View Details', style: SL.sora(12.5, color: SL.ink)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+    final isPaused = !gig.isActive;
 
-  // --- TAB 2: CLIENT BOOKINGS SECTION WITH STATUS FILTERS & RESCHEDULE PROPOSAL ---
-  Widget _buildBookingRequestsTab(List<Booking> allBookings) {
-    List<Booking> filteredList = List.from(allBookings);
-
-    // Apply Gig Title Filter
-    if (_filteredGigTitle != null) {
-      filteredList = filteredList
-          .where((b) => b.service.toLowerCase().contains(_filteredGigTitle!.toLowerCase()) || b.service == _filteredGigTitle)
-          .toList();
-    }
-
-    // Apply Status Filter
-    if (_selectedBookingFilter == BookingFilterStatus.pending) {
-      filteredList = filteredList.where((b) => b.status == BookingStatus.pending || b.status == BookingStatus.proposed).toList();
-    } else if (_selectedBookingFilter == BookingFilterStatus.confirmed) {
-      filteredList = filteredList.where((b) => b.status == BookingStatus.confirmed).toList();
-    } else if (_selectedBookingFilter == BookingFilterStatus.completed) {
-      filteredList = filteredList.where((b) => b.status == BookingStatus.past).toList();
-    } else if (_selectedBookingFilter == BookingFilterStatus.cancelled) {
-      filteredList = filteredList.where((b) => b.status == BookingStatus.declined).toList();
-    }
-
-    final pendingTotal = allBookings.where((b) => b.status == BookingStatus.pending || b.status == BookingStatus.proposed).length;
-    final confirmedTotal = allBookings.where((b) => b.status == BookingStatus.confirmed).length;
-    final completedTotal = allBookings.where((b) => b.status == BookingStatus.past).length;
-    final cancelledTotal = allBookings.where((b) => b.status == BookingStatus.declined).length;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 14, 22, 110),
-      children: [
-        // Gig Filter Banner (if filtered by a specific gig card)
-        if (_filteredGigTitle != null) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE0F2F1),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: SL.teal.withValues(alpha: .3)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.filter_alt_outlined, size: 16, color: SL.tealDeep),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Bookings for: $_filteredGigTitle',
-                    style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.tealDeep),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () => setState(() => _filteredGigTitle = null),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-                    child: Text('Clear filter', style: SL.sora(11, weight: FontWeight.w700, color: SL.tealDeep)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-
-        // Status Filter Chips (All | Pending | Confirmed | Completed | Cancelled)
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              _statusFilterChip('All (${allBookings.length})', BookingFilterStatus.all),
-              const SizedBox(width: 8),
-              _statusFilterChip('Pending ($pendingTotal)', BookingFilterStatus.pending),
-              const SizedBox(width: 8),
-              _statusFilterChip('Confirmed ($confirmedTotal)', BookingFilterStatus.confirmed),
-              const SizedBox(width: 8),
-              _statusFilterChip('Completed ($completedTotal)', BookingFilterStatus.completed),
-              const SizedBox(width: 8),
-              _statusFilterChip('Cancelled ($cancelledTotal)', BookingFilterStatus.cancelled),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Section Title & Counter
-        Row(
-          children: [
-            const Expanded(child: SLSectionLabel('Client Booking Requests')),
-            Text('${filteredList.length} items', style: SL.manrope(12, color: SL.muted)),
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        if (filteredList.isEmpty)
-          SLCard(
-            padding: const EdgeInsets.all(30),
-            child: Column(
-              children: [
-                const Icon(Icons.calendar_today_outlined, size: 38, color: SL.muted),
-                const SizedBox(height: 10),
-                Text('No bookings found', style: SL.sora(14, weight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                Text('Client requests matching the selected filter will appear here.',
-                    style: SL.manrope(12.5, color: SL.muted), textAlign: TextAlign.center),
-              ],
-            ),
-          )
-        else
-          for (int i = 0; i < filteredList.length; i++) ...[
-            _bookingRequestCard(filteredList[i]),
-            const SizedBox(height: 14),
-          ],
-      ],
-    );
-  }
-
-  Widget _statusFilterChip(String label, BookingFilterStatus status) {
-    final isSelected = _selectedBookingFilter == status;
-    return GestureDetector(
-      onTap: () => setState(() => _selectedBookingFilter = status),
+    return Opacity(
+      opacity: isPaused ? 0.72 : 1.0,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? SL.teal : SL.bgSubtle,
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: isSelected ? SL.teal : SL.border),
-          boxShadow: isSelected ? SL.cardShadow : null,
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: const [
+            BoxShadow(color: Color(0x14082C34), blurRadius: 14, offset: Offset(0, 4)),
+          ],
         ),
-        child: Text(
-          label,
-          style: SL.manrope(12,
-              weight: isSelected ? FontWeight.w800 : FontWeight.w600,
-              color: isSelected ? Colors.white : SL.ink),
-        ),
-      ),
-    );
-  }
-
-  Widget _bookingRequestCard(Booking booking) {
-    final isPending = booking.status == BookingStatus.pending;
-    final isProposed = booking.status == BookingStatus.proposed;
-    final isConfirmed = booking.status == BookingStatus.confirmed;
-    final isDeclined = booking.status == BookingStatus.declined;
-
-    return SLCard(
-      radius: 18,
-      shadow: SL.cardShadowLg,
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header Row: Avatar, Client Name, Ref Code & Status Badge
-          Row(
-            children: [
-              SLAvatar(
-                booking.clientInitials,
-                size: 44,
-                gradient: SL.avatarTeal,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(booking.clientName, style: SL.sora(14.5, weight: FontWeight.w800, color: SL.ink)),
-                    const SizedBox(height: 2),
-                    Text.rich(
-                      TextSpan(children: [
-                        const WidgetSpan(
-                          alignment: PlaceholderAlignment.middle,
-                          child: Icon(Icons.star_rounded, size: 11, color: SL.gold),
-                        ),
-                        TextSpan(text: ' ${displayClientRating(booking)} · '),
-                        TextSpan(text: booking.ref),
-                      ]),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isProposed
-                      ? const Color(0xFFE0F2F1)
-                      : (isPending
-                          ? const Color(0xFFFFF3E0)
-                          : (isConfirmed
-                              ? const Color(0xFFE8F5E9)
-                              : (isDeclined ? const Color(0xFFFFEBEE) : SL.bgSubtle))),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Text(
-                  isProposed
-                      ? 'RESCHEDULE PROPOSED'
-                      : (isPending
-                          ? 'PENDING ACCEPTANCE'
-                          : (isConfirmed
-                              ? 'CONFIRMED'
-                              : (isDeclined ? 'CANCELLED' : 'COMPLETED'))),
-                  style: SL.manrope(11,
-                      weight: FontWeight.w800,
-                      color: isProposed
-                          ? SL.tealDeep
-                          : (isPending
-                              ? const Color(0xFFE65100)
-                              : (isConfirmed
-                                  ? const Color(0xFF2E7D32)
-                                  : (isDeclined ? SL.redDark : SL.body)))),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Appointment & Location Surface Box
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: SL.bgSubtle,
-              borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: SL.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 16:9 Hero Photo / Category Gradient Banner
+            Stack(
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.build_outlined, size: 14, color: SL.teal),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(booking.service,
-                          style: SL.sora(13, weight: FontWeight.w800, color: SL.ink),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    const Icon(Icons.access_time_rounded, size: 14, color: SL.teal),
-                    const SizedBox(width: 6),
-                    Text(booking.dateLabel, style: SL.sora(12.5, weight: FontWeight.w700, color: SL.ink)),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(Icons.location_on_outlined, size: 14, color: SL.muted),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(booking.address,
-                          style: SL.manrope(12, color: SL.body), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Icon(Icons.payments_outlined, size: 14, color: isDeclined ? SL.muted : SL.tealDeep),
-                    const SizedBox(width: 6),
-                    Text.rich(
-                      TextSpan(children: [
-                        TextSpan(
-                            text: '\$${booking.total.toStringAsFixed(0)}',
-                            style: SL.sora(13, weight: FontWeight.w800, color: isDeclined ? SL.muted : SL.tealDeep)),
-                        TextSpan(
-                            text: isDeclined ? ' (cancelled - no payment)' : ' cash to receive on arrival',
-                            style: SL.manrope(11.5, color: SL.muted)),
-                      ]),
-                    ),
-                  ],
-                ),
-                if (booking.description.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: SL.border),
-                    ),
-                    child: Text('"${booking.description}"',
-                        style: SL.manrope(12, color: SL.body, height: 1.4)),
+                Container(
+                  height: 130,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(13),
+                    gradient: _getCategoryGradient(gig.category),
+                    image: gig.photoUrls.isNotEmpty
+                        ? DecorationImage(
+                            image: NetworkImage(gig.photoUrls.first),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
                   ),
-                ],
+                  child: gig.photoUrls.isEmpty
+                      ? Center(
+                          child: Text(
+                            gig.category.toUpperCase(),
+                            style: SL.sora(22, weight: FontWeight.w800, color: Colors.white.withValues(alpha: .22), spacing: 2),
+                          ),
+                        )
+                      : null,
+                ),
+
+                // Category Pill (Top-Left)
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .92),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      gig.category,
+                      style: SL.manrope(10.5, weight: FontWeight.w800, color: SL.tealDeep),
+                    ),
+                  ),
+                ),
+
+                // Paused Pill (Top-Right, if paused)
+                if (isPaused)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .92),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        'Paused',
+                        style: SL.manrope(10, weight: FontWeight.w800, color: const Color(0xFFB3423E)),
+                      ),
+                    ),
+                  ),
               ],
             ),
-          ),
-          const SizedBox(height: 14),
+            const SizedBox(height: 11),
 
-          // Interactive Action Buttons Bar
-          Row(
-            children: [
-              // CHAT WITH CLIENT BUTTON
-              Expanded(
-                flex: (isPending || isProposed) ? 5 : 10,
-                child: GestureDetector(
-                  onTap: () => Navigator.pushNamed(context, Routes.chat,
-                      arguments: {'otherUserId': booking.clientId, 'partnerName': booking.clientName}),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE0F2F1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.chat_bubble_outline_rounded, size: 14, color: SL.tealDeep),
-                        const SizedBox(width: 6),
-                        Text('Chat', style: SL.sora(12.5, weight: FontWeight.w800, color: SL.tealDeep)),
-                      ],
-                    ),
-                  ),
+            // Gig Title
+            Text(
+              gig.title,
+              style: SL.sora(14.5, weight: FontWeight.w800, color: SL.navy),
+            ),
+            const SizedBox(height: 4),
+
+            // Description
+            Text(
+              gig.description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: SL.manrope(12, color: SL.body, height: 1.45),
+            ),
+            const SizedBox(height: 8),
+
+            // Pricing & Turnaround
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                  text: gig.price.isNotEmpty ? gig.price : '\$95',
+                  style: SL.sora(15, weight: FontWeight.w700, color: SL.teal),
                 ),
-              ),
-              if (isPending || isProposed) ...[
-                const SizedBox(width: 8),
-                // CHANGE SCHEDULE BUTTON (Only available before confirmation!)
+                TextSpan(
+                  text: ' ${gig.priceType.isEmpty ? 'visit fee' : gig.priceType.toLowerCase()} · ${gig.turnaround.isNotEmpty ? gig.turnaround : '< 2 hrs'}',
+                  style: SL.manrope(10.5, color: SL.muted),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 7),
+
+            // Meta Info (Bookings & Rating)
+            Row(
+              children: [
+                const Icon(Icons.calendar_today_outlined, size: 11, color: SL.muted),
+                const SizedBox(width: 5),
+                Text(
+                  '$gigBookingsCount bookings',
+                  style: SL.manrope(11, weight: FontWeight.w700, color: SL.muted),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  '★ ${gig.workerRating} (${gig.reviewCount > 0 ? gig.reviewCount : 61})',
+                  style: SL.manrope(11, weight: FontWeight.w700, color: SL.navy),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 11),
+            Container(height: 1, color: const Color(0xFFF0F3F5)),
+            const SizedBox(height: 11),
+
+            // Action Buttons
+            Row(
+              children: [
+                // Left: Bookings Button -> Opens Jobs screen with this gig's bookings
                 Expanded(
-                  flex: 6,
                   child: GestureDetector(
-                    onTap: () => _openRescheduleSheet(booking),
+                    onTap: () {
+                      Navigator.pushNamed(
+                        context,
+                        Routes.workerJobs,
+                        arguments: {'gigTitle': gig.title, 'segment': 0},
+                      );
+                    },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(vertical: 9),
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: SL.border, width: 1.4),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF00A9B5), Color(0xFF0097A7)],
+                        ),
+                        borderRadius: BorderRadius.circular(11),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x660097A7), blurRadius: 10, offset: Offset(0, 4)),
+                        ],
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.edit_calendar_rounded, size: 14, color: SL.ink),
+                          const Icon(Icons.calendar_month_outlined, size: 13, color: Colors.white),
                           const SizedBox(width: 5),
-                          Text('Reschedule', style: SL.sora(12, weight: FontWeight.w800, color: SL.ink)),
+                          Text(
+                            'Bookings ($gigBookingsCount)',
+                            style: SL.sora(11.5, weight: FontWeight.w800, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+
+                // Right: View Details Button -> Opens Gig Details
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () async {
+                      final deleted = await Navigator.pushNamed(context, Routes.workerGigDetail, arguments: gig);
+                      if (deleted == true) {
+                        setState(() => _myGigs.removeAt(index));
+                      } else {
+                        setState(() {});
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: const Color(0xFFE3EAED), width: 1.3),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'View Details',
+                            style: SL.sora(11.5, weight: FontWeight.w800, color: SL.navy),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.arrow_forward_rounded, size: 13, color: SL.navy),
                         ],
                       ),
                     ),
                   ),
                 ),
               ],
-            ],
-          ),
-          if (isPending) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: Builder(
-                    builder: (ctx) {
-                      final ctrl = ctx.watch<BookingController>();
-                      final isAccepting = ctrl.isAccepting(booking.id) || ctrl.isAccepting(booking.ref);
-                      return GestureDetector(
-                        onTap: isAccepting
-                            ? null
-                            : () {
-                                ctrl.accept(booking);
-                                slSnack(context, 'Booking request accepted!');
-                              },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 11),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: isAccepting ? SL.teal.withValues(alpha: .6) : SL.teal,
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: SL.cardShadow,
-                          ),
-                          child: isAccepting
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                                )
-                              : Text('Accept Request', style: SL.sora(12.5, weight: FontWeight.w800, color: Colors.white)),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: () {
-                    context.read<BookingController>().decline(booking);
-                    slSnack(context, 'Booking request declined');
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                    decoration: BoxDecoration(
-                      color: SL.redBg,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: SL.redBorder),
-                    ),
-                    child: Text('Decline', style: SL.sora(12.5, weight: FontWeight.w700, color: SL.redDark)),
-                  ),
-                ),
-              ],
-            ),
-          ] else if (isConfirmed) ...[
-            const SizedBox(height: 10),
-            GestureDetector(
-              onTap: () {
-                context.read<BookingController>().select(booking);
-                Navigator.pushNamed(context, Routes.completeJob, arguments: booking);
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE8F5E9),
-                  border: Border.all(color: const Color(0xFF81C784)),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.check_circle_outline_rounded, size: 16, color: Color(0xFF2E7D32)),
-                    const SizedBox(width: 6),
-                    Text('Mark Job Completed', style: SL.sora(12.5, weight: FontWeight.w800, color: const Color(0xFF2E7D32))),
-                  ],
-                ),
-              ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-
-  // --- WORKER PROPOSES NEW SCHEDULE TO CLIENT SHEET ---
-  void _openRescheduleSheet(Booking booking) {
-    DateTime selectedDate = DateTime.now().add(const Duration(days: 1));
-    String selectedTimeSlot = '4:00 PM - 5:30 PM';
-
-    const timeSlots = [
-      '9:00 AM - 10:30 AM',
-      '11:00 AM - 12:30 PM',
-      '2:00 PM - 3:30 PM',
-      '4:00 PM - 5:30 PM',
-      '6:00 PM - 7:30 PM',
-    ];
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setSheetState) => Container(
-          padding: const EdgeInsets.fromLTRB(22, 16, 22, 30),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 42,
-                  height: 4.5,
-                  decoration: BoxDecoration(color: SL.border, borderRadius: BorderRadius.circular(99)),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  const Icon(Icons.edit_calendar_rounded, size: 20, color: SL.tealDeep),
-                  const SizedBox(width: 8),
-                  Text('Propose New Schedule', style: SL.sora(17, weight: FontWeight.w800, color: SL.ink)),
-                  const Spacer(),
-                  GestureDetector(
-                    onTap: () => Navigator.pop(ctx),
-                    child: const Icon(Icons.close_rounded, size: 20, color: SL.muted),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text('Select a new date & time slot to proposal to ${booking.clientName}.',
-                  style: SL.manrope(12.5, color: SL.muted)),
-              const SizedBox(height: 16),
-              const SLFieldLabel('Select Proposed Date'),
-              const SizedBox(height: 6),
-              GestureDetector(
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: selectedDate,
-                    firstDate: DateTime.now(),
-                    lastDate: DateTime.now().add(const Duration(days: 60)),
-                  );
-                  if (picked != null) {
-                    setSheetState(() => selectedDate = picked);
-                  }
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: SL.bgSubtle,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: SL.border),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.calendar_month_outlined, size: 16, color: SL.teal),
-                      const SizedBox(width: 10),
-                      Text(
-                        '${selectedDate.month}/${selectedDate.day}/${selectedDate.year}',
-                        style: SL.sora(13.5, weight: FontWeight.w700, color: SL.ink),
-                      ),
-                      const Spacer(),
-                      Text('Change', style: SL.manrope(12, weight: FontWeight.w700, color: SL.teal)),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const SLFieldLabel('Select Proposed Time Slot'),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: timeSlots.map((slot) {
-                  final isSelected = selectedTimeSlot == slot;
-                  return GestureDetector(
-                    onTap: () => setSheetState(() => selectedTimeSlot = slot),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isSelected ? SL.teal : SL.bgSubtle,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: isSelected ? SL.teal : SL.border),
-                      ),
-                      child: Text(
-                        slot,
-                        style: SL.manrope(12,
-                            weight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                            color: isSelected ? Colors.white : SL.ink),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 22),
-              GestureDetector(
-                onTap: () {
-                  context.read<BookingController>().propose(
-                        booking,
-                        '${selectedDate.month}/${selectedDate.day}',
-                        selectedTimeSlot,
-                      );
-                  Navigator.pop(ctx);
-                  slSnack(context, 'Reschedule proposal sent to ${booking.clientName}!');
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: SL.teal,
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: SL.cardShadowLg,
-                  ),
-                  child: Text('Send Reschedule Proposal',
-                      style: SL.sora(14, weight: FontWeight.w800, color: Colors.white)),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
   }
 
-  Widget _metricStatTile({
-    required IconData icon,
-    required String label,
-    required String value,
-    Color? iconColor,
-  }) {
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 14, color: iconColor ?? SL.teal),
-            const SizedBox(width: 4),
-            Text(value, style: SL.sora(15, weight: FontWeight.w800, color: SL.ink)),
-          ],
-        ),
-        const SizedBox(height: 2),
-        Text(label, style: SL.manrope(11, color: SL.muted)),
-      ],
-    );
+  LinearGradient _getCategoryGradient(String category) {
+    final lower = category.toLowerCase();
+    if (lower.contains('clean')) {
+      return const LinearGradient(colors: [Color(0xFF7C5CD6), Color(0xFF523B96)]);
+    } else if (lower.contains('electr')) {
+      return const LinearGradient(colors: [Color(0xFFE9A23B), Color(0xFFB8641F)]);
+    } else if (lower.contains('paint')) {
+      return const LinearGradient(colors: [Color(0xFF2979FF), Color(0xFF1565C0)]);
+    } else if (lower.contains('lawn') || lower.contains('gard')) {
+      return const LinearGradient(colors: [Color(0xFF4CAF50), Color(0xFF2E7D32)]);
+    }
+    // Default Plumbing / Handyman teal gradient
+    return const LinearGradient(colors: [Color(0xFF0C7C88), Color(0xFF084F59)]);
   }
 }

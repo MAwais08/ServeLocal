@@ -225,20 +225,28 @@ class _ChatScreenState extends State<ChatScreen> {
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        gradient: SL.headerGradient,
+        gradient: SL.inkHeaderGradient,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(22)),
       ),
-      padding: EdgeInsets.fromLTRB(18, MediaQuery.paddingOf(context).top + 12, 18, 14),
-      child: Row(
-        children: [
-          const SLBackButton(),
-          const SizedBox(width: 11),
-          SLAvatar(initials, gradient: gradient, size: 40, fontSize: 13),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Text(name, style: SL.manrope(14.5, weight: FontWeight.w800, color: Colors.white)),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
+        child: CustomPaint(
+          painter: const SLDottedTexturePainter(),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(18, MediaQuery.paddingOf(context).top + 12, 18, 14),
+            child: Row(
+              children: [
+                const SLBackButton(),
+                const SizedBox(width: 11),
+                SLAvatar(initials, gradient: gradient, size: 40, fontSize: 13),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Text(name, style: SL.manrope(14.5, weight: FontWeight.w800, color: Colors.white)),
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }

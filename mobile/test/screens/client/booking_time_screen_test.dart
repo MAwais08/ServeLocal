@@ -73,6 +73,9 @@ void main() {
         ),
       ),
     );
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    await tester.tap(find.text('${tomorrow.day}'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Choose Custom Time'));
     await tester.pumpAndSettle();

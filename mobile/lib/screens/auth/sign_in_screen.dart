@@ -106,40 +106,48 @@ class _SignInScreenState extends State<SignInScreen> {
             Container(
               width: double.infinity,
               decoration: const BoxDecoration(
-                gradient: SL.headerGradient,
+                gradient: SL.inkHeaderGradient,
                 borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
               ),
-              padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 12, 20, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SLBackButton(),
-                  const SizedBox(height: 14),
-                  Text('Welcome back', style: SL.sora(24, color: Colors.white, spacing: -.5)),
-                  const SizedBox(height: 4),
-                  Text(
-                    isPro ? 'Sign in to manage your jobs & earnings' : 'Sign in to book local pros',
-                    style: SL.manrope(13.5, color: Colors.white.withValues(alpha: .85)),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .16),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.white.withValues(alpha: .2)),
-                    ),
-                    child: Row(
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+                child: CustomPaint(
+                  painter: const SLDottedTexturePainter(),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 12, 20, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _roleTab('I need help',
-                            active: !isPro,
-                            onTap: () => session.setRole(UserRole.client)),
-                        _roleTab("I'm a pro",
-                            active: isPro, onTap: () => session.setRole(UserRole.pro)),
+                        const SLBackButton(),
+                        const SizedBox(height: 14),
+                        Text('Welcome back', style: SL.sora(24, color: Colors.white, spacing: -.5)),
+                        const SizedBox(height: 4),
+                        Text(
+                          isPro ? 'Sign in to manage your jobs & earnings' : 'Sign in to book local pros',
+                          style: SL.manrope(13.5, color: Colors.white.withValues(alpha: .85)),
+                        ),
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .16),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: Colors.white.withValues(alpha: .2)),
+                          ),
+                          child: Row(
+                            children: [
+                              _roleTab('I need help',
+                                  active: !isPro,
+                                  onTap: () => session.setRole(UserRole.client)),
+                              _roleTab("I'm a pro",
+                                  active: isPro, onTap: () => session.setRole(UserRole.pro)),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
             Expanded(

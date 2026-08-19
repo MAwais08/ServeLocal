@@ -92,8 +92,11 @@ void main() {
     final bookingController = BookingController(initialBookings: [_confirmedBooking()]);
 
     await tester.pumpWidget(
-      ChangeNotifierProvider<BookingController>.value(
-        value: bookingController,
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<BookingController>.value(value: bookingController),
+          ChangeNotifierProvider<JobController>(create: (_) => JobController()),
+        ],
         child: const MaterialApp(home: WorkerJobsScreen()),
       ),
     );
@@ -116,8 +119,11 @@ void main() {
     );
 
     await tester.pumpWidget(
-      ChangeNotifierProvider<BookingController>.value(
-        value: bookingController,
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<BookingController>.value(value: bookingController),
+          ChangeNotifierProvider<JobController>(create: (_) => JobController()),
+        ],
         child: const MaterialApp(home: WorkerJobsScreen()),
       ),
     );

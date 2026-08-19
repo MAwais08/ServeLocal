@@ -49,11 +49,13 @@ abstract final class SL {
   static const visa = Color(0xFF1A4FA3);
 
   // Gradients
-  static const headerGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [tealDark, teal],
+  static const inkHeaderGradient = RadialGradient(
+    center: Alignment(-0.6, -1.3),
+    radius: 1.5,
+    colors: [Color(0xFF234750), Color(0xFF13262D), Color(0xFF0F1E24)],
+    stops: [0, .55, 1],
   );
+  static const headerGradient = inkHeaderGradient;
   static const splashGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
@@ -135,12 +137,6 @@ abstract final class SL {
   static const coralDeep = Color(0xFFB8431F);
   static const coralBg = Color(0xFFFCE6DD);
 
-  static const inkHeaderGradient = RadialGradient(
-    center: Alignment(-0.6, -1.3),
-    radius: 1.5,
-    colors: [Color(0xFF234750), Color(0xFF13262D), Color(0xFF0F1E24)],
-    stops: [0, .55, 1],
-  );
   static const coralGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,

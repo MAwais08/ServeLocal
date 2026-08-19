@@ -49,7 +49,7 @@ class SLHeader extends StatelessWidget {
     this.large = false,
     this.radius = 26,
     this.gradient = SL.headerGradient,
-    this.dotted = false,
+    this.dotted = true,
   });
 
   final String? title;

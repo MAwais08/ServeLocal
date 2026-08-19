@@ -42,43 +42,51 @@ class IncomingRequestScreen extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        gradient: SL.headerGradient,
+        gradient: SL.inkHeaderGradient,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
       ),
-      padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 16, 22, 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const SLBackButton(),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
+        child: CustomPaint(
+          painter: const SLDottedTexturePainter(),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 16, 22, 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Text(count > 1 ? 'New booking requests' : 'New booking request',
-                        style: SL.sora(19, color: Colors.white, spacing: -.3)),
-                    Text('Respond within 2 hours to stay ranked',
-                        style: SL.manrope(12, color: Colors.white.withValues(alpha: .8))),
+                    const SLBackButton(),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(count > 1 ? 'New booking requests' : 'New booking request',
+                              style: SL.sora(19, color: Colors.white, spacing: -.3)),
+                          Text('Respond within 2 hours to stay ranked',
+                              style: SL.manrope(12, color: Colors.white.withValues(alpha: .8))),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          if (b != null) ...[
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                const _HeaderCell('2:00', 'hrs to respond'),
-                const SizedBox(width: 8),
-                _HeaderCell('\$${b.total.toStringAsFixed(0)}', 'est. earnings'),
-                const SizedBox(width: 8),
-                const _HeaderCell('1.2 mi', 'away'),
+                if (b != null) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      const _HeaderCell('2:00', 'hrs to respond'),
+                      const SizedBox(width: 8),
+                      _HeaderCell('\$${b.total.toStringAsFixed(0)}', 'est. earnings'),
+                      const SizedBox(width: 8),
+                      const _HeaderCell('1.2 mi', 'away'),
+                    ],
+                  ),
+                ],
               ],
             ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }

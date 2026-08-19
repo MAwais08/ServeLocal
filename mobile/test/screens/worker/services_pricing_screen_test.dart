@@ -5,7 +5,6 @@ import 'package:servlocal/models/models.dart';
 import 'package:servlocal/screens/worker/services_pricing_screen.dart';
 import 'package:servlocal/services/gig_service.dart';
 import 'package:servlocal/state/app_state.dart';
-import 'package:servlocal/widgets/gig_photo_card.dart';
 
 /// Real GigController() -> GigService() -> ApiClient hits the network; in a
 /// Flutter widget test the fake HttpClient always returns 400 (see
@@ -46,10 +45,13 @@ Widget _buildTestWidget() {
 }
 
 void main() {
-  testWidgets('My Gigs list renders gig cards as SLGigPhotoCard', (tester) async {
+  testWidgets('My Gigs list renders storefront gig card and header', (tester) async {
     await tester.pumpWidget(_buildTestWidget());
     await tester.pumpAndSettle();
 
-    expect(find.byType(SLGigPhotoCard), findsWidgets);
+    expect(find.text('My Gigs'), findsWidgets);
+    expect(find.text('Create New Gig'), findsOneWidget);
+    expect(find.text('Emergency Pipe Leak Repair'), findsOneWidget);
+    expect(find.text('View Details'), findsOneWidget);
   });
 }

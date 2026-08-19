@@ -86,79 +86,87 @@ class HomeScreen extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        gradient: SL.headerGradient,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+        gradient: SL.inkHeaderGradient,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
       ),
-      padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 16, 22, 52),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
+        child: CustomPaint(
+          painter: const SLDottedTexturePainter(),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 16, 22, 52),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                GestureDetector(
-                  onTap: () {
-                    showLocationModalSheet(
-                      context,
-                      initialLocation: 'San Francisco, 94105',
-                      onSelected: (loc) {},
-                    );
-                  },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.location_on_outlined, size: 14, color: Colors.white),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          'San Francisco, 94105',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: SL.manrope(12.5, color: Colors.white.withValues(alpha: .9), weight: FontWeight.w600),
+                      GestureDetector(
+                        onTap: () {
+                          showLocationModalSheet(
+                            context,
+                            initialLocation: 'San Francisco, 94105',
+                            onSelected: (loc) {},
+                          );
+                        },
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.location_on_outlined, size: 14, color: Colors.white),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                'San Francisco, 94105',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: SL.manrope(12.5, color: Colors.white.withValues(alpha: .9), weight: FontWeight.w600),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Colors.white70),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Colors.white70),
+                      const SizedBox(height: 8),
+                      Text('Hi ${context.watch<SessionState>().greetingName},\nwhat needs fixing?',
+                          style: SL.sora(21, color: Colors.white, spacing: -.4, height: 1.25)),
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text('Hi ${context.watch<SessionState>().greetingName},\nwhat needs fixing?',
-                    style: SL.sora(21, color: Colors.white, spacing: -.4, height: 1.25)),
-              ],
-            ),
-          ),
-          GestureDetector(
-            onTap: () => Navigator.pushNamed(context, Routes.notifications),
-            child: Stack(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: .14),
-                  ),
-                  child: const Icon(Icons.notifications_none_rounded, size: 20, color: Colors.white),
-                ),
-                Positioned(
-                  top: 9,
-                  right: 11,
-                  child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: SL.yellow,
-                      border: Border.all(color: SL.teal, width: 1.5),
-                    ),
+                GestureDetector(
+                  onTap: () => Navigator.pushNamed(context, Routes.notifications),
+                  child: Stack(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: .14),
+                        ),
+                        child: const Icon(Icons.notifications_none_rounded, size: 20, color: Colors.white),
+                      ),
+                      Positioned(
+                        top: 9,
+                        right: 11,
+                        child: Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: SL.yellow,
+                            border: Border.all(color: SL.teal, width: 1.5),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

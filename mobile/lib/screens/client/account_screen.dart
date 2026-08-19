@@ -36,67 +36,75 @@ class AccountScreen extends StatelessWidget {
                 Container(
                   width: double.infinity,
                   decoration: const BoxDecoration(
-                    gradient: SL.headerGradient,
-                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+                    gradient: SL.inkHeaderGradient,
+                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
                   ),
-                  padding:
-                      EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 16, 22, 48),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 60,
-                        height: 60,
-                        alignment: Alignment.center,
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .2),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white.withValues(alpha: .4), width: 2),
-                        ),
-                        child: avatarBytes != null
-                            ? Image.memory(
-                                avatarBytes,
-                                width: 60,
-                                height: 60,
-                                fit: BoxFit.cover,
-                              )
-                            : (avatarUrl != null && avatarUrl.isNotEmpty)
-                                ? Image.network(
-                                    avatarUrl,
-                                    width: 60,
-                                    height: 60,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => Text(session.clientInitials, style: SL.sora(19, color: Colors.white)),
-                                  )
-                                : Text(session.clientInitials, style: SL.sora(19, color: Colors.white)),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
+                    child: CustomPaint(
+                      painter: const SLDottedTexturePainter(),
+                      child: Padding(
+                        padding:
+                            EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 16, 22, 48),
+                        child: Row(
                           children: [
-                            Text(name,
-                                style: SL.sora(19, color: Colors.white, spacing: -.3),
-                                overflow: TextOverflow.ellipsis),
-                            Text(email,
-                                style: SL.manrope(12.5, color: Colors.white.withValues(alpha: .8)),
-                                overflow: TextOverflow.ellipsis),
+                            Container(
+                              width: 60,
+                              height: 60,
+                              alignment: Alignment.center,
+                              clipBehavior: Clip.antiAlias,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: .2),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white.withValues(alpha: .4), width: 2),
+                              ),
+                              child: avatarBytes != null
+                                  ? Image.memory(
+                                      avatarBytes,
+                                      width: 60,
+                                      height: 60,
+                                      fit: BoxFit.cover,
+                                    )
+                                  : (avatarUrl != null && avatarUrl.isNotEmpty)
+                                      ? Image.network(
+                                          avatarUrl,
+                                          width: 60,
+                                          height: 60,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => Text(session.clientInitials, style: SL.sora(19, color: Colors.white)),
+                                        )
+                                      : Text(session.clientInitials, style: SL.sora(19, color: Colors.white)),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(name,
+                                      style: SL.sora(19, color: Colors.white, spacing: -.3),
+                                      overflow: TextOverflow.ellipsis),
+                                  Text(email,
+                                      style: SL.manrope(12.5, color: Colors.white.withValues(alpha: .8)),
+                                      overflow: TextOverflow.ellipsis),
+                                ],
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () => Navigator.pushNamed(context, Routes.editProfile),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: .16),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Text('Edit',
+                                    style: SL.manrope(12, weight: FontWeight.w800, color: Colors.white)),
+                              ),
+                            ),
                           ],
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () => Navigator.pushNamed(context, Routes.editProfile),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .16),
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Text('Edit',
-                              style: SL.manrope(12, weight: FontWeight.w800, color: Colors.white)),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
                 Transform.translate(

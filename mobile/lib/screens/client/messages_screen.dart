@@ -71,93 +71,101 @@ class _MessagesScreenState extends State<MessagesScreen> {
                 Container(
                   width: double.infinity,
                   decoration: const BoxDecoration(
-                    gradient: SL.headerGradient,
+                    gradient: SL.inkHeaderGradient,
                     borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
                   ),
-                  padding:
-                      EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 14, 22, 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text('Messages',
-                                style: SL.sora(21, color: Colors.white, spacing: -.4)),
-                          ),
-                          Semantics(
-                            button: true,
-                            label: _searching ? 'Close search' : 'Search conversations',
-                            child: GestureDetector(
-                              onTap: _toggleSearch,
-                              child: Container(
-                                width: 38,
-                                height: 38,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.white.withValues(alpha: _searching ? .26 : .14),
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
+                    child: CustomPaint(
+                      painter: const SLDottedTexturePainter(),
+                      child: Padding(
+                        padding:
+                            EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 14, 22, 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text('Messages',
+                                      style: SL.sora(21, color: Colors.white, spacing: -.4)),
                                 ),
-                                child: Icon(_searching ? Icons.close_rounded : Icons.search_rounded,
-                                    size: 17, color: Colors.white),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      if (_searching)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .16),
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.search_rounded, size: 16, color: Colors.white70),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: TextField(
-                                  controller: _query,
-                                  autofocus: true,
-                                  onChanged: (_) => setState(() {}),
-                                  cursorColor: Colors.white,
-                                  style:
-                                      SL.manrope(13.5, weight: FontWeight.w600, color: Colors.white),
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    border: InputBorder.none,
-                                    hintText: isPro ? 'Search clients…' : 'Search pros…',
-                                    hintStyle:
-                                        SL.manrope(13.5, color: Colors.white.withValues(alpha: .65)),
-                                    contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                                Semantics(
+                                  button: true,
+                                  label: _searching ? 'Close search' : 'Search conversations',
+                                  child: GestureDetector(
+                                    onTap: _toggleSearch,
+                                    child: Container(
+                                      width: 38,
+                                      height: 38,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: Colors.white.withValues(alpha: _searching ? .26 : .14),
+                                      ),
+                                      child: Icon(_searching ? Icons.close_rounded : Icons.search_rounded,
+                                          size: 17, color: Colors.white),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              if (_query.text.isNotEmpty)
-                                GestureDetector(
-                                  onTap: () => setState(() => _query.clear()),
-                                  child:
-                                      const Icon(Icons.cancel_rounded, size: 16, color: Colors.white70),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            if (_searching)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: .16),
+                                  borderRadius: BorderRadius.circular(13),
                                 ),
-                            ],
-                          ),
-                        )
-                      else
-                        Row(
-                          children: [
-                            SLHeaderPill('All',
-                                selected: _tab == 0, onTap: () => setState(() => _tab = 0)),
-                            const SizedBox(width: 8),
-                            SLHeaderPill('Unread $unreadCount',
-                                selected: _tab == 1, onTap: () => setState(() => _tab = 1)),
-                            const SizedBox(width: 8),
-                            SLHeaderPill('Bookings',
-                                selected: _tab == 2, onTap: () => setState(() => _tab = 2)),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.search_rounded, size: 16, color: Colors.white70),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _query,
+                                        autofocus: true,
+                                        onChanged: (_) => setState(() {}),
+                                        cursorColor: Colors.white,
+                                        style:
+                                            SL.manrope(13.5, weight: FontWeight.w600, color: Colors.white),
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          border: InputBorder.none,
+                                          hintText: isPro ? 'Search clients…' : 'Search pros…',
+                                          hintStyle:
+                                              SL.manrope(13.5, color: Colors.white.withValues(alpha: .65)),
+                                          contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                                        ),
+                                      ),
+                                    ),
+                                    if (_query.text.isNotEmpty)
+                                      GestureDetector(
+                                        onTap: () => setState(() => _query.clear()),
+                                        child:
+                                            const Icon(Icons.cancel_rounded, size: 16, color: Colors.white70),
+                                      ),
+                                  ],
+                                ),
+                              )
+                            else
+                              Row(
+                                children: [
+                                  SLHeaderPill('All',
+                                      selected: _tab == 0, onTap: () => setState(() => _tab = 0)),
+                                  const SizedBox(width: 8),
+                                  SLHeaderPill('Unread $unreadCount',
+                                      selected: _tab == 1, onTap: () => setState(() => _tab = 1)),
+                                  const SizedBox(width: 8),
+                                  SLHeaderPill('Bookings',
+                                      selected: _tab == 2, onTap: () => setState(() => _tab = 2)),
+                                ],
+                              ),
                           ],
                         ),
-                    ],
+                      ),
+                    ),
                   ),
                 ),
                 Expanded(

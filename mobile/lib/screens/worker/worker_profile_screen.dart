@@ -41,68 +41,76 @@ class WorkerProfileScreen extends StatelessWidget {
                 Container(
                   width: double.infinity,
                   decoration: const BoxDecoration(
-                    gradient: SL.headerGradient,
-                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+                    gradient: SL.inkHeaderGradient,
+                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
                   ),
-                  padding:
-                      EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 20, 22, 26),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 72,
-                        height: 72,
-                        alignment: Alignment.center,
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .2),
-                          shape: BoxShape.circle,
-                          border:
-                              Border.all(color: Colors.white.withValues(alpha: .4), width: 2),
-                        ),
-                        child: avatarBytes != null
-                            ? Image.memory(
-                                avatarBytes,
-                                width: 72,
-                                height: 72,
-                                fit: BoxFit.cover,
-                              )
-                            : (avatarUrl != null && avatarUrl.isNotEmpty)
-                                ? Image.network(
-                                    avatarUrl,
-                                    width: 72,
-                                    height: 72,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => Text(initials, style: SL.sora(22, color: Colors.white)),
-                                  )
-                                : Text(initials, style: SL.sora(22, color: Colors.white)),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(name,
-                          style: SL.sora(19, color: Colors.white, spacing: -.3)),
-                      const SizedBox(height: 2),
-                      Text(headline,
-                          style:
-                              SL.manrope(12.5, color: Colors.white.withValues(alpha: .8))),
-                      const SizedBox(height: 10),
-                      Container(
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
+                    child: CustomPaint(
+                      painter: const SLDottedTexturePainter(),
+                      child: Padding(
                         padding:
-                            const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: .16),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                            EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 20, 22, 26),
+                        child: Column(
                           children: [
-                            const Icon(Icons.star_rounded, size: 12, color: SL.yellow),
-                            const SizedBox(width: 5),
-                            Text('${MockData.getWorkerRatingFormatted(name)} · ${MockData.getWorkerReviewCount(name)} reviews',
-                                style: SL.manrope(11.5,
-                                    weight: FontWeight.w800, color: Colors.white)),
+                            Container(
+                              width: 72,
+                              height: 72,
+                              alignment: Alignment.center,
+                              clipBehavior: Clip.antiAlias,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: .2),
+                                shape: BoxShape.circle,
+                                border:
+                                    Border.all(color: Colors.white.withValues(alpha: .4), width: 2),
+                              ),
+                              child: avatarBytes != null
+                                  ? Image.memory(
+                                      avatarBytes,
+                                      width: 72,
+                                      height: 72,
+                                      fit: BoxFit.cover,
+                                    )
+                                  : (avatarUrl != null && avatarUrl.isNotEmpty)
+                                      ? Image.network(
+                                          avatarUrl,
+                                          width: 72,
+                                          height: 72,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => Text(initials, style: SL.sora(22, color: Colors.white)),
+                                        )
+                                      : Text(initials, style: SL.sora(22, color: Colors.white)),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(name,
+                                style: SL.sora(19, color: Colors.white, spacing: -.3)),
+                            const SizedBox(height: 2),
+                            Text(headline,
+                                style:
+                                    SL.manrope(12.5, color: Colors.white.withValues(alpha: .8))),
+                            const SizedBox(height: 10),
+                            Container(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: .16),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.star_rounded, size: 12, color: SL.yellow),
+                                  const SizedBox(width: 5),
+                                  Text('${MockData.getWorkerRatingFormatted(name)} · ${MockData.getWorkerReviewCount(name)} reviews',
+                                      style: SL.manrope(11.5,
+                                          weight: FontWeight.w800, color: Colors.white)),
+                                ],
+                              ),
+                            ),
                           ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
                 Padding(
