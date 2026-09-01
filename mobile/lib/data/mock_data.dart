@@ -75,30 +75,6 @@ class Pro {
   final String? phone;
 }
 
-class ChatThread {
-  const ChatThread({
-    required this.name,
-    required this.initials,
-    required this.gradient,
-    required this.trade,
-    required this.preview,
-    required this.when,
-    this.unread = 0,
-    this.online = false,
-    this.isBooking = false,
-  });
-
-  final String name;
-  final String initials;
-  final Gradient gradient;
-  final String trade;
-  final String preview;
-  final String when;
-  final int unread;
-  final bool online;
-  final bool isBooking;
-}
-
 class NotificationItem {
   const NotificationItem({
     required this.icon,
@@ -427,99 +403,6 @@ abstract final class MockData {
   ];
 
   static Pro get marcus => pros[0];
-
-  static const chatThreads = [
-    ChatThread(
-      name: 'Marcus Johnson',
-      initials: 'MJ',
-      gradient: SL.avatarTeal,
-      trade: 'Master Plumber',
-      preview: "Perfect — here's a booking confirmation:",
-      when: '10:12 AM',
-      unread: 2,
-      online: true,
-      isBooking: true,
-    ),
-    ChatThread(
-      name: 'Elena Rodriguez',
-      initials: 'ER',
-      gradient: SL.avatarPink,
-      trade: 'Licensed Electrician',
-      preview: 'Sounds good! See you Friday',
-      when: 'Yesterday',
-      online: true,
-      isBooking: true,
-    ),
-    ChatThread(
-      name: 'Amara Williams',
-      initials: 'AW',
-      gradient: SL.avatarPurple,
-      trade: 'House Cleaner',
-      preview: 'I can do 10am or 2pm, which works?',
-      when: '2 days ago',
-      unread: 1,
-    ),
-    ChatThread(
-      name: 'James Kim',
-      initials: 'JK',
-      gradient: SL.avatarGreen,
-      trade: 'Master Carpenter',
-      preview: 'Thanks for the 5-star review!',
-      when: 'Mon',
-    ),
-    ChatThread(
-      name: 'Sarah Chen',
-      initials: 'SC',
-      gradient: SL.avatarBlue,
-      trade: 'Math & Science Tutor',
-      preview: 'See you at 4pm on Thursday!',
-      when: 'Sun',
-    ),
-  ];
-
-  // Worker-side inbox: the clients messaging THIS pro (mirrors chatThreads,
-  // which is the client-side inbox of pros). The first entry ("Jenna Torres")
-  // is the one thread that's actually wired to a live conversation via
-  // ChatController; the rest are flavour so the list doesn't look empty.
-  static const clientThreads = [
-    ChatThread(
-      name: 'Jenna Torres',
-      initials: 'JT',
-      gradient: SL.avatarOrange,
-      trade: 'Kitchen sink repair',
-      preview: 'That sounds fair! Can you come tomorrow morning?',
-      when: '10:10 AM',
-      unread: 1,
-      online: true,
-      isBooking: true,
-    ),
-    ChatThread(
-      name: 'Robert Kim',
-      initials: 'RK',
-      gradient: SL.avatarBlue,
-      trade: 'Ceiling fan install',
-      preview: 'Sounds good, see you Wednesday!',
-      when: 'Yesterday',
-      online: true,
-    ),
-    ChatThread(
-      name: 'Maria Garcia',
-      initials: 'MG',
-      gradient: SL.avatarPink,
-      trade: 'Water heater flush',
-      preview: 'Thank you so much, really appreciate it',
-      when: 'Mon',
-    ),
-    ChatThread(
-      name: 'Lisa Moore',
-      initials: 'LM',
-      gradient: SL.avatarPurple,
-      trade: 'Shower drain clog',
-      preview: 'Can you do 2pm instead of 10am?',
-      when: 'Last week',
-      unread: 1,
-    ),
-  ];
 
   static const notifications = [
     NotificationItem(

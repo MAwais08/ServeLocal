@@ -658,71 +658,131 @@ class BookingController extends ChangeNotifier {
     if (!_isLocalId(b.id)) cancelBooking(b.id);
   }
 
-  Future<void> proposeRescheduleApi(String id, String proposedAtIso) async {
-    try {
-      final updated = await _bookingService.proposeReschedule(id, proposedAtIso);
-      final idx = _allBookings.indexWhere((b) => b.id == id);
-      if (idx != -1) {
-        _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
-      }
-    } catch (_) {
-    } finally {
-      notifyListeners();
-    }
-  }
-
-  Future<void> acceptRescheduleApi(String id) async {
-    try {
-      final updated = await _bookingService.acceptReschedule(id);
-      final idx = _allBookings.indexWhere((b) => b.id == id);
-      if (idx != -1) {
-        _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
-      }
-    } catch (_) {
-    } finally {
-      notifyListeners();
-    }
-  }
-
-  void propose(Booking b, String date, String time) {
-    b.proposedDate = date;
-    b.proposedTime = time;
+  /// Worker proposes a new time. [when] is the real chosen date + time; the two
+  /// display strings on the booking are derived from it for rendering only.
+  /// Returns true when the proposal was accepted by the server (or the booking
+  /// is local-only with nothing to send).
+  Future<bool> propose(Booking b, DateTime when) async {
+    final priorStatus = b.status;
+    b.proposedDate = _fmtProposedDate(when);
+    b.proposedTime = _fmtProposedTime(when);
     b.status = BookingStatus.proposed;
     notifyListeners();
-    if (b.id.isNotEmpty) {
-      final now = DateTime.now();
-      int addDays = 1;
-      if (date.toLowerCase().contains('today')) addDays = 0;
-      final hourMatch = RegExp(r'(\d+)').firstMatch(time);
-      int hour = 10;
-      if (hourMatch != null) {
-        hour = int.parse(hourMatch.group(1)!);
-        if (time.toLowerCase().contains('pm') && hour < 12) hour += 12;
-        if (time.toLowerCase().contains('am') && hour == 12) hour = 0;
-      }
-      final proposedDt = DateTime(now.year, now.month, now.day + addDays, hour, 0).toUtc().toIso8601String();
-      proposeRescheduleApi(b.id, proposedDt);
+    if (b.id.isEmpty) return true;
+    return proposeRescheduleApi(b, when.toUtc().toIso8601String(), rollbackTo: priorStatus);
+  }
+
+  /// Client accepts the worker's proposed time. Returns true on success.
+  Future<bool> acceptProposal(Booking b) => acceptRescheduleApi(b);
+
+  /// Client declines the worker's proposed time. This does NOT cancel the
+  /// booking — it drops the proposal and leaves the booking pending on its
+  /// original time, matching POST /bookings/:id/decline-reschedule.
+  Future<bool> declineProposal(Booking b) async {
+    final priorStatus = b.status;
+    final priorDate = b.proposedDate;
+    final priorTime = b.proposedTime;
+    b.proposedDate = '';
+    b.proposedTime = '';
+    b.status = BookingStatus.pending;
+    notifyListeners();
+    if (b.id.isEmpty) return true;
+    try {
+      await _bookingService.declineReschedule(b.id);
+      errorMessage = null;
+      return true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      b.status = priorStatus;
+      b.proposedDate = priorDate;
+      b.proposedTime = priorTime;
+      return false;
+    } finally {
+      notifyListeners();
     }
   }
 
-  void acceptProposal(Booking b) {
+  /// Sends the worker's reschedule proposal to the server. On failure the
+  /// optimistic change made by [propose] is rolled back to [rollbackTo] and
+  /// [errorMessage] is set; returns whether the call succeeded.
+  Future<bool> proposeRescheduleApi(Booking b, String proposedAtIso,
+      {required BookingStatus rollbackTo}) async {
+    try {
+      final updated = await _bookingService.proposeReschedule(b.id, proposedAtIso);
+      final idx = _allBookings.indexWhere((x) => x.id == b.id);
+      if (idx != -1) {
+        _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
+      }
+      errorMessage = null;
+      return true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      b.status = rollbackTo;
+      b.proposedDate = '';
+      b.proposedTime = '';
+      return false;
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  /// Confirms the client's acceptance of a reschedule with the server. The
+  /// optimistic mutation happens here so a failure can restore every field it
+  /// touched; returns whether the call succeeded.
+  Future<bool> acceptRescheduleApi(Booking b) async {
+    final priorStatus = b.status;
+    final priorProposedDate = b.proposedDate;
+    final priorProposedTime = b.proposedTime;
+    final priorDateLabel = b.dateLabel;
+    final priorTimeLabel = b.timeLabel;
+
     if (b.proposedDate.isNotEmpty) b.dateLabel = b.proposedDate;
     if (b.proposedTime.isNotEmpty) b.timeLabel = b.proposedTime;
     b.proposedDate = '';
     b.proposedTime = '';
     b.status = BookingStatus.confirmed;
     notifyListeners();
-    if (b.id.isNotEmpty) {
-      acceptRescheduleApi(b.id);
+
+    if (b.id.isEmpty) {
+      errorMessage = null;
+      return true;
+    }
+    try {
+      final updated = await _bookingService.acceptReschedule(b.id);
+      final idx = _allBookings.indexWhere((x) => x.id == b.id);
+      if (idx != -1) {
+        _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
+      }
+      errorMessage = null;
+      return true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      b.status = priorStatus;
+      b.proposedDate = priorProposedDate;
+      b.proposedTime = priorProposedTime;
+      b.dateLabel = priorDateLabel;
+      b.timeLabel = priorTimeLabel;
+      return false;
+    } finally {
+      notifyListeners();
     }
   }
 
-  void declineProposal(Booking b) {
-    b.status = BookingStatus.declined;
-    notifyListeners();
-    if (b.id.isNotEmpty) {
-      cancelBooking(b.id);
-    }
+  static const List<String> _weekdayAbbr = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const List<String> _monthAbbr = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  /// "Sat, Aug 15" — the reschedule cards' date style. Rendering only; the real
+  /// value sent to the server is the [DateTime] passed to [propose].
+  static String _fmtProposedDate(DateTime d) =>
+      '${_weekdayAbbr[d.weekday - 1]}, ${_monthAbbr[d.month - 1]} ${d.day}';
+
+  /// "3:30 PM" — the reschedule cards' time style. Rendering only.
+  static String _fmtProposedTime(DateTime d) {
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    final m = d.minute.toString().padLeft(2, '0');
+    return '$h:$m ${d.hour < 12 ? 'AM' : 'PM'}';
   }
 
   void startJob(Booking b) {
@@ -1161,6 +1221,122 @@ class WorkerProfileController extends ChangeNotifier {
   }
 }
 
+/// One row in the messages inbox — a view model over a single entry of
+/// `GET /api/conversations` (backend `listConversations`). Not persisted
+/// state: [ChatController.loadInbox] rebuilds the whole list from the server
+/// on every load.
+class ChatThread {
+  const ChatThread({
+    required this.otherUserId,
+    required this.name,
+    required this.initials,
+    required this.gradient,
+    required this.trade,
+    required this.preview,
+    required this.when,
+    this.unread = 0,
+    this.online = false,
+    this.isBooking = false,
+  });
+
+  /// Id of the other participant. Handed to [Routes.chat] so the chat screen
+  /// resolves (get-or-create) the same conversation.
+  final String otherUserId;
+  final String name;
+  final String initials;
+  final Gradient gradient;
+  final String trade;
+  final String preview;
+  final String when;
+  final int unread;
+
+  /// Presence has no backend source — always false for a server-loaded thread.
+  /// Do not synthesize it.
+  final bool online;
+
+  /// The schema has no conversation-to-booking link, so this is always false
+  /// for a server-loaded thread. Retained only so the inbox's "Bookings"
+  /// filter tab keeps compiling; that tab shows nothing until such a link
+  /// exists.
+  final bool isBooking;
+
+  factory ChatThread.fromJson(Map<String, dynamic> json) {
+    final other = (json['otherParticipant'] as Map?)?.cast<String, dynamic>() ??
+        const <String, dynamic>{};
+    final rawName = (other['fullName'] as String?)?.trim() ?? '';
+    final name = rawName.isEmpty ? 'User' : rawName;
+    final id = other['id'] as String? ?? '';
+    final last = (json['lastMessage'] as Map?)?.cast<String, dynamic>();
+    return ChatThread(
+      otherUserId: id,
+      name: name,
+      initials: _initialsFrom(name),
+      gradient: _gradientFor(id),
+      trade: (other['trade'] as String?)?.trim() ?? '',
+      preview: _previewFrom(last),
+      when: _whenFrom(last?['createdAt'] as String?),
+      unread: (json['unreadCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  static String _initialsFrom(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return 'U';
+    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
+  }
+
+  static const List<Gradient> _palette = [
+    SL.avatarTeal,
+    SL.avatarPurple,
+    SL.avatarOrange,
+    SL.avatarGreen,
+    SL.avatarPink,
+    SL.avatarBlue,
+  ];
+
+  /// Deterministic: a given user id always maps to the same colour, so a
+  /// person keeps one avatar colour between loads.
+  static Gradient _gradientFor(String id) {
+    if (id.isEmpty) return _palette.first;
+    final sum = id.codeUnits.fold<int>(0, (acc, c) => acc + c);
+    return _palette[sum % _palette.length];
+  }
+
+  static String _previewFrom(Map<String, dynamic>? last) {
+    if (last == null) return '';
+    final content = (last['content'] as String?)?.trim() ?? '';
+    if (content.isNotEmpty) return content;
+    final imageUrl = (last['imageUrl'] as String?)?.trim() ?? '';
+    if (imageUrl.isNotEmpty) return 'Photo';
+    if (last['quote'] != null) return 'Quote';
+    if (last['jobOffer'] != null) return 'Sent an offer';
+    if (last['appointmentRequest'] != null) return 'Proposed an appointment';
+    return '';
+  }
+
+  static String _whenFrom(String? iso) {
+    if (iso == null || iso.isEmpty) return '';
+    final dt = DateTime.tryParse(iso)?.toLocal();
+    if (dt == null) return '';
+    final now = DateTime.now();
+    final startOfToday = DateTime(now.year, now.month, now.day);
+    final startOfThatDay = DateTime(dt.year, dt.month, dt.day);
+    final daysAgo = startOfToday.difference(startOfThatDay).inDays;
+    if (daysAgo <= 0) {
+      final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+      final minute = dt.minute.toString().padLeft(2, '0');
+      return '$hour12:$minute ${dt.hour < 12 ? 'AM' : 'PM'}';
+    }
+    if (daysAgo == 1) return 'Yesterday';
+    if (daysAgo < 7) {
+      const weekday = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      return weekday[dt.weekday - 1];
+    }
+    return '${dt.month}/${dt.day}/${dt.year}';
+  }
+}
+
 /// Chat conversations keyed by the pro's name. Each thread is ONE shared
 /// conversation (mirroring how [BookingController] holds one shared list of
 /// bookings) — the client screen and the worker screen render the same
@@ -1183,6 +1359,34 @@ class ChatController extends ChangeNotifier {
   String? errorMessage;
 
   List<ChatItem> get items => List.unmodifiable(_items);
+
+  // --- Inbox (the conversation list) -----------------------------------
+  // Separate from the per-conversation open()/items state above. Loaded on
+  // demand from GET /api/conversations; there is no polling — a screen calls
+  // loadInbox() on first build and again on pull-to-refresh.
+  List<ChatThread> _threads = [];
+  bool isLoadingInbox = false;
+  String? inboxError;
+
+  List<ChatThread> get threads => List.unmodifiable(_threads);
+
+  /// Loads the conversation list. Keeps this class's no-throw convention: a
+  /// failure is stripped of its `Exception:` prefix into [inboxError] rather
+  /// than thrown at the widget.
+  Future<void> loadInbox() async {
+    isLoadingInbox = true;
+    inboxError = null;
+    notifyListeners();
+    try {
+      final raw = await _chatService.getConversations();
+      _threads = raw.map(ChatThread.fromJson).toList();
+    } catch (e) {
+      inboxError = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+    } finally {
+      isLoadingInbox = false;
+      notifyListeners();
+    }
+  }
 
   /// Error surfaced when a send/accept/decline is attempted before [open] has
   /// successfully resolved a conversation id.

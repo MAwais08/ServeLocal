@@ -94,7 +94,45 @@ class FakeBookingService extends BookingService {
   }
 }
 
+/// Rejects every reschedule proposal — the shape of a server that refused the
+/// request after the UI already flipped the booking optimistically.
+class _FailingRescheduleBookingService extends BookingService {
+  @override
+  Future<Booking> proposeReschedule(String bookingId, String proposedAtIso) async {
+    throw Exception('Network unreachable');
+  }
+}
+
 void main() {
+  test('a rejected reschedule proposal rolls the booking back and records the error', () async {
+    final booking = Booking(
+      id: 'b-77',
+      ref: 'BK-77',
+      pro: Pro(
+        id: 'w1', name: 'Marcus Johnson', initials: 'MJ', gradient: SL.avatarTeal,
+        trade: 'Plumber', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B',
+      ),
+      service: 'Leak',
+      dateLabel: 'Sat, Aug 15',
+      timeLabel: '1:00 PM',
+      address: 'A',
+      total: '100',
+      status: BookingStatus.pending,
+    );
+    final controller = BookingController(
+      bookingService: _FailingRescheduleBookingService(),
+      initialBookings: [booking],
+    );
+
+    final ok = await controller.propose(booking, DateTime(2026, 9, 15, 14, 30));
+
+    expect(ok, isFalse);
+    expect(booking.status, BookingStatus.pending); // rolled back from proposed
+    expect(booking.proposedDate, isEmpty);
+    expect(booking.proposedTime, isEmpty);
+    expect(controller.errorMessage, 'Network unreachable');
+  });
+
   test('BookingController initializes cleanly', () {
     final controller = BookingController(initialBookings: []);
     expect(controller.upcomingBookings, isEmpty);

@@ -92,6 +92,11 @@ class BookingService {
     return Booking.fromJson(res as Map<String, dynamic>);
   }
 
+  Future<Booking> declineReschedule(String bookingId) async {
+    final res = await _api.post('/bookings/$bookingId/decline-reschedule', {});
+    return Booking.fromJson(res as Map<String, dynamic>);
+  }
+
   Future<Map<String, dynamic>> submitReview(
     String bookingId, {
     required int rating,

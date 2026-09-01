@@ -1233,14 +1233,21 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
               ),
               const SizedBox(height: 22),
               GestureDetector(
-                onTap: () {
-                  context.read<BookingController>().propose(
-                        booking,
-                        '${selectedDate.month}/${selectedDate.day}',
-                        selectedTimeSlot,
-                      );
+                onTap: () async {
+                  final ctrl = context.read<BookingController>();
+                  final ok = await ctrl.propose(
+                    booking,
+                    _combineDateAndSlot(selectedDate, selectedTimeSlot),
+                  );
+                  if (!ctx.mounted) return;
                   Navigator.pop(ctx);
-                  slSnack(context, 'Reschedule proposal sent to ${booking.clientName}!');
+                  if (!context.mounted) return;
+                  if (ok) {
+                    slSnack(context, 'Reschedule proposal sent to ${booking.clientName}!');
+                  } else {
+                    slSnack(context, ctrl.errorMessage ?? "Couldn't send the reschedule proposal",
+                        icon: Icons.error_outline);
+                  }
                 },
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 14),
@@ -1263,5 +1270,19 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
         ),
       ),
     );
+  }
+
+  /// Grafts a time slot (e.g. "03:30 PM") onto the sheet's already-real
+  /// [selectedDate] to get the concrete proposed [DateTime].
+  DateTime _combineDateAndSlot(DateTime day, String slot) {
+    var hour = 10;
+    var minute = 0;
+    final tm = RegExp(r'(\d{1,2}):(\d{2})\s*([AaPp])[Mm]').firstMatch(slot);
+    if (tm != null) {
+      hour = int.parse(tm.group(1)!) % 12;
+      minute = int.parse(tm.group(2)!);
+      if (tm.group(3)!.toLowerCase() == 'p') hour += 12;
+    }
+    return DateTime(day.year, day.month, day.day, hour, minute);
   }
 }

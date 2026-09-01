@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -23,6 +22,14 @@ class _MessagesScreenState extends State<MessagesScreen> {
   int _tab = 0;
   bool _searching = false;
   final _query = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<ChatController>().loadInbox();
+    });
+  }
 
   @override
   void dispose() {
@@ -58,7 +65,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
   @override
   Widget build(BuildContext context) {
     final isPro = context.watch<SessionState>().isPro;
-    final all = isPro ? MockData.clientThreads : MockData.chatThreads;
+    final chat = context.watch<ChatController>();
+    final all = chat.threads;
     final shown = _filtered(all);
     final unreadCount = all.where((t) => t.unread > 0).length;
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -168,35 +176,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                     ),
                   ),
                 ),
-                Expanded(
-                  child: shown.isEmpty
-                      ? SLEmptyState(
-                          icon: Icons.search_off_rounded,
-                          title: 'No conversations found',
-                          subtitle: _query.text.trim().isEmpty
-                              ? 'New messages will show up here.'
-                              : 'Try a different name or keyword.',
-                        )
-                      : ListView(
-                          padding: const EdgeInsets.fromLTRB(22, 14, 22, 110),
-                          children: [
-                            Container(
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(18),
-                                boxShadow: SL.cardShadow,
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: Column(
-                                children: [
-                                  for (var i = 0; i < shown.length; i++)
-                                    _ThreadRow(thread: shown[i], divider: i != shown.length - 1),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
+                Expanded(child: _body(context, chat, shown)),
               ],
             ),
             Align(
@@ -207,6 +187,55 @@ class _MessagesScreenState extends State<MessagesScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Inbox body: a first-load spinner, a load-failure notice, the filtered /
+  /// searched thread list, or a "nothing here" empty state. The populated list
+  /// pulls to refresh — there is no polling.
+  Widget _body(BuildContext context, ChatController chat, List<ChatThread> shown) {
+    if (chat.isLoadingInbox && chat.threads.isEmpty) {
+      return const Center(child: CircularProgressIndicator(color: SL.teal));
+    }
+    if (chat.inboxError != null && chat.threads.isEmpty) {
+      return SLEmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: "Couldn't load messages",
+        subtitle: chat.inboxError,
+      );
+    }
+    if (shown.isEmpty) {
+      return SLEmptyState(
+        icon: Icons.search_off_rounded,
+        title: 'No conversations found',
+        subtitle: _query.text.trim().isEmpty
+            ? 'New messages will show up here.'
+            : 'Try a different name or keyword.',
+      );
+    }
+    return RefreshIndicator(
+      color: SL.teal,
+      onRefresh: () => context.read<ChatController>().loadInbox(),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(22, 14, 22, 110),
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: SL.cardShadow,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var i = 0; i < shown.length; i++)
+                  _ThreadRow(thread: shown[i], divider: i != shown.length - 1),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -221,7 +250,8 @@ class _ThreadRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => Navigator.pushNamed(context, Routes.chat, arguments: {'partner': thread.name}),
+      onTap: () =>
+          Navigator.pushNamed(context, Routes.chat, arguments: {'otherUserId': thread.otherUserId}),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
         decoration: BoxDecoration(

@@ -877,3 +877,84 @@ describe('POST /api/bookings/:id/complete', () => {
     expect(response.status).toBe(400);
   });
 });
+
+describe('POST /api/bookings/:id/decline-reschedule', () => {
+  afterEach(async () => {
+    await cleanupTestBookings();
+  });
+
+  const ORIGINAL_SCHEDULED_AT = '2026-08-01T09:00:00.000Z';
+
+  async function createBookingWithProposal(): Promise<{
+    bookingId: string;
+    clientToken: string;
+    workerToken: string;
+  }> {
+    const clientToken = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+    const workerToken = await loginAndGetToken(workerEmail);
+
+    const created = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({
+        workerId,
+        scheduledAt: ORIGINAL_SCHEDULED_AT,
+        address: '142 Market St',
+        description: 'Leak',
+      });
+
+    await request(app)
+      .post(`/api/bookings/${created.body.id}/reschedule`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .send({ proposedAt: '2026-08-05T14:30:00.000Z' });
+
+    return { bookingId: created.body.id, clientToken, workerToken };
+  }
+
+  it('rejects decline-reschedule from a caller who is not the client', async () => {
+    const { bookingId, workerToken } = await createBookingWithProposal();
+
+    const response = await request(app)
+      .post(`/api/bookings/${bookingId}/decline-reschedule`)
+      .set('Authorization', `Bearer ${workerToken}`);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toMatch(/client/i);
+  });
+
+  it('returns 409 when the booking has no active reschedule proposal', async () => {
+    const clientToken = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+
+    const created = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({
+        workerId,
+        scheduledAt: ORIGINAL_SCHEDULED_AT,
+        address: '142 Market St',
+        description: 'Leak',
+      });
+
+    const response = await request(app)
+      .post(`/api/bookings/${created.body.id}/decline-reschedule`)
+      .set('Authorization', `Bearer ${clientToken}`);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toBe('No active reschedule proposal found on this booking');
+  });
+
+  it('clears proposedAt while leaving status PENDING and scheduledAt unchanged', async () => {
+    const { bookingId, clientToken } = await createBookingWithProposal();
+
+    const response = await request(app)
+      .post(`/api/bookings/${bookingId}/decline-reschedule`)
+      .set('Authorization', `Bearer ${clientToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.proposedAt).toBeNull();
+    expect(response.body.status).toBe('PENDING');
+    expect(new Date(response.body.scheduledAt).toISOString()).toBe(ORIGINAL_SCHEDULED_AT);
+  });
+});

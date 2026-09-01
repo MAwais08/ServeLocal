@@ -7,7 +7,69 @@ import 'package:provider/provider.dart';
 import 'package:servlocal/main.dart';
 import 'package:servlocal/models/models.dart';
 import 'package:servlocal/routes.dart';
+import 'package:servlocal/screens/client/messages_screen.dart';
+import 'package:servlocal/services/chat_service.dart';
 import 'package:servlocal/state/app_state.dart';
+
+/// Serves a fixed conversation list to [ChatController.loadInbox], so the
+/// messages inbox renders without the real GET /api/conversations call —
+/// same injection style as `_SeededChatService` in chat_screen_test.dart.
+class _InboxChatService extends ChatService {
+  _InboxChatService(this.conversations);
+  final List<Map<String, dynamic>> conversations;
+
+  @override
+  Future<List<Map<String, dynamic>>> getConversations() async => conversations;
+}
+
+final _seededInbox = <Map<String, dynamic>>[
+  {
+    'id': 'c-marcus',
+    'otherParticipant': {
+      'id': 'w-marcus',
+      'fullName': 'Marcus Johnson',
+      'avatarUrl': null,
+      'trade': 'Master Plumber',
+    },
+    'lastMessage': {
+      'content': "Perfect — here's a booking confirmation:",
+      'imageUrl': null,
+      'senderId': 'w-marcus',
+      'createdAt': '2026-09-01T10:12:00.000Z',
+    },
+    'unreadCount': 2,
+  },
+  {
+    'id': 'c-elena',
+    'otherParticipant': {
+      'id': 'w-elena',
+      'fullName': 'Elena Rodriguez',
+      'avatarUrl': null,
+      'trade': 'Licensed Electrician',
+    },
+    'lastMessage': null,
+    'unreadCount': 0,
+  },
+];
+
+Widget _messagesHarness(ChatController chat, {ValueChanged<Object?>? onChatRoute}) {
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider(create: (_) => SessionState()..setRole(UserRole.client)),
+      ChangeNotifierProvider<ChatController>.value(value: chat),
+    ],
+    child: MaterialApp(
+      home: const MessagesScreen(),
+      onGenerateRoute: (settings) {
+        if (settings.name == Routes.chat) onChatRoute?.call(settings.arguments);
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => const SizedBox.shrink(),
+        );
+      },
+    ),
+  );
+}
 
 void main() {
   // A phone-tall surface so lazy ListViews build their full content.
@@ -152,9 +214,11 @@ void main() {
   });
 
   testWidgets('Messages search filters threads live', (WidgetTester tester) async {
-    await signInAsClient(tester);
+    await tester.binding.setSurfaceSize(const Size(400, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.tap(find.byIcon(Icons.chat_bubble_outline_rounded));
+    final chat = ChatController(chatService: _InboxChatService(_seededInbox));
+    await tester.pumpWidget(_messagesHarness(chat));
     await tester.pumpAndSettle();
 
     expect(find.text('Marcus Johnson'), findsOneWidget);
@@ -168,6 +232,23 @@ void main() {
 
     expect(find.text('Marcus Johnson'), findsNothing);
     expect(find.text('Elena Rodriguez'), findsOneWidget);
+  });
+
+  testWidgets('Tapping a thread opens the chat route with its otherUserId',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(400, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    Object? chatArgs;
+    final chat = ChatController(chatService: _InboxChatService(_seededInbox));
+    await tester.pumpWidget(_messagesHarness(chat, onChatRoute: (a) => chatArgs = a));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Marcus Johnson'));
+    await tester.pumpAndSettle();
+
+    expect(chatArgs, isA<Map>());
+    expect((chatArgs! as Map)['otherUserId'], 'w-marcus');
   });
 
   testWidgets('Bookings tab hides Back via the tab bar but shows it when pushed',

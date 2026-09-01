@@ -322,17 +322,57 @@ class IncomingRequestScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 20),
-              SLPrimaryButton('Send Proposed Time', onTap: () {
-                controller.propose(b, date, time);
+              SLPrimaryButton('Send Proposed Time', onTap: () async {
+                final ok = await controller.propose(b, _resolveProposedDateTime(date, time));
+                if (!ctx.mounted) return;
                 Navigator.pop(ctx);
-                slSnack(context, 'New time sent to ${b.clientName}');
-                Navigator.maybePop(context);
+                if (!context.mounted) return;
+                if (ok) {
+                  slSnack(context, 'New time sent to ${b.clientName}');
+                  Navigator.maybePop(context);
+                } else {
+                  slSnack(context, controller.errorMessage ?? "Couldn't send the new time",
+                      icon: Icons.error_outline);
+                }
               }),
             ],
           ),
         ),
       ),
     );
+  }
+
+  /// Turns the sheet's selected date pill (e.g. "Wed, May 27") and time pill
+  /// (e.g. "3:00 PM") into a concrete [DateTime]. The pills carry no year, so
+  /// the nearest future occurrence is used.
+  DateTime _resolveProposedDateTime(String dateLabel, String timeLabel) {
+    const months = {
+      'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
+      'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12,
+    };
+    final now = DateTime.now();
+    var month = now.month;
+    var day = now.day;
+    final md = RegExp(r'([A-Za-z]{3})[a-z]*\s+(\d{1,2})').firstMatch(dateLabel);
+    if (md != null) {
+      month = months[md.group(1)!.toLowerCase()] ?? month;
+      day = int.parse(md.group(2)!);
+    }
+
+    var hour = 9;
+    var minute = 0;
+    final tm = RegExp(r'(\d{1,2}):(\d{2})\s*([AaPp])[Mm]').firstMatch(timeLabel);
+    if (tm != null) {
+      hour = int.parse(tm.group(1)!) % 12;
+      minute = int.parse(tm.group(2)!);
+      if (tm.group(3)!.toLowerCase() == 'p') hour += 12;
+    }
+
+    var result = DateTime(now.year, month, day, hour, minute);
+    if (result.isBefore(now)) {
+      result = DateTime(now.year + 1, month, day, hour, minute);
+    }
+    return result;
   }
 }
 

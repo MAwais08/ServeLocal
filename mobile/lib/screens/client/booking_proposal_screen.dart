@@ -121,24 +121,33 @@ class _DecisionView extends StatelessWidget {
                 'Accept $proposedTimeOnly',
                 onTap: booking == null
                     ? null
-                    : () {
-                        context.read<BookingController>().acceptProposal(booking!);
-                        onAccepted();
+                    : () async {
+                        final ctrl = context.read<BookingController>();
+                        final ok = await ctrl.acceptProposal(booking!);
+                        if (!context.mounted) return;
+                        if (ok) {
+                          onAccepted();
+                        } else {
+                          slSnack(context, ctrl.errorMessage ?? "Couldn't accept the new time",
+                              icon: Icons.error_outline);
+                        }
                       },
-              ),
-              const SizedBox(height: 9),
-              SLOutlineButton(
-                'Propose Another Time',
-                onTap: booking == null ? null : () => _proposeAnotherTime(context, booking!),
               ),
               const SizedBox(height: 13),
               Center(
                 child: GestureDetector(
                   onTap: booking == null
                       ? null
-                      : () {
-                          context.read<BookingController>().declineProposal(booking!);
-                          onDeclined();
+                      : () async {
+                          final ctrl = context.read<BookingController>();
+                          final ok = await ctrl.declineProposal(booking!);
+                          if (!context.mounted) return;
+                          if (ok) {
+                            onDeclined();
+                          } else {
+                            slSnack(context, ctrl.errorMessage ?? "Couldn't decline the new time",
+                                icon: Icons.error_outline);
+                          }
                         },
                   child: Text(
                     'Decline & find another pro',
@@ -153,14 +162,6 @@ class _DecisionView extends StatelessWidget {
     );
   }
 
-  Future<void> _proposeAnotherTime(BuildContext context, Booking booking) async {
-    final dateLabel = booking.proposedDate.isNotEmpty ? booking.proposedDate : booking.dateLabel;
-    final initialTime = booking.proposedTime.isNotEmpty ? booking.proposedTime : booking.timeLabel;
-    final result = await showBookingTimePickerSheet(context, dateLabel: dateLabel, initialTime: initialTime);
-    if (result == null || !context.mounted) return;
-    context.read<BookingController>().propose(booking, dateLabel, result);
-    Navigator.pop(context);
-  }
 }
 
 class _AcceptedView extends StatelessWidget {

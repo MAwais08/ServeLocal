@@ -513,3 +513,39 @@ export async function acceptRescheduleBooking(req: AuthenticatedRequest, res: Re
   res.status(200).json(updated);
 }
 
+export async function declineRescheduleBooking(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const { id } = req.params;
+  const booking = await prisma.booking.findUnique({ where: { id } });
+
+  if (!booking) {
+    res.status(404).json({ error: 'Booking not found' });
+    return;
+  }
+
+  if (booking.clientId !== userId) {
+    res.status(403).json({ error: 'Only the client can decline a reschedule proposal' });
+    return;
+  }
+
+  if (booking.status !== 'PENDING' || !booking.proposedAt) {
+    res.status(409).json({ error: 'No active reschedule proposal found on this booking' });
+    return;
+  }
+
+  // Decline just the proposed time: drop the proposal, leave status and the
+  // original scheduledAt as they were so the booking stays live.
+  const updated = await prisma.booking.update({
+    where: { id },
+    data: { proposedAt: null },
+    include: { worker: true, client: true },
+  });
+
+  res.status(200).json(updated);
+}
+

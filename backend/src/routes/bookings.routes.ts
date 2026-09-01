@@ -12,6 +12,7 @@ import {
   completeBooking,
   rescheduleBooking,
   acceptRescheduleBooking,
+  declineRescheduleBooking,
 } from '../controllers/bookings.controller';
 import { submitReview, submitWorkerReview } from '../controllers/reviews.controller';
 
@@ -27,6 +28,7 @@ bookingsRouter.post('/:id/decline', requireAuth, asyncHandler(declineBooking));
 bookingsRouter.post('/:id/complete', requireAuth, asyncHandler(completeBooking));
 bookingsRouter.post('/:id/reschedule', requireAuth, asyncHandler(rescheduleBooking));
 bookingsRouter.post('/:id/accept-reschedule', requireAuth, asyncHandler(acceptRescheduleBooking));
+bookingsRouter.post('/:id/decline-reschedule', requireAuth, asyncHandler(declineRescheduleBooking));
 bookingsRouter.post('/:id/review', requireAuth, asyncHandler(submitReview));
 bookingsRouter.post('/:id/worker-review', requireAuth, asyncHandler(submitWorkerReview));
 
