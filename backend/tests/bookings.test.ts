@@ -161,6 +161,50 @@ describe('POST /api/bookings', () => {
     expect(response.status).toBe(400);
   });
 
+  // Regression guard for the removed random-worker fallback: createBooking used
+  // to substitute an arbitrary unsuspended worker when workerId was not a UUID.
+  // The 'rejects invalid input' case above never reached that code — Zod rejects
+  // it at 400 on the other fields — so this sends an otherwise-valid payload.
+  it('rejects a well-formed request whose workerId is not a UUID with 404, never substituting another worker', async () => {
+    const token = await createClientAndToken();
+    await createWorkerUserId();
+
+    const response = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        workerId: 'Marcus Johnson',
+        scheduledAt: '2026-08-01T09:00:00.000Z',
+        address: '142 Market St, San Francisco',
+        description: 'Kitchen sink is leaking',
+      });
+
+    expect(response.status).toBe(404);
+    expect(response.body.booking).toBeUndefined();
+  });
+
+  it('rejects booking a suspended worker with 404', async () => {
+    const token = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+    await prisma.worker.update({ where: { id: workerId }, data: { suspended: true } });
+
+    try {
+      const response = await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          workerId,
+          scheduledAt: '2026-08-01T09:00:00.000Z',
+          address: '142 Market St, San Francisco',
+          description: 'Kitchen sink is leaking',
+        });
+
+      expect(response.status).toBe(404);
+    } finally {
+      await prisma.worker.update({ where: { id: workerId }, data: { suspended: false } });
+    }
+  });
+
   it('rejects a worker attempting to book themselves', async () => {
     const workerId = await createWorkerUserId();
     const workerToken = await loginAndGetToken(workerEmail);

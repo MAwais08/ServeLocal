@@ -379,6 +379,13 @@ class BookingController extends ChangeNotifier {
 
     try {
       final workerId = draft.pro?.id ?? '';
+      if (workerId.isEmpty) {
+        // Every Pro in MockData is constructed without an id, so pro.id is ''.
+        // POSTing that earns a 400 from the API; fail here instead with a
+        // message the booking screens can show. Screens still reading MockData
+        // must be wired to live worker search before this path can succeed.
+        throw Exception('This professional is not available for booking yet.');
+      }
       final now = DateTime.now();
 
       DateTime scheduledDate;

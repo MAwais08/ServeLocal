@@ -152,7 +152,7 @@ class _SLAccordionSectionState extends State<SLAccordionSection> {
           opacity: animation,
           child: SizeTransition(
             sizeFactor: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-            axisAlignment: -1,
+            alignment: Alignment.topCenter,
             child: child,
           ),
         ),

@@ -1,4 +1,3 @@
-import '../data/mock_data.dart';
 import '../models/models.dart';
 import 'api_client.dart';
 
@@ -121,59 +120,5 @@ class BookingService {
       if (comment != null && comment.isNotEmpty) 'comment': comment,
     });
     return res as Map<String, dynamic>;
-  }
-
-  Future<Booking> submit(BookingDraft draft, String ref, {String? clientName, String? clientInitials}) async {
-    try {
-      final created = await createBooking(
-        workerId: draft.pro?.id.isNotEmpty == true ? draft.pro!.id : draft.pro?.name ?? '',
-        scheduledAt: DateTime.now().toIso8601String(),
-        address: draft.address,
-        description: draft.serviceLabel,
-        finalAmount: draft.total,
-      );
-      final finalPro = (draft.pro != null && draft.pro!.name.isNotEmpty && draft.pro!.name != 'Service Professional')
-          ? draft.pro!
-          : created.pro;
-      final finalClientName = (clientName != null && clientName.isNotEmpty) ? clientName : created.clientName;
-      final finalClientInitials = clientInitials ?? _initials(finalClientName);
-      return Booking(
-        id: created.id,
-        ref: created.ref,
-        pro: finalPro,
-        service: created.service.isNotEmpty && created.service != 'Local Service' ? created.service : draft.serviceLabel,
-        dateLabel: created.dateLabel,
-        timeLabel: created.timeLabel,
-        address: created.address,
-        total: '\$${draft.total.toStringAsFixed(0)}',
-        status: created.status,
-        description: created.description.isNotEmpty ? created.description : draft.description,
-        clientName: finalClientName,
-        clientInitials: finalClientInitials,
-      );
-    } catch (_) {
-      final name = (clientName != null && clientName.isNotEmpty) ? clientName : 'Client';
-      final initials = (clientInitials != null && clientInitials.isNotEmpty) ? clientInitials : _initials(name);
-      return Booking(
-        ref: ref,
-        pro: draft.pro ?? MockData.marcus,
-        service: draft.serviceLabel,
-        dateLabel: draft.dateLabel,
-        timeLabel: draft.timeLabel,
-        address: draft.address,
-        total: '\$${draft.total.toStringAsFixed(0)}',
-        status: BookingStatus.pending,
-        description: draft.description,
-        clientName: name,
-        clientInitials: initials,
-      );
-    }
-  }
-
-  static String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    if (parts.isEmpty) return 'CL';
-    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
   }
 }

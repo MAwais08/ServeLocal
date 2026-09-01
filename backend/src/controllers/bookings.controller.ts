@@ -96,8 +96,12 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
-  const worker = await prisma.worker.findFirst({ where: { id: workerId } });
-  if (!worker) {
+  // findUnique, not findFirst — workerId is the primary key, and the quote
+  // branch above already looks the same worker up this way. A suspended worker
+  // is reported as not-found rather than 403 so the response never confirms the
+  // account exists, matching GET /api/workers/profile/:userId.
+  const worker = await prisma.worker.findUnique({ where: { id: workerId } });
+  if (!worker || worker.suspended) {
     res.status(404).json({ error: 'No worker profile found for this workerId' });
     return;
   }
