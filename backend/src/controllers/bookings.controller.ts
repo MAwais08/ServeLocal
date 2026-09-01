@@ -96,11 +96,7 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
-  const isUuid = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(workerId);
-  let worker = await prisma.worker.findFirst({ where: { id: workerId } });
-  if (!worker && !isUuid) {
-    worker = await prisma.worker.findFirst({ where: { suspended: false } });
-  }
+  const worker = await prisma.worker.findFirst({ where: { id: workerId } });
   if (!worker) {
     res.status(404).json({ error: 'No worker profile found for this workerId' });
     return;
