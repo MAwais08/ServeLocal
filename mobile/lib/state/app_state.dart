@@ -7,6 +7,7 @@ import '../data/mock_data.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../services/catalog_service.dart';
 import '../services/gig_service.dart';
 import '../services/mock_services.dart' hide AuthService;
 import '../services/quote_service.dart';
@@ -167,17 +168,17 @@ class SessionState extends ChangeNotifier {
   String get clientInitials => _user?.initials ?? 'JT';
 }
 
-/// Favourited pros + the pro currently open on the profile screen. Names are
-/// unique in the mock catalogue, so they double as stable ids.
+/// The pro currently open on the profile screen, plus the client's real,
+/// server-backed favourites list (keyed by [Pro.id], not name).
 class CatalogController extends ChangeNotifier {
-  final Set<String> _favourites = {
-    'Marcus Johnson',
-    'Amara Williams',
-    'Sarah Chen',
-    'Elena Rodriguez',
-    'James Kim',
-  };
+  final CatalogService _service;
+
+  CatalogController({CatalogService? service}) : _service = service ?? CatalogService();
+
   Pro _viewing = MockData.marcus;
+  List<Pro> _favourites = [];
+  bool isLoadingFavourites = false;
+  String? errorMessage;
 
   Pro get viewing => _viewing;
   void view(Pro pro) {
@@ -185,20 +186,52 @@ class CatalogController extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool isFavourite(Pro pro) => _favourites.contains(pro.name);
-  int get favouritesCount => _favourites.length;
-  List<Pro> get favourites =>
-      MockData.pros.where((p) => _favourites.contains(p.name)).toList();
-
-  /// Returns true if the pro is now a favourite, false if it was removed.
-  bool toggleFavourite(Pro pro) {
-    if (_favourites.remove(pro.name)) {
-      notifyListeners();
-      return false;
-    }
-    _favourites.add(pro.name);
+  Future<void> loadFavourites() async {
+    isLoadingFavourites = true;
+    errorMessage = null;
     notifyListeners();
-    return true;
+    try {
+      _favourites = await _service.fetchFavourites();
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+    } finally {
+      isLoadingFavourites = false;
+      notifyListeners();
+    }
+  }
+
+  bool isFavourite(Pro pro) => _favourites.any((p) => p.id == pro.id);
+  int get favouritesCount => _favourites.length;
+  List<Pro> get favourites => List.unmodifiable(_favourites);
+
+  /// Optimistically updates, then confirms against the API; reverts and sets
+  /// [errorMessage] on failure. Returns true if the pro is now a favourite,
+  /// false if it was removed.
+  Future<bool> toggleFavourite(Pro pro) async {
+    final wasFavourite = isFavourite(pro);
+    if (wasFavourite) {
+      _favourites.removeWhere((p) => p.id == pro.id);
+      notifyListeners();
+      try {
+        await _service.removeFavourite(pro.id);
+      } catch (e) {
+        _favourites.add(pro);
+        errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+        notifyListeners();
+      }
+      return false;
+    } else {
+      _favourites.add(pro);
+      notifyListeners();
+      try {
+        await _service.addFavourite(pro.id);
+      } catch (e) {
+        _favourites.removeWhere((p) => p.id == pro.id);
+        errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+        notifyListeners();
+      }
+      return true;
+    }
   }
 }
 
