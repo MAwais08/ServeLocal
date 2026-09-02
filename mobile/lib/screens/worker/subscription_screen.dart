@@ -7,45 +7,86 @@ import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 
-/// X — Worker · My Subscription.
-class SubscriptionScreen extends StatelessWidget {
+/// X — Worker · My Subscription. All billing state comes from
+/// `/api/subscriptions/*` via [PaymentController]; there is no real card
+/// payment yet (Stripe checkout is A3b).
+class SubscriptionScreen extends StatefulWidget {
   const SubscriptionScreen({super.key});
 
-  static const _billing = [
-    ('Jun 15, 2026', r'$5.00'),
-    ('May 15, 2026', r'$5.00'),
-    ('Apr 15, 2026', r'$5.00'),
-  ];
+  @override
+  State<SubscriptionScreen> createState() => _SubscriptionScreenState();
+}
 
-  void _confirmCancel(BuildContext context) {
-    showDialog<void>(
+class _SubscriptionScreenState extends State<SubscriptionScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<PaymentController>().load();
+    });
+  }
+
+  ({String label, Color color}) _badge(SubscriptionStatus status) => switch (status) {
+        SubscriptionStatus.inactive => (label: 'Inactive', color: SL.hint),
+        SubscriptionStatus.trialing => (label: 'Trial', color: SL.teal),
+        SubscriptionStatus.active => (label: 'Active', color: SL.green),
+        SubscriptionStatus.pastDue => (label: 'Past due', color: SL.amber),
+        SubscriptionStatus.canceled => (label: 'Canceled', color: SL.red),
+      };
+
+  Future<void> _confirmCancel(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text('Cancel ServLocal Pro?', style: SL.sora(16)),
-        content: Text('You\'ll keep Pro access until your next billing date, then drop to the free tier.',
+        content: Text(
+            'You\'ll keep Pro access until your next billing date, then drop to the free tier.',
             style: SL.manrope(13, color: SL.body, height: 1.5)),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Keep Pro', style: SL.manrope(13, weight: FontWeight.w700, color: SL.muted)),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Keep Pro',
+                style: SL.manrope(13, weight: FontWeight.w700, color: SL.muted)),
           ),
           TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              slSnack(context, 'Subscription set to cancel at period end', icon: Icons.info_outline);
-            },
-            child: Text('Cancel it', style: SL.manrope(13, weight: FontWeight.w800, color: SL.red)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('Cancel it',
+                style: SL.manrope(13, weight: FontWeight.w800, color: SL.red)),
           ),
         ],
       ),
     );
+    if (confirmed != true || !context.mounted) return;
+
+    final controller = context.read<PaymentController>();
+    final ok = await controller.cancel();
+    if (!context.mounted) return;
+    if (ok) {
+      slSnack(context, 'Subscription set to cancel at period end', icon: Icons.info_outline);
+    } else {
+      slSnack(context, controller.errorMessage ?? 'Could not cancel the subscription',
+          icon: Icons.error_outline);
+    }
+  }
+
+  Future<void> _startTrial(BuildContext context) async {
+    final controller = context.read<PaymentController>();
+    final ok = await controller.startMockTrial();
+    if (!context.mounted) return;
+    if (ok) {
+      slSnack(context, 'Trial started — you have 30 days of Pro');
+    } else {
+      slSnack(context, controller.errorMessage ?? 'Could not start the trial',
+          icon: Icons.error_outline);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final payment = context.watch<PaymentController>();
+    final badge = _badge(payment.status);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -68,10 +109,9 @@ class SubscriptionScreen extends StatelessWidget {
                           children: [
                             Expanded(child: Text('ServLocal Pro', style: SL.sora(15))),
                             Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 11, vertical: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                               decoration: BoxDecoration(
-                                color: const Color(0x1A22C55E),
+                                color: badge.color.withValues(alpha: .12),
                                 borderRadius: BorderRadius.circular(99),
                               ),
                               child: Row(
@@ -79,13 +119,13 @@ class SubscriptionScreen extends StatelessWidget {
                                   Container(
                                     width: 6,
                                     height: 6,
-                                    decoration: const BoxDecoration(
-                                        color: SL.green, shape: BoxShape.circle),
+                                    decoration: BoxDecoration(
+                                        color: badge.color, shape: BoxShape.circle),
                                   ),
                                   const SizedBox(width: 5),
-                                  Text('Active',
+                                  Text(badge.label,
                                       style: SL.manrope(11,
-                                          weight: FontWeight.w800, color: SL.green)),
+                                          weight: FontWeight.w800, color: badge.color)),
                                 ],
                               ),
                             ),
@@ -96,8 +136,7 @@ class SubscriptionScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Text(r'$5',
-                                style:
-                                    SL.sora(36, weight: FontWeight.w800, spacing: -1)),
+                                style: SL.sora(36, weight: FontWeight.w800, spacing: -1)),
                             const SizedBox(width: 5),
                             Padding(
                               padding: const EdgeInsets.only(bottom: 7),
@@ -109,8 +148,7 @@ class SubscriptionScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 13),
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 13, vertical: 11),
+                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
                           decoration: BoxDecoration(
                             color: SL.bgSubtle,
                             borderRadius: BorderRadius.circular(12),
@@ -121,7 +159,7 @@ class SubscriptionScreen extends StatelessWidget {
                                 child: Text('Next billing date',
                                     style: SL.manrope(12.5, color: SL.muted)),
                               ),
-                              Text('July 15, 2026',
+                              Text(payment.nextBillingLabel ?? '—',
                                   style: SL.manrope(13, weight: FontWeight.w800)),
                             ],
                           ),
@@ -131,8 +169,7 @@ class SubscriptionScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
                   SLBanner("this month — your subscription costs just 0.4% of that.",
-                      bold: r"You've earned $1,240",
-                      icon: Icons.trending_up_rounded),
+                      bold: r"You've earned $1,240", icon: Icons.trending_up_rounded),
                   const SizedBox(height: 20),
                   const SLSectionLabel('Payment method'),
                   const SizedBox(height: 10),
@@ -140,21 +177,11 @@ class SubscriptionScreen extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
                     child: Row(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: payment.brand == 'VISA' ? SL.visa : SL.tealDark,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(payment.brand,
-                              style: SL.manrope(10,
-                                  weight: FontWeight.w800, color: Colors.white)),
-                        ),
+                        const Icon(Icons.lock_outline_rounded, size: 16, color: SL.teal),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text('•••• •••• •••• ${payment.last4}',
-                              style: SL.manrope(13.5, weight: FontWeight.w700)),
+                          child: Text('Added on Stripe’s secure page at checkout',
+                              style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.muted)),
                         ),
                         GestureDetector(
                           onTap: () => Navigator.pushNamed(context, Routes.updatePayment),
@@ -167,60 +194,104 @@ class SubscriptionScreen extends StatelessWidget {
                   const SizedBox(height: 20),
                   const SLSectionLabel('Billing history'),
                   const SizedBox(height: 10),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: SL.cardShadow,
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < _billing.length; i++)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 15, vertical: 13),
-                            decoration: BoxDecoration(
-                              border: i == _billing.length - 1
-                                  ? null
-                                  : const Border(
-                                      bottom: BorderSide(color: SL.divider)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.check_rounded,
-                                    size: 15, color: SL.green),
-                                const SizedBox(width: 11),
-                                Expanded(
-                                  child: Text(_billing[i].$1,
-                                      style:
-                                          SL.manrope(13, weight: FontWeight.w700)),
-                                ),
-                                Text(_billing[i].$2,
-                                    style: SL.manrope(13, weight: FontWeight.w800)),
-                                const SizedBox(width: 14),
-                                Text('Paid',
-                                    style: SL.manrope(11.5,
-                                        weight: FontWeight.w800, color: SL.green)),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+                  _billingHistory(payment),
                   const SizedBox(height: 20),
-                  Center(
-                    child: GestureDetector(
-                      onTap: () => _confirmCancel(context),
-                      child: Text('Cancel subscription',
-                          style: SL.manrope(13, weight: FontWeight.w800, color: SL.red)),
+                  if (payment.status == SubscriptionStatus.inactive) ...[
+                    SLPrimaryButton('Start 30-day trial', onTap: () => _startTrial(context)),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: Text('Developer shortcut — no card, no charge.',
+                          style: SL.manrope(11.5, color: SL.hint)),
                     ),
-                  ),
+                  ] else if (payment.status == SubscriptionStatus.trialing ||
+                      payment.status == SubscriptionStatus.active ||
+                      payment.status == SubscriptionStatus.pastDue)
+                    Center(
+                      child: GestureDetector(
+                        onTap: () => _confirmCancel(context),
+                        child: Text('Cancel subscription',
+                            style: SL.manrope(13, weight: FontWeight.w800, color: SL.red)),
+                      ),
+                    ),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _billingHistory(PaymentController payment) {
+    if (payment.isLoading && payment.invoices.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 28),
+        child: Center(child: CircularProgressIndicator(color: SL.teal)),
+      );
+    }
+    if (payment.invoices.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: SL.cardShadow,
+        ),
+        child: Column(
+          children: [
+            const Icon(Icons.receipt_long_outlined, size: 22, color: SL.hint),
+            const SizedBox(height: 8),
+            Text(
+              "No invoices yet — they'll appear here once billing starts.",
+              textAlign: TextAlign.center,
+              style: SL.manrope(12.5, color: SL.muted, height: 1.4),
+            ),
+          ],
+        ),
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: SL.cardShadow,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < payment.invoices.length; i++)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+              decoration: BoxDecoration(
+                border: i == payment.invoices.length - 1
+                    ? null
+                    : const Border(bottom: BorderSide(color: SL.divider)),
+              ),
+              child: Row(
+                children: [
+                  Icon(payment.invoices[i].paid ? Icons.check_rounded : Icons.schedule_rounded,
+                      size: 15, color: payment.invoices[i].paid ? SL.green : SL.hint),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Text(payment.invoices[i].dateLabel,
+                        style: SL.manrope(13, weight: FontWeight.w700)),
+                  ),
+                  Text(payment.invoices[i].amountLabel,
+                      style: SL.manrope(13, weight: FontWeight.w800)),
+                  const SizedBox(width: 14),
+                  Text(
+                    payment.invoices[i].paid
+                        ? 'Paid'
+                        : '${payment.invoices[i].status[0]}${payment.invoices[i].status.substring(1).toLowerCase()}',
+                    style: SL.manrope(11.5,
+                        weight: FontWeight.w800,
+                        color: payment.invoices[i].paid ? SL.green : SL.muted),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

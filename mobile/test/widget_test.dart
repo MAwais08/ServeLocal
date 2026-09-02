@@ -8,9 +8,12 @@ import 'package:servlocal/main.dart';
 import 'package:servlocal/models/models.dart';
 import 'package:servlocal/routes.dart';
 import 'package:servlocal/screens/client/messages_screen.dart';
+import 'package:servlocal/screens/worker/subscription_screen.dart';
+import 'package:servlocal/screens/worker/update_payment_screen.dart';
 import 'package:servlocal/screens/worker/verification_screen.dart';
 import 'package:servlocal/services/auth_service.dart';
 import 'package:servlocal/services/chat_service.dart';
+import 'package:servlocal/services/subscription_service.dart';
 import 'package:servlocal/services/worker_service.dart';
 import 'package:servlocal/state/app_state.dart';
 
@@ -52,6 +55,46 @@ Widget _verificationHarness(VerificationController v) {
       ChangeNotifierProvider<VerificationController>.value(value: v),
     ],
     child: const MaterialApp(home: VerificationScreen()),
+  );
+}
+
+/// Feeds fixed subscription state to [PaymentController] — no network. `cancel`
+/// throws the backend's 409 when [cancelThrows] is set.
+class _FakeSubscriptionService extends SubscriptionService {
+  _FakeSubscriptionService({
+    this.statusValue = 'ACTIVE',
+    this.invoiceList = const [],
+    this.cancelThrows = false,
+  });
+  final String statusValue;
+  final List<Map<String, dynamic>> invoiceList;
+  final bool cancelThrows;
+
+  @override
+  Future<Map<String, dynamic>> getMySubscription() async =>
+      {'subscriptionStatus': statusValue, 'currentPeriodEnd': '2026-07-15T00:00:00.000Z'};
+
+  @override
+  Future<List<Map<String, dynamic>>> listInvoices({int page = 1, int limit = 20}) async =>
+      invoiceList;
+
+  @override
+  Future<void> cancel() async {
+    if (cancelThrows) throw Exception('No active subscription to cancel');
+  }
+
+  @override
+  Future<Map<String, dynamic>> startMockTrial() async =>
+      {'subscriptionStatus': 'TRIALING', 'currentPeriodEnd': '2026-08-30T00:00:00.000Z'};
+}
+
+Widget _subscriptionHarness(PaymentController p) {
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider<SessionState>(create: (_) => SessionState()..setRole(UserRole.pro)),
+      ChangeNotifierProvider<PaymentController>.value(value: p),
+    ],
+    child: const MaterialApp(home: SubscriptionScreen()),
   );
 }
 
@@ -427,27 +470,89 @@ void main() {
     expect(find.text('Fri, May 29'), findsNothing);
   });
 
-  testWidgets('Updating the payment method reflects on the subscription screen',
+  testWidgets('Update payment screen explains Stripe checkout and collects no card fields',
       (WidgetTester tester) async {
-    await signInAsPro(tester);
-
-    await tester.tap(find.byIcon(Icons.person_outline_rounded));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Subscription'));
+    await tester.pumpWidget(const MaterialApp(home: UpdatePaymentScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('4242'), findsOneWidget);
+    expect(find.text('Card setup arrives with Stripe checkout'), findsOneWidget);
+    expect(find.text('Save Card'), findsNothing);
+    expect(find.byType(TextFormField), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+  });
 
-    await tester.tap(find.text('Update'));
+  testWidgets('Each subscription status renders its own badge; PAST_DUE and CANCELED never read as Active',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    const cases = <(String, String)>[
+      ('INACTIVE', 'Inactive'),
+      ('TRIALING', 'Trial'),
+      ('ACTIVE', 'Active'),
+      ('PAST_DUE', 'Past due'),
+      ('CANCELED', 'Canceled'),
+    ];
+
+    for (final (apiStatus, badge) in cases) {
+      final p = PaymentController(service: _FakeSubscriptionService(statusValue: apiStatus));
+      await p.load();
+      await tester.pumpWidget(_subscriptionHarness(p));
+      await tester.pumpAndSettle();
+
+      expect(find.text(badge), findsWidgets, reason: '$apiStatus should show "$badge"');
+      if (apiStatus != 'ACTIVE') {
+        expect(find.text('Active'), findsNothing, reason: '$apiStatus must not read as Active');
+      }
+    }
+  });
+
+  testWidgets('A successful cancel moves the subscription to canceled', (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final p = PaymentController(service: _FakeSubscriptionService(statusValue: 'ACTIVE'));
+    await tester.pumpWidget(_subscriptionHarness(p));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'Marcus Johnson');
-    await tester.enterText(find.byType(TextFormField).at(1), '4111111111111234');
-    await tester.enterText(find.byType(TextFormField).at(2), '12 / 28');
-    await tester.enterText(find.byType(TextFormField).at(3), '123');
-    await tester.tap(find.text('Save Card'));
+    await tester.tap(find.text('Cancel subscription'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel it'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('1234'), findsOneWidget);
+    expect(p.status, SubscriptionStatus.canceled);
+    expect(find.text('Canceled'), findsWidgets);
+  });
+
+  testWidgets('A 409 cancel surfaces the error and leaves the status unchanged',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final p = PaymentController(
+        service: _FakeSubscriptionService(statusValue: 'ACTIVE', cancelThrows: true));
+    await tester.pumpWidget(_subscriptionHarness(p));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cancel subscription'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel it'));
+    await tester.pumpAndSettle();
+
+    expect(p.status, SubscriptionStatus.active);
+    expect(p.errorMessage, 'No active subscription to cancel');
+    expect(find.text('No active subscription to cancel'), findsOneWidget);
+  });
+
+  testWidgets('An empty invoice list renders the honest empty state', (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final p = PaymentController(
+        service: _FakeSubscriptionService(statusValue: 'ACTIVE', invoiceList: const []));
+    await tester.pumpWidget(_subscriptionHarness(p));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('No invoices yet'), findsOneWidget);
   });
 }

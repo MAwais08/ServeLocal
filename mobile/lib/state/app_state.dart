@@ -10,6 +10,7 @@ import '../services/auth_service.dart';
 import '../services/gig_service.dart';
 import '../services/mock_services.dart' hide AuthService;
 import '../services/quote_service.dart';
+import '../services/subscription_service.dart';
 import '../services/worker_service.dart';
 import '../theme.dart';
 
@@ -1591,18 +1592,148 @@ class VerificationController extends ChangeNotifier {
   }
 }
 
-/// The worker's subscription payment method (mock — no real charge occurs).
-class PaymentController extends ChangeNotifier {
-  String brand = 'VISA';
-  String last4 = '4242';
+/// Mirrors Prisma's `SubscriptionStatus` (all five values, `CANCELED` with one
+/// L). A `pastDue` / `canceled` worker must never render as `active`.
+enum SubscriptionStatus { inactive, trialing, active, pastDue, canceled }
 
-  void update({required String cardNumber, required String name}) {
-    final digits = cardNumber.replaceAll(RegExp(r'\D'), '');
-    last4 = digits.length >= 4 ? digits.substring(digits.length - 4) : digits;
-    brand = digits.startsWith('4')
-        ? 'VISA'
-        : (digits.startsWith('5') ? 'MASTERCARD' : 'CARD');
+SubscriptionStatus subscriptionStatusFromApi(String? apiValue) => switch (apiValue) {
+      'TRIALING' => SubscriptionStatus.trialing,
+      'ACTIVE' => SubscriptionStatus.active,
+      'PAST_DUE' => SubscriptionStatus.pastDue,
+      'CANCELED' => SubscriptionStatus.canceled,
+      _ => SubscriptionStatus.inactive,
+    };
+
+/// One row of billing history (`GET /api/subscriptions/invoices`). `amount` is
+/// a Prisma `Decimal`, serialised as a string.
+class Invoice {
+  const Invoice({
+    required this.id,
+    required this.amountLabel,
+    required this.status,
+    required this.dateLabel,
+    required this.paid,
+  });
+
+  final String id;
+  final String amountLabel; // "$5.00"
+  final String status; // raw Prisma InvoiceStatus, e.g. "PAID"
+  final String dateLabel; // "Jun 15, 2026"
+  final bool paid;
+
+  factory Invoice.fromJson(Map<String, dynamic> json) {
+    final rawAmount = json['amount'];
+    final amount = rawAmount is num
+        ? rawAmount.toDouble()
+        : double.tryParse('${rawAmount ?? ''}') ?? 0;
+    final status = (json['status'] as String?)?.toUpperCase() ?? 'OPEN';
+    return Invoice(
+      id: (json['id'] as String?) ?? (json['stripeInvoiceId'] as String?) ?? '',
+      amountLabel: '\$${amount.toStringAsFixed(2)}',
+      status: status,
+      dateLabel: _fmtDate(json['createdAt'] as String?),
+      paid: status == 'PAID',
+    );
+  }
+
+  static const _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  static String _fmtDate(String? iso) {
+    if (iso == null || iso.isEmpty) return '';
+    final d = DateTime.tryParse(iso)?.toLocal();
+    if (d == null) return '';
+    return '${_months[d.month - 1]} ${d.day}, ${d.year}';
+  }
+}
+
+/// The worker's ServLocal Pro subscription: status, billing period and invoice
+/// history, all from `/api/subscriptions/*`. There is no real card payment yet
+/// (Stripe checkout is A3b); [startMockTrial] is the only way to leave
+/// [SubscriptionStatus.inactive].
+class PaymentController extends ChangeNotifier {
+  PaymentController({SubscriptionService? service})
+      : _service = service ?? SubscriptionService();
+
+  final SubscriptionService _service;
+
+  SubscriptionStatus status = SubscriptionStatus.inactive;
+  DateTime? currentPeriodEnd;
+  List<Invoice> invoices = const [];
+  bool isLoading = false;
+  String? errorMessage;
+
+  static const _fullMonths = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+
+  /// "July 15, 2026", or null when the server has no billing period on file.
+  String? get nextBillingLabel {
+    final d = currentPeriodEnd;
+    if (d == null) return null;
+    return '${_fullMonths[d.month - 1]} ${d.day}, ${d.year}';
+  }
+
+  void _applyPeriodEnd(Object? raw) {
+    final s = raw as String?;
+    currentPeriodEnd = (s == null || s.isEmpty) ? null : DateTime.tryParse(s)?.toLocal();
+  }
+
+  String _clean(Object e) => e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+
+  /// Loads status + billing period + invoices. Never throws at the widget.
+  Future<void> load() async {
+    isLoading = true;
+    errorMessage = null;
     notifyListeners();
+    try {
+      final sub = await _service.getMySubscription();
+      status = subscriptionStatusFromApi(sub['subscriptionStatus'] as String?);
+      _applyPeriodEnd(sub['currentPeriodEnd']);
+      final raw = await _service.listInvoices();
+      invoices = raw.map(Invoice.fromJson).toList();
+    } catch (e) {
+      errorMessage = _clean(e);
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Cancels at period end. The server keeps the worker on Pro until then; the
+  /// local status is moved to [SubscriptionStatus.canceled] so the screen
+  /// reflects the choice immediately. Returns false (and sets [errorMessage])
+  /// on the 409 "No active subscription to cancel".
+  Future<bool> cancel() async {
+    errorMessage = null;
+    try {
+      await _service.cancel();
+      status = SubscriptionStatus.canceled;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      errorMessage = _clean(e);
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Development shortcut: sets `TRIALING` + 30 days server-side, no payment.
+  Future<bool> startMockTrial() async {
+    errorMessage = null;
+    try {
+      final res = await _service.startMockTrial();
+      status = subscriptionStatusFromApi(res['subscriptionStatus'] as String?);
+      _applyPeriodEnd(res['currentPeriodEnd']);
+      notifyListeners();
+      return true;
+    } catch (e) {
+      errorMessage = _clean(e);
+      notifyListeners();
+      return false;
+    }
   }
 }
 

@@ -1,50 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
 
-import '../../state/app_state.dart';
-import '../../utils/validators.dart';
+import '../../theme.dart';
 import '../../widgets/common.dart';
-import '../../widgets/sl_text_field.dart';
 
-/// My Subscription → Update payment method. A real, validated card form (mock
-/// backend — no charge is actually processed, matching the rest of this
-/// app's frontend-only scope).
-class UpdatePaymentScreen extends StatefulWidget {
+/// My Subscription → Update payment method.
+///
+/// This app never collects a card number, expiry or CVV — doing so would drag
+/// the business into PCI-DSS scope. When Stripe checkout lands (A3b) the worker
+/// enters their card on Stripe's hosted page and this screen will open it.
+/// Until then it just explains that.
+class UpdatePaymentScreen extends StatelessWidget {
   const UpdatePaymentScreen({super.key});
-
-  @override
-  State<UpdatePaymentScreen> createState() => _UpdatePaymentScreenState();
-}
-
-class _UpdatePaymentScreenState extends State<UpdatePaymentScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _name = TextEditingController();
-  final _number = TextEditingController();
-  final _expiry = TextEditingController();
-  final _cvv = TextEditingController();
-  bool _busy = false;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _number.dispose();
-    _expiry.dispose();
-    _cvv.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-    FocusScope.of(context).unfocus();
-    setState(() => _busy = true);
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    if (!mounted) return;
-    context.read<PaymentController>().update(cardNumber: _number.text, name: _name.text.trim());
-    setState(() => _busy = false);
-    slSnack(context, 'Payment method updated');
-    Navigator.maybePop(context);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,86 +20,50 @@ class _UpdatePaymentScreenState extends State<UpdatePaymentScreen> {
       child: Scaffold(
         body: Column(
           children: [
-            const SLHeader(title: 'Update payment method', subtitle: 'For your \$5/mo subscription'),
+            const SLHeader(
+              title: 'Payment method',
+              subtitle: 'For your \$5/mo subscription',
+            ),
             Expanded(
-              child: Form(
-                key: _formKey,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
-                  children: [
-                    const SLFieldLabel('Cardholder name'),
-                    SLTextField(
-                      controller: _name,
-                      hint: 'Name on card',
-                      textCapitalization: TextCapitalization.words,
-                      validator: Validators.name,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(22, 24, 22, 26),
+                children: [
+                  Center(
+                    child: Container(
+                      width: 64,
+                      height: 64,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: SL.teal.withValues(alpha: .1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.lock_outline_rounded, size: 28, color: SL.teal),
                     ),
-                    const SizedBox(height: 14),
-                    const SLFieldLabel('Card number'),
-                    SLTextField(
-                      controller: _number,
-                      hint: '1234 5678 9012 3456',
-                      icon: Icons.credit_card_rounded,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(16),
-                        CardNumberInputFormatter(),
-                      ],
-                      validator: Validators.cardNumber,
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SLFieldLabel('Expiry'),
-                              SLTextField(
-                                controller: _expiry,
-                                hint: 'MM / YY',
-                                keyboardType: TextInputType.number,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.digitsOnly,
-                                  LengthLimitingTextInputFormatter(4),
-                                  ExpiryDateInputFormatter(),
-                                ],
-                                validator: Validators.expiry,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SLFieldLabel('CVV'),
-                              SLTextField(
-                                controller: _cvv,
-                                hint: '123',
-                                obscure: false,
-                                keyboardType: TextInputType.number,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.digitsOnly,
-                                  LengthLimitingTextInputFormatter(4),
-                                ],
-                                validator: Validators.cvv,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    const SLBanner('Your card is only used for the \$5/mo ServLocal Pro subscription.',
-                        icon: Icons.lock_outline_rounded),
-                    const SizedBox(height: 18),
-                    SLPrimaryButton('Save Card', loading: _busy, onTap: _save),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Card setup arrives with Stripe checkout',
+                    textAlign: TextAlign.center,
+                    style: SL.sora(17, weight: FontWeight.w800, color: SL.ink),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    "You'll add and change your card on Stripe's own secure page — "
+                    "ServLocal never sees or stores your card number, expiry or CVV. "
+                    "That page isn't wired up yet; your subscription status and "
+                    "invoices above are already live.",
+                    textAlign: TextAlign.center,
+                    style: SL.manrope(13, color: SL.body, height: 1.6),
+                  ),
+                  const SizedBox(height: 20),
+                  const SLBanner(
+                    "Keeping card details off our servers is what keeps ServLocal out of PCI-DSS scope.",
+                    bold: 'Why no card form?',
+                    icon: Icons.verified_user_outlined,
+                  ),
+                  const SizedBox(height: 22),
+                  SLPrimaryButton('Back to subscription', onTap: () => Navigator.maybePop(context)),
+                ],
               ),
             ),
           ],
