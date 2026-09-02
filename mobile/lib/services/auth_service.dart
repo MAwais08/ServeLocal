@@ -263,31 +263,4 @@ class AuthService {
     return res is Map<String, dynamic> ? res : {};
   }
 
-  Future<String?> uploadGovId(List<int> bytes) async {
-    try {
-      final token = await _storage.getToken();
-      if (token != null && token.isNotEmpty) {
-        _api.setToken(token);
-      }
-      final res = await _api.postMultipart('/workers/me/id', 'idDoc', bytes, 'id.jpg');
-      if (res is Map<String, dynamic> && res.containsKey('govIdUrl')) {
-        return res['govIdUrl'] as String;
-      }
-    } catch (_) {}
-    return null;
-  }
-
-  Future<String?> uploadInsuranceDoc(List<int> bytes) async {
-    try {
-      final token = await _storage.getToken();
-      if (token != null && token.isNotEmpty) {
-        _api.setToken(token);
-      }
-      final res = await _api.postMultipart('/workers/me/insurance', 'insuranceDoc', bytes, 'insurance.jpg');
-      if (res is Map<String, dynamic> && res.containsKey('insuranceDocUrl')) {
-        return res['insuranceDocUrl'] as String;
-      }
-    } catch (_) {}
-    return null;
-  }
 }

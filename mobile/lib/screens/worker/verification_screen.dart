@@ -8,10 +8,24 @@ import '../../utils/image_pick.dart';
 import '../../widgets/common.dart';
 
 /// Worker Profile → Verification Status. Upload ID + proof of insurance,
-/// submit for (simulated) review — status flows Not started → Pending →
-/// Verified. Shares state with Worker Registration's upload cards.
-class VerificationScreen extends StatelessWidget {
+/// submit for review — status flows Not started → Pending → Verified, or
+/// Rejected (an admin's call; a rejected worker can re-upload). Shares state
+/// with Worker Registration's upload cards.
+class VerificationScreen extends StatefulWidget {
   const VerificationScreen({super.key});
+
+  @override
+  State<VerificationScreen> createState() => _VerificationScreenState();
+}
+
+class _VerificationScreenState extends State<VerificationScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<VerificationController>().loadFromServer();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +49,8 @@ class VerificationScreen extends StatelessWidget {
                     title: 'Government-issued ID',
                     sub: "Driver's license, passport, or state ID",
                     done: v.idDoc != null,
-                    onTap: v.status == VerificationStatus.notStarted
+                    onTap: (v.status == VerificationStatus.notStarted ||
+                            v.status == VerificationStatus.rejected)
                         ? () async {
                             final bytes = await pickImageBytes(context);
                             if (bytes != null && context.mounted) v.setIdDoc(bytes);
@@ -48,7 +63,8 @@ class VerificationScreen extends StatelessWidget {
                     title: 'Proof of Insurance',
                     sub: 'Certificate of Liability Insurance',
                     done: v.insuranceDoc != null,
-                    onTap: v.status == VerificationStatus.notStarted
+                    onTap: (v.status == VerificationStatus.notStarted ||
+                            v.status == VerificationStatus.rejected)
                         ? () async {
                             final bytes = await pickImageBytes(context);
                             if (bytes != null && context.mounted) v.setInsuranceDoc(bytes);
@@ -56,20 +72,32 @@ class VerificationScreen extends StatelessWidget {
                         : null,
                   ),
                   const SizedBox(height: 18),
-                  if (v.status == VerificationStatus.notStarted)
+                  if (v.status == VerificationStatus.notStarted ||
+                      v.status == VerificationStatus.rejected)
                     SLPrimaryButton(
                       'Submit for Review',
                       onTap: v.canSubmit
-                          ? () {
-                              v.submit();
-                              slSnack(context, 'Submitted — most reviews finish within a few minutes');
+                          ? () async {
+                              final ctrl = context.read<VerificationController>();
+                              final ok = await ctrl.submit();
+                              if (!context.mounted) return;
+                              if (ok) {
+                                slSnack(context,
+                                    'Submitted — an admin will review your documents');
+                              } else {
+                                slSnack(
+                                    context,
+                                    ctrl.errorMessage ??
+                                        'Upload failed. Check your connection and try again.',
+                                    icon: Icons.error_outline);
+                              }
                             }
                           : null,
                     )
                   else if (v.status == VerificationStatus.pending)
                     const SLBanner('Your documents are being reviewed…',
                         bold: 'Pending review', icon: Icons.hourglass_top_rounded)
-                  else
+                  else if (v.status == VerificationStatus.verified)
                     const SLBanner('Clients now see a Verified badge on your profile.',
                         bold: '✓ Verified', icon: Icons.verified_user_outlined, green: true),
                 ],
@@ -86,6 +114,7 @@ class VerificationScreen extends StatelessWidget {
       VerificationStatus.notStarted => ('Not started', SL.hint, Icons.radio_button_unchecked),
       VerificationStatus.pending => ('Pending review', SL.amber, Icons.hourglass_top_rounded),
       VerificationStatus.verified => ('Verified', SL.green, Icons.verified_user_rounded),
+      VerificationStatus.rejected => ('Rejected', SL.red, Icons.cancel_rounded),
     };
     return SLCard(
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),

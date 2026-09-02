@@ -25,6 +25,7 @@ class Pro {
     this.priceLabel = 'visit fee',
     required this.bio,
     this.phone,
+    this.verificationStatus,
   });
 
   factory Pro.fromJson(Map<String, dynamic> json) {
@@ -57,6 +58,7 @@ class Pro {
       priceLabel: 'visit fee',
       bio: json['bio'] as String? ?? 'Licensed & verified local pro.',
       phone: json['phone'] as String? ?? user['phone'] as String?,
+      verificationStatus: json['verificationStatus'] as String?,
     );
   }
 
@@ -73,6 +75,11 @@ class Pro {
   final String priceLabel;
   final String bio;
   final String? phone;
+
+  /// Raw Prisma verification status of this worker (`UNSUBMITTED` / `PENDING` /
+  /// `APPROVED` / `REJECTED`), from the search / profile response. Null for a
+  /// mock-catalogue pro. The client-side badge shows only for `APPROVED`.
+  final String? verificationStatus;
 }
 
 class NotificationItem {

@@ -10,6 +10,7 @@ import '../services/auth_service.dart';
 import '../services/gig_service.dart';
 import '../services/mock_services.dart' hide AuthService;
 import '../services/quote_service.dart';
+import '../services/worker_service.dart';
 import '../theme.dart';
 
 String _parseInitials(String name) {
@@ -1511,18 +1512,39 @@ class PreferencesController extends ChangeNotifier {
   }
 }
 
-enum VerificationStatus { notStarted, pending, verified }
+enum VerificationStatus { notStarted, pending, verified, rejected }
 
-/// Worker ID + insurance verification. Uploading both documents and
-/// submitting moves status to pending, then (simulating a backend review)
-/// auto-approves after a short delay.
+/// Maps a raw Prisma `verificationStatus` string onto the mobile enum.
+/// `UNSUBMITTED`, null, and anything unrecognised fall to [notStarted].
+VerificationStatus verificationStatusFromApi(String? apiValue) => switch (apiValue) {
+      'PENDING' => VerificationStatus.pending,
+      'APPROVED' => VerificationStatus.verified,
+      'REJECTED' => VerificationStatus.rejected,
+      _ => VerificationStatus.notStarted,
+    };
+
+/// Worker ID + insurance verification. Uploading both documents submits them
+/// to the backend, which moves the worker to `PENDING` review. Only an admin
+/// can then move them to `APPROVED` / `REJECTED` — there is no client-side
+/// path to either, so a submitted worker legitimately sits at [pending] until
+/// a real admin acts.
 class VerificationController extends ChangeNotifier {
+  VerificationController({AuthService? auth, WorkerService? workerService})
+      : _auth = auth ?? AuthService(),
+        _workerService = workerService ?? WorkerService();
+
+  final AuthService _auth;
+  final WorkerService _workerService;
+
   Uint8List? idDoc;
   Uint8List? insuranceDoc;
   VerificationStatus status = VerificationStatus.notStarted;
+  String? errorMessage;
 
   bool get canSubmit =>
-      idDoc != null && insuranceDoc != null && status == VerificationStatus.notStarted;
+      idDoc != null &&
+      insuranceDoc != null &&
+      (status == VerificationStatus.notStarted || status == VerificationStatus.rejected);
 
   void setIdDoc(Uint8List bytes) {
     idDoc = bytes;
@@ -1534,12 +1556,38 @@ class VerificationController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> submit() async {
-    status = VerificationStatus.pending;
+  /// Adopt a server-reported status (from `/users/me` or an upload response).
+  void hydrate(String? apiStatus) {
+    status = verificationStatusFromApi(apiStatus);
     notifyListeners();
-    await Future<void>.delayed(const Duration(seconds: 3));
-    status = VerificationStatus.verified;
-    notifyListeners();
+  }
+
+  /// Pull the current status from `/users/me` so a fresh app launch shows what
+  /// the server says rather than the in-memory default. Leaves [status]
+  /// untouched on any failure.
+  Future<void> loadFromServer() async {
+    try {
+      final user = await _auth.fetchCurrentUser();
+      if (user != null) hydrate(user.verificationStatus);
+    } catch (_) {}
+  }
+
+  /// Uploads both documents and adopts the `verificationStatus` the server
+  /// returns (`PENDING`). On any failure: records [errorMessage] (without the
+  /// `Exception:` prefix), leaves [status] unchanged, and returns false.
+  Future<bool> submit() async {
+    if (idDoc == null || insuranceDoc == null) return false;
+    errorMessage = null;
+    try {
+      await _workerService.uploadGovId(idDoc!, 'gov-id.jpg');
+      final serverStatus = await _workerService.uploadInsurance(insuranceDoc!, 'insurance.jpg');
+      hydrate(serverStatus);
+      return true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      notifyListeners();
+      return false;
+    }
   }
 }
 

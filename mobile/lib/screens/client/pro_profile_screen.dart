@@ -64,8 +64,9 @@ class ProProfileScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Builder(builder: (context) {
-                                final verified = context.watch<VerificationController>().status ==
-                                    VerificationStatus.verified;
+                                // The viewed worker's own status from the fetched
+                                // profile — NOT the signed-in user's controller.
+                                final verified = pro.verificationStatus == 'APPROVED';
                                 if (!verified) return const SizedBox.shrink();
                                 return SingleChildScrollView(
                                   scrollDirection: Axis.horizontal,

@@ -10,8 +10,21 @@ import '../../widgets/common.dart';
 import '../../widgets/nav_bars.dart';
 
 /// Y — Worker · Profile Tab.
-class WorkerProfileScreen extends StatelessWidget {
+class WorkerProfileScreen extends StatefulWidget {
   const WorkerProfileScreen({super.key});
+
+  @override
+  State<WorkerProfileScreen> createState() => _WorkerProfileScreenState();
+}
+
+class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<VerificationController>().loadFromServer();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +42,7 @@ class WorkerProfileScreen extends StatelessWidget {
       VerificationStatus.notStarted => ('Not started', SL.hint),
       VerificationStatus.pending => ('Pending', SL.amber),
       VerificationStatus.verified => ('✓ Verified', SL.teal),
+      VerificationStatus.rejected => ('Rejected', SL.red),
     };
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,

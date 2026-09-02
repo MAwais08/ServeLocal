@@ -8,8 +8,52 @@ import 'package:servlocal/main.dart';
 import 'package:servlocal/models/models.dart';
 import 'package:servlocal/routes.dart';
 import 'package:servlocal/screens/client/messages_screen.dart';
+import 'package:servlocal/screens/worker/verification_screen.dart';
+import 'package:servlocal/services/auth_service.dart';
 import 'package:servlocal/services/chat_service.dart';
+import 'package:servlocal/services/worker_service.dart';
 import 'package:servlocal/state/app_state.dart';
+
+/// Records upload calls and returns the status the real backend would set
+/// (`PENDING`), or throws when [fail] is set — the shape of a server that
+/// rejected the upload after the UI already collected the bytes.
+class _StubWorkerService extends WorkerService {
+  _StubWorkerService({this.fail = false});
+  final bool fail;
+  int govIdCalls = 0;
+  int insuranceCalls = 0;
+
+  @override
+  Future<String> uploadGovId(List<int> bytes, String filename) async {
+    govIdCalls++;
+    if (fail) throw Exception('Upload rejected by server');
+    return 'PENDING';
+  }
+
+  @override
+  Future<String> uploadInsurance(List<int> bytes, String filename) async {
+    insuranceCalls++;
+    if (fail) throw Exception('Upload rejected by server');
+    return 'PENDING';
+  }
+}
+
+/// Never touches the network — [VerificationController.loadFromServer] becomes
+/// a no-op, so a test controls the status entirely through [hydrate].
+class _NoNetworkAuthService extends AuthService {
+  @override
+  Future<AppUser?> fetchCurrentUser() async => null;
+}
+
+Widget _verificationHarness(VerificationController v) {
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider<SessionState>(create: (_) => SessionState()..setRole(UserRole.pro)),
+      ChangeNotifierProvider<VerificationController>.value(value: v),
+    ],
+    child: const MaterialApp(home: VerificationScreen()),
+  );
+}
 
 /// Serves a fixed conversation list to [ChatController.loadInbox], so the
 /// messages inbox renders without the real GET /api/conversations call —
@@ -303,32 +347,60 @@ void main() {
     expect(find.text('Español'), findsOneWidget);
   });
 
-  testWidgets('Verification submits and auto-approves after review', (WidgetTester tester) async {
-    await signInAsPro(tester);
+  testWidgets('Verification submit uploads both docs and lands on pending, never verified',
+      (WidgetTester tester) async {
+    final ws = _StubWorkerService();
+    final v = VerificationController(auth: _NoNetworkAuthService(), workerService: ws)
+      ..setIdDoc(Uint8List.fromList([1, 2, 3]))
+      ..setInsuranceDoc(Uint8List.fromList([4, 5, 6]));
 
-    await tester.tap(find.byIcon(Icons.person_outline_rounded));
+    await tester.pumpWidget(_verificationHarness(v));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Verification Status'));
-    await tester.pumpAndSettle();
-
     expect(find.text('Not started'), findsOneWidget);
 
-    // Picking a real document needs the OS file dialog, which the test
-    // harness can't drive — supply the bytes directly and exercise the
-    // real submit → pending → verified state machine instead.
-    final verification =
-        Provider.of<VerificationController>(tester.element(find.byType(Scaffold).first), listen: false);
-    verification.setIdDoc(Uint8List.fromList([1, 2, 3]));
-    verification.setInsuranceDoc(Uint8List.fromList([4, 5, 6]));
+    await tester.tap(find.text('Submit for Review'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Submit for Review'));
-    await tester.pump();
+    expect(ws.govIdCalls, 1);
+    expect(ws.insuranceCalls, 1);
+    expect(v.status, VerificationStatus.pending);
     expect(find.text('Pending review'), findsWidgets);
+    expect(find.text('Verified'), findsNothing);
+  });
 
-    await tester.pump(const Duration(seconds: 4));
-    await tester.pump();
-    expect(find.text('Verified'), findsWidgets);
+  test('A failed verification upload leaves the status unchanged and sets the error field', () async {
+    final v = VerificationController(
+      auth: _NoNetworkAuthService(),
+      workerService: _StubWorkerService(fail: true),
+    )
+      ..setIdDoc(Uint8List.fromList([1]))
+      ..setInsuranceDoc(Uint8List.fromList([2]));
+
+    final ok = await v.submit();
+
+    expect(ok, isFalse);
+    expect(v.status, VerificationStatus.notStarted);
+    expect(v.errorMessage, 'Upload rejected by server');
+  });
+
+  testWidgets('A rejected verification renders as Rejected with the upload cards re-enabled',
+      (WidgetTester tester) async {
+    final v = VerificationController(auth: _NoNetworkAuthService(), workerService: _StubWorkerService())
+      ..hydrate('REJECTED');
+
+    await tester.pumpWidget(_verificationHarness(v));
+    await tester.pumpAndSettle();
+
+    expect(v.status, VerificationStatus.rejected);
+    expect(find.text('Rejected'), findsWidgets);
+    expect(find.text('Verified'), findsNothing);
+    // Upload cards are live again: the Submit button is shown for a rejected
+    // worker, and canSubmit opens once both docs are re-attached.
+    expect(find.text('Submit for Review'), findsOneWidget);
+    v
+      ..setIdDoc(Uint8List.fromList([9]))
+      ..setInsuranceDoc(Uint8List.fromList([9]));
+    expect(v.canSubmit, isTrue);
   });
 
   testWidgets('Blocking a date shows it in the blocked list and can be removed',

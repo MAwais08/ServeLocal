@@ -164,8 +164,19 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
         serviceArea: '${signup.draft.location} · $_selectedRadius',
       );
 
-      await AuthService().uploadGovId(verification.idDoc!);
-      await AuthService().uploadInsuranceDoc(verification.insuranceDoc!);
+      // Uploads both documents through the shared verification path and moves
+      // the worker to PENDING server-side. A failed upload must not let the
+      // worker walk on to the plan screen as if the docs were received.
+      final uploaded = await verification.submit();
+      if (!mounted) return;
+      if (!uploaded) {
+        setState(() {
+          _errorMessage = verification.errorMessage ?? 'Document upload failed. Please try again.';
+          _busy = false;
+        });
+        slSnack(context, _errorMessage!, icon: Icons.error_outline);
+        return;
+      }
 
       await _adoptFinalUser(signup, session);
       if (!mounted) return;
