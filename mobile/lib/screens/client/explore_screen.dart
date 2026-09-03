@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
 import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
@@ -14,6 +13,12 @@ import '../../widgets/motion.dart';
 import '../../widgets/nav_bars.dart';
 import '../../widgets/sl_location_card.dart';
 import '../../widgets/sl_text_field.dart';
+
+/// Compact worker-rating string for a gig. The gig-list endpoint sends no
+/// rating, so this is '0.0' whenever [ServiceGig.workerRating] is 0 — callers
+/// must render a neutral state at 0 rather than showing "0.0".
+String _gigRatingStr(ServiceGig g) =>
+    g.workerRating > 0 ? g.workerRating.toStringAsFixed(1) : '0.0';
 
 /// 02 — Explore / Search Results. The search box, service chips and sort chips
 /// all filter/reorder the live pro list; Book seeds the booking draft.
@@ -83,13 +88,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   List<ServiceGig> get _gigsResults {
     final gigCtrl = context.watch<GigController>();
-    var list = gigCtrl.hasLoadedBrowseGigs
-        ? gigCtrl.browseGigs
-        : (gigCtrl.isLoading
-              ? <ServiceGig>[]
-              : (gigCtrl.browseGigs.isNotEmpty
-                    ? gigCtrl.browseGigs
-                    : MockData.mockGigs));
+    var list = gigCtrl.browseGigs.toList();
     list = list.where((g) => g.isActive).toList();
     final q = _search.text.trim().toLowerCase();
     if (q.isNotEmpty) {
@@ -868,8 +867,8 @@ class _GigCard extends StatelessWidget {
     initials: gig.workerAvatar,
     gradient: SL.avatarTeal,
     trade: gig.category,
-    rating: MockData.getWorkerRatingFormatted(gig.workerName),
-    reviews: '${MockData.getWorkerReviewCount(gig.workerName)} reviews',
+    rating: _gigRatingStr(gig),
+    reviews: '${gig.reviewCount} reviews',
     distance: '2.5 mi',
     response: gig.turnaround,
     price: gig.price,
@@ -890,9 +889,18 @@ class _GigCard extends StatelessWidget {
       onTitleTap: onTapDetail,
       photoUrl: gig.photoUrls.isNotEmpty ? gig.photoUrls.first : null,
       trailingPhotoControl: GestureDetector(
-        onTap: () {
+        onTap: () async {
           HapticFeedback.lightImpact();
-          context.read<CatalogController>().toggleFavourite(pro);
+          final catalog = context.read<CatalogController>();
+          await catalog.toggleFavourite(pro);
+          if (!context.mounted) return;
+          if (catalog.favouritesError != null) {
+            slSnack(
+              context,
+              catalog.favouritesError!,
+              icon: Icons.error_outline,
+            );
+          }
         },
         child:
             Container(
@@ -985,25 +993,40 @@ class _GigCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   Row(
                     children: [
-                      const Icon(Icons.star_rounded, size: 14, color: SL.amber),
-                      const SizedBox(width: 2.5),
-                      Text(
-                        MockData.getWorkerRatingFormatted(gig.workerName),
-                        style: SL.manrope(
-                          11.5,
-                          weight: FontWeight.w800,
-                          color: SL.ink,
+                      if (gig.reviewCount == 0)
+                        Text(
+                          'New',
+                          style: SL.manrope(
+                            11.5,
+                            weight: FontWeight.w700,
+                            color: SL.muted,
+                          ),
+                        )
+                      else ...[
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 14,
+                          color: SL.amber,
                         ),
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        '(${MockData.getWorkerReviewCount(gig.workerName)})',
-                        style: SL.manrope(
-                          10.5,
-                          weight: FontWeight.w600,
-                          color: SL.muted,
+                        const SizedBox(width: 2.5),
+                        Text(
+                          gig.workerRating.toStringAsFixed(1),
+                          style: SL.manrope(
+                            11.5,
+                            weight: FontWeight.w800,
+                            color: SL.ink,
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 2),
+                        Text(
+                          '(${gig.reviewCount})',
+                          style: SL.manrope(
+                            10.5,
+                            weight: FontWeight.w600,
+                            color: SL.muted,
+                          ),
+                        ),
+                      ],
                       const SizedBox(width: 5),
                       Text(
                         '· ${gig.turnaround}',
@@ -1381,27 +1404,36 @@ void showGigDetailSheet(BuildContext context, ServiceGig gig) {
                                 const SizedBox(height: 3),
                                 Row(
                                   children: [
-                                    const Icon(
-                                      Icons.star_rounded,
-                                      size: 15,
-                                      color: SL.amber,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      MockData.getWorkerRatingFormatted(
-                                        gig.workerName,
+                                    if (gig.reviewCount == 0)
+                                      Text(
+                                        'New',
+                                        style: SL.manrope(
+                                          13,
+                                          weight: FontWeight.w700,
+                                          color: SL.muted,
+                                        ),
+                                      )
+                                    else ...[
+                                      const Icon(
+                                        Icons.star_rounded,
+                                        size: 15,
+                                        color: SL.amber,
                                       ),
-                                      style: SL.manrope(
-                                        13,
-                                        weight: FontWeight.w800,
-                                        color: SL.ink,
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        gig.workerRating.toStringAsFixed(1),
+                                        style: SL.manrope(
+                                          13,
+                                          weight: FontWeight.w800,
+                                          color: SL.ink,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '(${MockData.getWorkerReviewCount(gig.workerName)} reviews)',
-                                      style: SL.manrope(12, color: SL.muted),
-                                    ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '(${gig.reviewCount} reviews)',
+                                        style: SL.manrope(12, color: SL.muted),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ],
@@ -1424,11 +1456,8 @@ void showGigDetailSheet(BuildContext context, ServiceGig gig) {
                               initials: gig.workerAvatar,
                               gradient: SL.avatarTeal,
                               trade: gig.category,
-                              rating: MockData.getWorkerRatingFormatted(
-                                gig.workerName,
-                              ),
-                              reviews:
-                                  '${MockData.getWorkerReviewCount(gig.workerName)} reviews',
+                              rating: _gigRatingStr(gig),
+                              reviews: '${gig.reviewCount} reviews',
                               distance: '2.5 mi',
                               response: gig.turnaround,
                               price: gig.price,
@@ -1523,11 +1552,8 @@ void showGigDetailSheet(BuildContext context, ServiceGig gig) {
                         initials: gig.workerAvatar,
                         gradient: SL.avatarTeal,
                         trade: gig.category,
-                        rating: MockData.getWorkerRatingFormatted(
-                          gig.workerName,
-                        ),
-                        reviews:
-                            '${MockData.getWorkerReviewCount(gig.workerName)} reviews',
+                        rating: _gigRatingStr(gig),
+                        reviews: '${gig.reviewCount} reviews',
                         distance: '2.5 mi',
                         response: gig.turnaround,
                         price: gig.price,

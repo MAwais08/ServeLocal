@@ -2,16 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
+import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 
-/// R — Favourite Workers. Backed by [CatalogController]; the heart removes a
-/// pro, and the list reflects whatever was favourited from Explore/Profile.
-class FavouritesScreen extends StatelessWidget {
+/// R — Favourite Workers. Backed by [CatalogController] against
+/// `GET/POST/DELETE /api/favourites`, keyed by workerId.
+class FavouritesScreen extends StatefulWidget {
   const FavouritesScreen({super.key});
+
+  @override
+  State<FavouritesScreen> createState() => _FavouritesScreenState();
+}
+
+class _FavouritesScreenState extends State<FavouritesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<CatalogController>().loadFavourites();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,19 +36,32 @@ class FavouritesScreen extends StatelessWidget {
         body: Column(
           children: [
             SLHeader(title: 'Favourites (${favs.length})'),
-            Expanded(
-              child: favs.isEmpty
-                  ? _empty()
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
-                      itemCount: favs.length,
-                      separatorBuilder: (_, index) => const SizedBox(height: 11),
-                      itemBuilder: (context, i) => _FavCard(pro: favs[i]),
-                    ),
-            ),
+            Expanded(child: _body(catalog, favs)),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _body(CatalogController catalog, List<Pro> favs) {
+    if (catalog.isLoadingFavourites && favs.isEmpty) {
+      return const Center(child: CircularProgressIndicator(color: SL.teal));
+    }
+    if (catalog.favouritesError != null && favs.isEmpty) {
+      return SLEmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: "Couldn't load favourites",
+        subtitle: catalog.favouritesError,
+      );
+    }
+    if (favs.isEmpty) {
+      return _empty();
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
+      itemCount: favs.length,
+      separatorBuilder: (_, index) => const SizedBox(height: 11),
+      itemBuilder: (context, i) => _FavCard(pro: favs[i]),
     );
   }
 
@@ -100,10 +126,17 @@ class _FavCard extends StatelessWidget {
             ),
           ),
           GestureDetector(
-            onTap: () {
-              context.read<CatalogController>().toggleFavourite(pro);
-              slSnack(context, '${pro.name} removed from favourites',
-                  icon: Icons.favorite_border_rounded);
+            onTap: () async {
+              final catalog = context.read<CatalogController>();
+              final stillFav = await catalog.toggleFavourite(pro);
+              if (!context.mounted) return;
+              if (stillFav && catalog.favouritesError != null) {
+                slSnack(context, catalog.favouritesError ?? 'Could not update favourites',
+                    icon: Icons.error_outline);
+              } else if (!stillFav) {
+                slSnack(context, '${pro.name} removed from favourites',
+                    icon: Icons.favorite_border_rounded);
+              }
             },
             child: const Padding(
               padding: EdgeInsets.all(4),

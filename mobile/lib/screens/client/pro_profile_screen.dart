@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
 import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
@@ -17,6 +16,17 @@ class ProProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pro = context.watch<CatalogController>().viewing;
+    if (pro == null) {
+      return const Scaffold(
+        body: SafeArea(
+          child: SLEmptyState(
+            icon: Icons.person_off_outlined,
+            title: 'Worker unavailable',
+            subtitle: "We couldn't open this profile. Head back and pick a pro from the list.",
+          ),
+        ),
+      );
+    }
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
@@ -86,15 +96,12 @@ class ProProfileScreen extends StatelessWidget {
                               }),
                               const SizedBox(height: 14),
                               Builder(builder: (context) {
-                                final matchingReviews = MockData.reviews
-                                    .where((r) => r.workerName == pro.name && r.targetWasWorker)
-                                    .toList();
-                                final realCount = matchingReviews.length;
-                                final realAvg = realCount == 0
-                                    ? 0.0
-                                    : (matchingReviews.fold<int>(0, (s, r) => s + r.rating) / realCount);
-                                final ratingDisplay = realCount == 0 ? '0.0' : realAvg.toStringAsFixed(1);
-                                final reviewsDisplay = '$realCount reviews';
+                                // Real aggregate from the search / profile
+                                // response (avgRating, reviewCount). Neutral
+                                // when the worker has no reviews yet.
+                                final revCount = int.tryParse(pro.reviews.split(' ').first) ?? 0;
+                                final ratingDisplay = revCount == 0 ? '—' : pro.rating;
+                                final reviewsDisplay = pro.reviews;
 
                                 return SLCard(
                                   padding: const EdgeInsets.symmetric(vertical: 14),
@@ -121,8 +128,11 @@ class ProProfileScreen extends StatelessWidget {
                               Text('Services & pricing', style: SL.sora(15.5)),
                               const SizedBox(height: 10),
                               Builder(builder: (context) {
-                                final gigs =
-                                    MockData.mockGigs.where((g) => g.workerName == pro.name && g.isActive).toList();
+                                final gigs = context
+                                    .watch<GigController>()
+                                    .browseGigs
+                                    .where((g) => g.workerName == pro.name && g.isActive)
+                                    .toList();
                                 if (gigs.isEmpty) {
                                   return SLCard(
                                     child: Text('No gigs listed yet.',
@@ -178,53 +188,24 @@ class ProProfileScreen extends StatelessWidget {
                                   Expanded(child: Text('Reviews', style: SL.sora(15.5))),
                                   GestureDetector(
                                     onTap: () => Navigator.pushNamed(context, Routes.reviews,
-                                        arguments: {'workerName': pro.name}),
+                                        arguments: {'workerId': pro.id}),
                                     child: Text('See all',
                                         style: SL.manrope(13, weight: FontWeight.w700, color: SL.teal)),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 10),
-                              Builder(builder: (context) {
-                                final workerReviews = MockData.reviews
-                                    .where((r) => r.workerName == pro.name && r.targetWasWorker)
-                                    .take(2)
-                                    .toList();
-                                if (workerReviews.isEmpty) {
-                                  return SLCard(
-                                    child: Text('No reviews yet.',
-                                        style: SL.manrope(13, color: SL.hint)),
-                                  );
-                                }
-                                return Column(
-                                  children: [
-                                    for (final r in workerReviews) ...[
-                                      SLCard(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Row(
-                                              children: [
-                                                Expanded(
-                                                    child: Text(r.name,
-                                                        style: SL.manrope(13.5,
-                                                            weight: FontWeight.w800))),
-                                                Text(r.when, style: SL.manrope(11.5, color: SL.hint)),
-                                              ],
-                                            ),
-                                            const SizedBox(height: 5),
-                                            SLStars(filled: r.rating, size: 12),
-                                            const SizedBox(height: 7),
-                                            Text(r.text,
-                                                style: SL.manrope(12.5, color: SL.body, height: 1.55)),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(height: 10),
-                                    ],
-                                  ],
-                                );
-                              }),
+                              // Full review list + distribution live on the
+                              // dedicated Reviews screen ("See all" above,
+                              // GET /workers/:id/reviews[/summary]).
+                              SLCard(
+                                child: Text(
+                                  int.tryParse(pro.reviews.split(' ').first) == 0
+                                      ? 'No reviews yet.'
+                                      : 'Tap "See all" for ${pro.reviews}.',
+                                  style: SL.manrope(13, color: SL.hint),
+                                ),
+                              ),
                               const SizedBox(height: 16),
                             ],
                           ),
@@ -259,8 +240,15 @@ class ProProfileScreen extends StatelessWidget {
             top: MediaQuery.paddingOf(context).top + 8,
             right: 16,
             child: GestureDetector(
-              onTap: () {
-                final added = context.read<CatalogController>().toggleFavourite(pro);
+              onTap: () async {
+                final catalog = context.read<CatalogController>();
+                final added = await catalog.toggleFavourite(pro);
+                if (!context.mounted) return;
+                if (catalog.favouritesError != null) {
+                  slSnack(context, catalog.favouritesError ?? 'Could not update favourites',
+                      icon: Icons.error_outline);
+                  return;
+                }
                 slSnack(context,
                     added
                         ? '${pro.name} added to favourites'

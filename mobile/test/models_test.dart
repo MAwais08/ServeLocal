@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:servlocal/models/models.dart';
-import 'package:servlocal/data/mock_data.dart';
 import 'package:servlocal/theme.dart';
 
 void main() {

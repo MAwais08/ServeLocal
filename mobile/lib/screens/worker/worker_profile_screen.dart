@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -22,7 +21,10 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<VerificationController>().loadFromServer();
+      if (!mounted) return;
+      context.read<VerificationController>().loadFromServer();
+      final id = context.read<SessionState>().user?.id;
+      if (id != null && id.isNotEmpty) context.read<ReviewController>().load(id);
     });
   }
 
@@ -115,9 +117,16 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                                 children: [
                                   const Icon(Icons.star_rounded, size: 12, color: SL.yellow),
                                   const SizedBox(width: 5),
-                                  Text('${MockData.getWorkerRatingFormatted(name)} · ${MockData.getWorkerReviewCount(name)} reviews',
+                                  Builder(builder: (context) {
+                                    final s = context.watch<ReviewController>().summary;
+                                    return Text(
+                                      s.total == 0
+                                          ? 'New pro'
+                                          : '${s.avgRating!.toStringAsFixed(1)} · ${s.total} reviews',
                                       style: SL.manrope(11.5,
-                                          weight: FontWeight.w800, color: Colors.white)),
+                                          weight: FontWeight.w800, color: Colors.white),
+                                    );
+                                  }),
                                 ],
                               ),
                             ),
@@ -147,9 +156,8 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                             _row(context, Icons.calendar_today_outlined, 'My Calendar',
                                 null, Routes.calendar),
                             _row(context, Icons.star_border_rounded, 'My Reviews',
-                                '${MockData.reviews.where((r) => r.workerName == name).length}',
-                                Routes.reviews,
-                                arguments: {'workerName': name}),
+                                null, Routes.reviews,
+                                arguments: {'workerId': user?.id ?? ''}),
                             _row(context, Icons.credit_card_rounded, 'Subscription',
                                 'Active', Routes.subscription,
                                 badgeColor: SL.green),

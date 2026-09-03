@@ -1,10 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:servlocal/data/mock_data.dart';
 import 'package:servlocal/models/models.dart';
 import 'package:servlocal/screens/worker/complete_job_screen.dart';
 import 'package:servlocal/state/app_state.dart';
+import 'package:servlocal/theme.dart';
+
+/// Local stand-in for the removed `MockData.marcus`. Ratings are an honest zero
+/// — `CompleteJobScreen` shows the client's info and rating, never the pro's
+/// star count, so no fabricated number is needed here.
+Pro _marcus() => const Pro(
+      id: 'w-marcus',
+      name: 'Marcus Johnson',
+      initials: 'MJ',
+      gradient: SL.avatarTeal,
+      trade: 'Master Plumber',
+      rating: '0.0',
+      reviews: '0 reviews',
+      distance: '1.2 mi',
+      response: '< 30 min',
+      price: r'$75',
+      bio: '10+ years fixing pipes across the Bay Area.',
+    );
 
 void main() {
   testWidgets('CompleteJobScreen renders correctly and submits worker review', (tester) async {
@@ -17,7 +34,7 @@ void main() {
     final booking = Booking(
       id: 'bk-101',
       ref: '#SL-101',
-      pro: MockData.marcus,
+      pro: _marcus(),
       service: 'Kitchen sink leak repair',
       dateLabel: 'May 26',
       timeLabel: '10:00 AM',

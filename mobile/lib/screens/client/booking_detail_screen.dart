@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
 import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
@@ -16,7 +15,18 @@ class BookingDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final booking = context.watch<BookingController>().active;
-    final pro = booking?.pro ?? MockData.marcus;
+    final pro = booking?.pro;
+    if (pro == null) {
+      return const Scaffold(
+        body: SafeArea(
+          child: SLEmptyState(
+            icon: Icons.help_outline_rounded,
+            title: 'Booking not found',
+            subtitle: 'We couldn’t load this booking — head back and try again.',
+          ),
+        ),
+      );
+    }
     final confirmed = booking == null || booking.status == BookingStatus.confirmed;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,

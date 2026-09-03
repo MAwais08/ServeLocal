@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
 import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
@@ -20,6 +19,43 @@ class WorkerDashboardScreen extends StatefulWidget {
 
 class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   bool _available = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<BookingController>().loadBookings();
+      final id = context.read<SessionState>().user?.id;
+      if (id != null && id.isNotEmpty) context.read<ReviewController>().load(id);
+    });
+  }
+
+  /// Last 7 calendar days (today last), each normalised to the busiest day.
+  /// An all-zero week returns all-zero bars — an empty chart, not a flat fake.
+  ({List<double> bars, List<String> labels}) _weeklyBookings(List<Booking> bookings) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final days = [for (var i = 6; i >= 0; i--) today.subtract(Duration(days: i))];
+    final counts = List<int>.filled(7, 0);
+    for (final b in bookings) {
+      final d = b.scheduledAt;
+      if (d == null) continue;
+      final day = DateTime(d.year, d.month, d.day);
+      for (var i = 0; i < 7; i++) {
+        if (day == days[i]) {
+          counts[i]++;
+          break;
+        }
+      }
+    }
+    final busiest = counts.fold<int>(0, (m, c) => c > m ? c : m);
+    const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    return (
+      bars: [for (final c in counts) busiest == 0 ? 0.0 : c / busiest],
+      labels: [for (final d in days) letters[d.weekday - 1]],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,7 +120,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                                   arguments: confirmed[i])),
                         ],
                       const SizedBox(height: 18),
-                      _earningsChart(),
+                      _earningsChart(context),
                       const SizedBox(height: 14),
                       _jobBoardCard(context),
                       const SizedBox(height: 18),
@@ -225,12 +261,19 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                           style: SL.sora(17, color: Colors.white, spacing: -.3)),
                       Text.rich(
                         TextSpan(children: [
-                          const TextSpan(text: 'Master Plumber · '),
-                          const WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: Icon(Icons.star_rounded, size: 11, color: SL.yellow),
-                          ),
-                          TextSpan(text: ' ${MockData.getWorkerRatingFormatted(name)} (${MockData.getWorkerReviewCount(name)})'),
+                          const TextSpan(text: 'Master Plumber'),
+                          if (context.watch<ReviewController>().summary.total == 0)
+                            const TextSpan(text: ' · New pro')
+                          else ...[
+                            const TextSpan(text: ' · '),
+                            const WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Icon(Icons.star_rounded, size: 11, color: SL.yellow),
+                            ),
+                            TextSpan(
+                                text:
+                                    ' ${context.watch<ReviewController>().summary.avgRating!.toStringAsFixed(1)} (${context.watch<ReviewController>().summary.total})'),
+                          ],
                         ]),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -311,7 +354,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     );
   }
 
-  Widget _earningsChart() {
+  Widget _earningsChart(BuildContext context) {
     const barColors = [
       Color(0xFFD9EEF1),
       Color(0xFF9BD4DC),
@@ -321,14 +364,24 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
       Color(0xFFD9EEF1),
       Color(0xFFEAF2F4),
     ];
+    final bookings = context.watch<BookingController>().bookings;
+    final week = _weeklyBookings(bookings);
+    final booked = week.bars.where((b) => b > 0).isEmpty
+        ? 0
+        : bookings
+            .where((b) =>
+                b.scheduledAt != null &&
+                DateTime.now().difference(b.scheduledAt!).inDays < 7 &&
+                !b.scheduledAt!.isAfter(DateTime.now()))
+            .length;
     return SLCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(child: Text('Earnings this week', style: SL.sora(14))),
-              Text(r'$485 total',
+              Expanded(child: Text('Bookings this week', style: SL.sora(14))),
+              Text('$booked booked',
                   style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.teal)),
             ],
           ),
@@ -338,11 +391,11 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                for (var i = 0; i < MockData.weekBars.length; i++) ...[
+                for (var i = 0; i < 7; i++) ...[
                   if (i > 0) const SizedBox(width: 7),
                   Expanded(
                     child: Container(
-                      height: 64 * MockData.weekBars[i],
+                      height: 64 * week.bars[i],
                       decoration: BoxDecoration(
                         color: barColors[i],
                         borderRadius:
@@ -357,10 +410,10 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
           const SizedBox(height: 6),
           Row(
             children: [
-              for (var i = 0; i < MockData.weekDays.length; i++) ...[
+              for (var i = 0; i < 7; i++) ...[
                 if (i > 0) const SizedBox(width: 7),
                 Expanded(
-                  child: Text(MockData.weekDays[i],
+                  child: Text(week.labels[i],
                       textAlign: TextAlign.center,
                       style: SL.manrope(9.5, weight: FontWeight.w700, color: SL.hint)),
                 ),

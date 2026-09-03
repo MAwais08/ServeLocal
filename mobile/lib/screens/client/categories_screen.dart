@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
+import '../../models/models.dart';
 import '../../routes.dart';
+import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/sl_text_field.dart';
 
-/// S — All Categories with live search filtering and polished visual design.
+/// S — All Categories. Sections + counts come from `GET /api/categories` via
+/// [CatalogController]; groups are rendered in server order, not hardcoded.
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
 
@@ -17,6 +21,14 @@ class CategoriesScreen extends StatefulWidget {
 class _CategoriesScreenState extends State<CategoriesScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<CatalogController>().loadCategories();
+    });
+  }
 
   @override
   void dispose() {
@@ -31,10 +43,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final repair = _filter(MockData.repairCategories);
-    final care = _filter(MockData.careCategories);
-    final personal = _filter(MockData.personalCategories);
-    final hasResults = repair.isNotEmpty || care.isNotEmpty || personal.isNotEmpty;
+    final catalog = context.watch<CatalogController>();
+    final filteredGroups = [
+      for (final g in catalog.categoryGroups)
+        CategoryGroup(g.name, _filter(g.categories)),
+    ].where((g) => g.categories.isNotEmpty).toList();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -44,72 +57,60 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             SLHeader(
               title: 'All Categories',
               subtitle: _query.isNotEmpty ? 'Filtered by "${_searchCtrl.text}"' : null,
-              bottom: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .16),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-                  style: SL.manrope(13.5, color: Colors.white),
-                  cursorColor: Colors.white,
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                    icon: Icon(Icons.search_rounded,
-                        size: 18, color: Colors.white.withValues(alpha: .85)),
-                    hintText: 'Search categories…',
-                    hintStyle: SL.manrope(13.5, color: Colors.white.withValues(alpha: .7)),
-                    suffixIcon: _query.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 16, color: Colors.white),
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() => _query = '');
-                            },
-                          )
-                        : null,
-                  ),
-                ),
+              bottom: SLTextField(
+                controller: _searchCtrl,
+                icon: Icons.search_rounded,
+                hint: 'Search categories…',
+                fill: Colors.white.withValues(alpha: .16),
+                onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+                suffix: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 16),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _query = '');
+                        },
+                      ),
               ),
             ),
-            Expanded(
-              child: !hasResults
-                  ? SLEmptyState(
-                      icon: Icons.search_off_rounded,
-                      title: 'No categories found',
-                      subtitle: 'Try searching for something else like "Plumbing", "Cleaning", or "Moving".',
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(22, 20, 22, 34),
-                      children: [
-                        if (repair.isNotEmpty) ...[
-                          const SLSectionLabel('Home Repair'),
-                          const SizedBox(height: 10),
-                          _group(context, repair),
-                          const SizedBox(height: 18),
-                        ],
-                        if (care.isNotEmpty) ...[
-                          const SLSectionLabel('Home Care'),
-                          const SizedBox(height: 10),
-                          _group(context, care),
-                          const SizedBox(height: 18),
-                        ],
-                        if (personal.isNotEmpty) ...[
-                          const SLSectionLabel('Personal & Auto'),
-                          const SizedBox(height: 10),
-                          _group(context, personal),
-                          const SizedBox(height: 18),
-                        ],
-                      ],
-                    ),
-            ),
+            Expanded(child: _body(catalog, filteredGroups)),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _body(CatalogController catalog, List<CategoryGroup> filteredGroups) {
+    if (catalog.isLoading && catalog.categoryGroups.isEmpty) {
+      return const Center(child: CircularProgressIndicator(color: SL.teal));
+    }
+    if (catalog.errorMessage != null && catalog.categoryGroups.isEmpty) {
+      return SLEmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: "Couldn't load categories",
+        subtitle: catalog.errorMessage,
+      );
+    }
+    if (filteredGroups.isEmpty) {
+      return SLEmptyState(
+        icon: Icons.search_off_rounded,
+        title: _query.isEmpty ? 'No categories yet' : 'No categories found',
+        subtitle: _query.isEmpty
+            ? 'Check back soon — new categories will show up here.'
+            : 'Try searching for something else like "Plumbing", "Cleaning", or "Moving".',
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 34),
+      children: [
+        for (final g in filteredGroups) ...[
+          SLSectionLabel(g.name),
+          const SizedBox(height: 10),
+          _group(context, g.categories),
+          const SizedBox(height: 18),
+        ],
+      ],
     );
   }
 
@@ -151,16 +152,18 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       child: Text(cats[i].label,
                           style: SL.manrope(14, weight: FontWeight.w700)),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: SL.tealSoft,
-                        borderRadius: BorderRadius.circular(99),
+                    if (cats[i].pros > 0) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: SL.tealSoft,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text('${cats[i].pros} pros',
+                            style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.teal)),
                       ),
-                      child: Text('${cats[i].pros} pros',
-                          style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.teal)),
-                    ),
-                    const SizedBox(width: 8),
+                      const SizedBox(width: 8),
+                    ],
                     const Icon(Icons.chevron_right_rounded, size: 18, color: SL.faint),
                   ],
                 ),

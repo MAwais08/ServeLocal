@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
+import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -11,8 +11,24 @@ import '../../widgets/nav_bars.dart';
 import '../../widgets/sl_location_card.dart';
 
 /// 01 — Home.
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<CatalogController>()
+        ..loadCategories()
+        ..searchWorkers();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,12 +77,7 @@ class HomeScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _emergencyCard(context),
-                      const SizedBox(height: 22),
-                      const SLSectionHeader('Most booked this week'),
-                      const SizedBox(height: 12),
-                      _mostBookedRow(context, MockData.pros[0], '32 booked'),
-                      const SizedBox(height: 10),
-                      _mostBookedRow(context, MockData.pros[2], '28 booked'),
+                      ..._popularNearYou(context),
                     ],
                   ),
                 ),
@@ -193,6 +204,18 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _categoryGrid(BuildContext context) {
+    final cats = context
+        .watch<CatalogController>()
+        .categoryGroups
+        .expand((g) => g.categories)
+        .take(8)
+        .toList();
+    if (cats.isEmpty) {
+      // Not loaded yet (or the load failed): show nothing rather than
+      // inventing category names. The post-frame loadCategories() fills this
+      // in as soon as the API responds.
+      return const SizedBox.shrink();
+    }
     return GridView.count(
       crossAxisCount: 4,
       shrinkWrap: true,
@@ -201,7 +224,7 @@ class HomeScreen extends StatelessWidget {
       crossAxisSpacing: 10,
       childAspectRatio: .92,
       children: [
-        for (final cat in MockData.homeCategories)
+        for (final cat in cats)
           GestureDetector(
             onTap: () => Navigator.pushNamed(context, Routes.explore),
             child: Container(
@@ -296,20 +319,33 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _topRatedCarousel(BuildContext context) {
-    final featured = [
-      (MockData.pros[0], '4.9', 'Master Plumber · 1.2 mi', r'$75 visit fee'),
-      (MockData.pros[1], '4.8', 'Electrician · 0.8 mi', r'$85 visit fee'),
-      (MockData.pros[2], '4.9', 'House Cleaner · 2.1 mi', r'$65 visit fee'),
-    ];
+    final catalog = context.watch<CatalogController>();
+    final pros = catalog.searchResults.take(5).toList();
+
+    if (pros.isEmpty) {
+      // No fabricated pros: either the search feed is still loading, or there
+      // genuinely are no listed pros nearby yet.
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        child: Text(
+          catalog.isSearching
+              ? 'Finding pros near you…'
+              : 'No pros listed near you yet.',
+          style: SL.manrope(12.5, color: SL.hint),
+        ),
+      );
+    }
+
     return SizedBox(
       height: 192,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 22),
-        itemCount: featured.length,
+        itemCount: pros.length,
         separatorBuilder: (_, index) => const SizedBox(width: 12),
         itemBuilder: (context, i) {
-          final (pro, rating, meta, fee) = featured[i];
+          final pro = pros[i];
+          final n = int.tryParse(pro.reviews.split(' ').first) ?? 0;
           return GestureDetector(
             onTap: () {
               context.read<CatalogController>().view(pro);
@@ -349,14 +385,20 @@ class HomeScreen extends StatelessWidget {
                             color: Colors.white.withValues(alpha: .92),
                             borderRadius: BorderRadius.circular(99),
                           ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.star_rounded, size: 11, color: SL.gold),
-                              const SizedBox(width: 3),
-                              Text(rating,
-                                  style: SL.manrope(10, weight: FontWeight.w700)),
-                            ],
-                          ),
+                          child: n == 0
+                              ? Text('New',
+                                  style: SL.manrope(10,
+                                      weight: FontWeight.w700, color: SL.muted))
+                              : Row(
+                                  children: [
+                                    const Icon(Icons.star_rounded,
+                                        size: 11, color: SL.gold),
+                                    const SizedBox(width: 3),
+                                    Text(pro.rating,
+                                        style: SL.manrope(10,
+                                            weight: FontWeight.w700)),
+                                  ],
+                                ),
                         ),
                       ),
                     ],
@@ -373,12 +415,12 @@ class HomeScreen extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: SL.manrope(13.5, weight: FontWeight.w800)),
                           const SizedBox(height: 2),
-                          Text(meta,
+                          Text('${pro.trade} · ${pro.distance}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: SL.manrope(11.5, color: SL.muted)),
                           const SizedBox(height: 6),
-                          Text(fee,
+                          Text('${pro.price} ${pro.priceLabel}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: SL.manrope(12, weight: FontWeight.w800, color: SL.teal)),
@@ -424,7 +466,25 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _mostBookedRow(BuildContext context, Pro pro, String badge) {
+  /// "Popular near you" — up to two live workers from the search feed. There
+  /// is no backend "most booked" metric, so there are no booking-count badges;
+  /// each row is a plain nav row. Renders nothing when the search feed is
+  /// empty.
+  List<Widget> _popularNearYou(BuildContext context) {
+    final pros = context.watch<CatalogController>().searchResults.take(2).toList();
+    if (pros.isEmpty) return const [];
+    return [
+      const SizedBox(height: 22),
+      const SLSectionHeader('Popular near you'),
+      const SizedBox(height: 12),
+      for (var i = 0; i < pros.length; i++) ...[
+        if (i > 0) const SizedBox(height: 10),
+        _mostBookedRow(context, pros[i]),
+      ],
+    ];
+  }
+
+  Widget _mostBookedRow(BuildContext context, Pro pro) {
     return SLCard(
       padding: const EdgeInsets.all(13),
       onTap: () {
@@ -444,7 +504,7 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
           ),
-          SLBadge(badge),
+          const Icon(Icons.chevron_right_rounded, size: 20, color: SL.faint),
         ],
       ),
     );

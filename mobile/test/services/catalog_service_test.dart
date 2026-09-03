@@ -39,7 +39,7 @@ class FakeApiClient extends ApiClient {
 }
 
 void main() {
-  group('fetchProsFromApi', () {
+  group('searchWorkers', () {
     test('unwraps the {workers: [...]} response and uses the q query param', () async {
       final api = FakeApiClient({
         '/workers/search?q=plumb': {
@@ -60,21 +60,22 @@ void main() {
       });
       final service = CatalogService(api: api);
 
-      final result = await service.fetchProsFromApi(query: 'plumb');
+      final result = await service.searchWorkers(query: 'plumb');
 
+      expect(api.pathsCalled, contains('/workers/search?q=plumb'));
       expect(result.length, 1);
       expect(result.first.name, 'Jane Doe');
       expect(result.first.rating, '4.5');
     });
 
-    test('falls back to the cached list when the response has no workers array', () async {
+    test('hits the unqualified path and returns an empty list when there is no workers array', () async {
       final api = FakeApiClient({'/workers/search': <String, dynamic>{}});
       final service = CatalogService(api: api);
-      final before = service.allPros();
 
-      final result = await service.fetchProsFromApi();
+      final result = await service.searchWorkers();
 
-      expect(result, before);
+      expect(api.pathsCalled, contains('/workers/search'));
+      expect(result, isEmpty);
     });
   });
 

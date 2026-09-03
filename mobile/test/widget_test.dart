@@ -7,12 +7,16 @@ import 'package:provider/provider.dart';
 import 'package:servlocal/main.dart';
 import 'package:servlocal/models/models.dart';
 import 'package:servlocal/routes.dart';
+import 'package:servlocal/screens/client/categories_screen.dart';
 import 'package:servlocal/screens/client/messages_screen.dart';
+import 'package:servlocal/screens/client/reviews_screen.dart';
 import 'package:servlocal/screens/worker/subscription_screen.dart';
 import 'package:servlocal/screens/worker/update_payment_screen.dart';
 import 'package:servlocal/screens/worker/verification_screen.dart';
 import 'package:servlocal/services/auth_service.dart';
+import 'package:servlocal/services/catalog_service.dart';
 import 'package:servlocal/services/chat_service.dart';
+import 'package:servlocal/services/review_service.dart';
 import 'package:servlocal/services/subscription_service.dart';
 import 'package:servlocal/services/worker_service.dart';
 import 'package:servlocal/state/app_state.dart';
@@ -95,6 +99,79 @@ Widget _subscriptionHarness(PaymentController p) {
       ChangeNotifierProvider<PaymentController>.value(value: p),
     ],
     child: const MaterialApp(home: SubscriptionScreen()),
+  );
+}
+
+/// Serves a fixed grouped `/api/categories` response to [CatalogController]
+/// — no network. Same injection style as `_SeededChatService`.
+class _FakeCatalogService extends CatalogService {
+  _FakeCatalogService(this.grouped);
+  final List<Map<String, dynamic>> grouped;
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchGroupedCategories() async => grouped;
+}
+
+final _twoGroupCategories = <Map<String, dynamic>>[
+  {
+    'group': 'Home Repair',
+    'categories': [
+      {'id': 'c1', 'name': 'Plumbing', 'icon': '🔧', 'activeWorkerCount': 3},
+      {'id': 'c2', 'name': 'Electrical', 'icon': '⚡', 'activeWorkerCount': 0},
+    ],
+  },
+  {
+    'group': 'Learning',
+    'categories': [
+      {'id': 'c3', 'name': 'Tutoring', 'icon': '📚', 'activeWorkerCount': 12},
+      {'id': 'c4', 'name': 'Mystery Craft', 'icon': '🛸-not-a-real-icon', 'activeWorkerCount': 5},
+    ],
+  },
+];
+
+Widget _categoriesHarness(CatalogController c) {
+  return MultiProvider(
+    providers: [ChangeNotifierProvider<CatalogController>.value(value: c)],
+    child: MaterialApp(
+      home: const CategoriesScreen(),
+      onGenerateRoute: (settings) =>
+          MaterialPageRoute<void>(settings: settings, builder: (_) => const SizedBox.shrink()),
+    ),
+  );
+}
+
+/// Feeds fixed review data to [ReviewController] — no network. `fail: true`
+/// makes both fetches throw (the "request failed" case, distinct from "no
+/// reviews"). Same injection style as `_SeededChatService`.
+class _FakeReviewService extends ReviewService {
+  _FakeReviewService({this.summaryJson, this.reviewRows = const [], this.fail = false});
+  final Map<String, dynamic>? summaryJson;
+  final List<Map<String, dynamic>> reviewRows;
+  final bool fail;
+
+  @override
+  Future<Map<String, dynamic>> getWorkerReviewSummary(String workerId) async {
+    if (fail) throw Exception('Network unreachable');
+    return summaryJson ??
+        {'avgRating': null, 'total': 0, 'distribution': {'1': 0, '2': 0, '3': 0, '4': 0, '5': 0}};
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getWorkerReviews(String workerId) async {
+    if (fail) throw Exception('Network unreachable');
+    return reviewRows;
+  }
+}
+
+Widget _reviewsHarness(ReviewController c, {String? workerId = 'w-1'}) {
+  return MultiProvider(
+    providers: [ChangeNotifierProvider<ReviewController>.value(value: c)],
+    child: MaterialApp(
+      onGenerateRoute: (_) => MaterialPageRoute<void>(
+        settings: RouteSettings(arguments: workerId == null ? null : {'workerId': workerId}),
+        builder: (_) => const ReviewsScreen(),
+      ),
+    ),
   );
 }
 
@@ -554,5 +631,135 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('No invoices yet'), findsOneWidget);
+  });
+
+  test('categoryIcon falls back to a neutral icon for an unknown name and emoji', () {
+    expect(categoryIcon('Plumbing'), Icons.plumbing_outlined);
+    expect(categoryIcon(null, '🔧'), Icons.plumbing_outlined);
+    expect(categoryIcon('Totally Unknown Trade', '🛸'), Icons.category_outlined);
+    expect(categoryIcon(null, null), Icons.category_outlined);
+  });
+
+  testWidgets('Categories screen renders one section per server group with API counts',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final c = CatalogController(catalog: _FakeCatalogService(_twoGroupCategories));
+    await c.loadCategories();
+    await tester.pumpWidget(_categoriesHarness(c));
+    await tester.pumpAndSettle();
+
+    // SLSectionLabel uppercases; category rows render the label as-is.
+    expect(find.text('HOME REPAIR'), findsOneWidget);
+    expect(find.text('LEARNING'), findsOneWidget);
+    expect(find.text('Plumbing'), findsOneWidget);
+    expect(find.text('Tutoring'), findsOneWidget);
+    expect(find.text('3 pros'), findsOneWidget);
+    expect(find.text('0 pros'), findsNothing);
+  });
+
+  testWidgets('Categories search filters across all server groups', (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final c = CatalogController(catalog: _FakeCatalogService(_twoGroupCategories));
+    await c.loadCategories();
+    await tester.pumpWidget(_categoriesHarness(c));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'tut');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tutoring'), findsOneWidget);
+    expect(find.text('LEARNING'), findsOneWidget);
+    expect(find.text('Plumbing'), findsNothing);
+    expect(find.text('HOME REPAIR'), findsNothing); // group with no matches drops out
+  });
+
+  testWidgets('An unknown category icon string falls back instead of crashing',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final c = CatalogController(catalog: _FakeCatalogService(_twoGroupCategories));
+    await c.loadCategories();
+    await tester.pumpWidget(_categoriesHarness(c));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Mystery Craft'), findsOneWidget);
+    expect(find.byIcon(Icons.category_outlined), findsWidgets);
+  });
+
+  testWidgets('Reviews screen shows the summary endpoint numbers, not the fetched page length',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final c = ReviewController(
+      service: _FakeReviewService(
+        summaryJson: {
+          'avgRating': 4.5,
+          'total': 12,
+          'distribution': {'1': 1, '2': 0, '3': 1, '4': 2, '5': 8},
+        },
+        reviewRows: [
+          {
+            'id': 'r1',
+            'rating': 5,
+            'tags': ['On time'],
+            'comment': 'Great work',
+            'createdAt': '2026-08-20T10:00:00.000Z',
+            'author': {'fullName': 'Jenna Torres'},
+          },
+          {
+            'id': 'r2',
+            'rating': 4,
+            'tags': <String>[],
+            'comment': 'Solid',
+            'createdAt': '2026-08-01T10:00:00.000Z',
+            'author': {'fullName': 'Rob Kim'},
+          },
+        ],
+      ),
+    );
+    await c.load('w-1');
+    await tester.pumpWidget(_reviewsHarness(c));
+    await tester.pumpAndSettle();
+
+    expect(find.text('4.5'), findsOneWidget); // summary avg, not computed from 2 rows
+    expect(find.text('12 reviews'), findsWidgets); // summary total
+    expect(find.text('2 reviews'), findsNothing); // never the fetched-page length
+    expect(find.text('Jenna Torres'), findsOneWidget);
+    expect(find.text('Great work'), findsOneWidget);
+  });
+
+  testWidgets('Reviews screen shows the error state when the fetch fails', (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final c = ReviewController(service: _FakeReviewService(fail: true));
+    await c.load('w-1');
+    await tester.pumpWidget(_reviewsHarness(c));
+    await tester.pumpAndSettle();
+
+    expect(find.text("Couldn't load reviews"), findsOneWidget);
+    expect(find.text('Network unreachable'), findsOneWidget);
+    expect(find.text('No reviews yet'), findsNothing); // failure must not look like "no reviews"
+  });
+
+  testWidgets('Reviews screen shows the empty state (not the error state) for a worker with no reviews',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final c = ReviewController(service: _FakeReviewService());
+    await c.load('w-1');
+    await tester.pumpWidget(_reviewsHarness(c));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No reviews yet'), findsOneWidget);
+    expect(find.text("Couldn't load reviews"), findsNothing);
   });
 }

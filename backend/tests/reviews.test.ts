@@ -145,3 +145,92 @@ describe('POST /api/bookings/:id/review and /worker-review', () => {
     expect(clientRes.body.reviews[0].worker.fullName).toBe('Review Worker');
   });
 });
+
+describe('GET /api/workers/:workerId/reviews/summary', () => {
+  jest.setTimeout(120000);
+
+  afterEach(cleanup);
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  // Signs up the fixture client + worker and leaves one client review per
+  // entry in `ratings` (each on its own completed booking). Returns worker id.
+  async function seedWorkerReviews(ratings: number[]): Promise<string> {
+    await cleanup();
+
+    const clientSignup = await request(app).post('/api/auth/signup').send({
+      email: clientEmail,
+      password: 'supersecret123',
+      fullName: 'Review Client',
+      phone: '+15555550046',
+      role: 'CLIENT',
+    });
+    const clientToken = clientSignup.body.token;
+
+    const workerSignup = await request(app).post('/api/auth/signup').send({
+      email: workerEmail,
+      password: 'supersecret123',
+      fullName: 'Review Worker',
+      phone: '+15555550047',
+      role: 'WORKER',
+    });
+    const workerId = workerSignup.body.user.id;
+    const category = await prisma.category.findUniqueOrThrow({ where: { name: 'Plumbing' } });
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${workerSignup.body.token}`)
+      .send({ categoryId: category.id, trade: 'Master Plumber', visitFee: 75 });
+    const workerToken = await loginAndGetToken(workerEmail);
+
+    for (const rating of ratings) {
+      const created = await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${clientToken}`)
+        .send({
+          workerId,
+          scheduledAt: '2026-08-01T09:00:00.000Z',
+          address: '142 Market St',
+          description: 'Leak',
+        });
+      await request(app)
+        .post(`/api/bookings/${created.body.id}/accept`)
+        .set('Authorization', `Bearer ${workerToken}`);
+      await request(app)
+        .post(`/api/bookings/${created.body.id}/complete`)
+        .set('Authorization', `Bearer ${workerToken}`)
+        .send({ finalAmount: 100, cashConfirmed: true });
+      await request(app)
+        .post(`/api/bookings/${created.body.id}/review`)
+        .set('Authorization', `Bearer ${clientToken}`)
+        .send({ rating });
+    }
+
+    return workerId;
+  }
+
+  it('summary total matches the list count and distribution keeps zero-count stars', async () => {
+    const workerId = await seedWorkerReviews([5, 5, 4, 2]);
+
+    const summaryRes = await request(app).get(`/api/workers/${workerId}/reviews/summary`);
+    expect(summaryRes.status).toBe(200);
+    expect(summaryRes.body.total).toBe(4);
+    expect(summaryRes.body.avgRating).toBeCloseTo(4.0, 5);
+    expect(summaryRes.body.distribution).toEqual({ '1': 0, '2': 1, '3': 0, '4': 1, '5': 2 });
+
+    const listRes = await request(app).get(`/api/workers/${workerId}/reviews`);
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.reviews.length).toBe(summaryRes.body.total);
+  });
+
+  it('returns avgRating null, total 0 and an all-zero distribution for a worker with no reviews', async () => {
+    const workerId = await seedWorkerReviews([]);
+
+    const res = await request(app).get(`/api/workers/${workerId}/reviews/summary`);
+    expect(res.status).toBe(200);
+    expect(res.body.avgRating).toBeNull();
+    expect(res.body.total).toBe(0);
+    expect(res.body.distribution).toEqual({ '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 });
+  });
+});

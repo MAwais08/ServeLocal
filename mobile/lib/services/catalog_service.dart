@@ -1,40 +1,25 @@
-import '../data/mock_data.dart';
+import '../models/models.dart';
 import 'api_client.dart';
 
+/// Worker search, worker profile, categories and favourites. No local cache and
+/// no fixtures — every method hits the API.
 class CatalogService {
   final ApiClient _api;
-  final List<Pro> _cachedPros = [];
 
-  CatalogService({ApiClient? api}) : _api = api ?? ApiClient() {
-    _cachedPros.addAll(MockData.pros);
-  }
+  CatalogService({ApiClient? api}) : _api = api ?? ApiClient();
 
-  List<Pro> allPros() => List.unmodifiable(_cachedPros);
-
-  List<Pro> searchPros([String? query]) {
-    final q = query?.trim().toLowerCase() ?? '';
-    if (q.isEmpty) return List.unmodifiable(_cachedPros);
-    return _cachedPros
-        .where((p) => p.name.toLowerCase().contains(q) || p.trade.toLowerCase().contains(q))
-        .toList();
-  }
-
-  Future<List<Pro>> fetchProsFromApi({String? query}) async {
-    final path = (query != null && query.isNotEmpty)
-        ? '/workers/search?q=${Uri.encodeComponent(query)}'
-        : '/workers/search';
+  /// `GET /api/workers/search` (optionally `?q=`) → the visible worker list.
+  Future<List<Pro>> searchWorkers({String? query}) async {
+    final q = query?.trim() ?? '';
+    final path = q.isEmpty ? '/workers/search' : '/workers/search?q=${Uri.encodeComponent(q)}';
     final res = await _api.get(path);
     if (res is Map<String, dynamic> && res['workers'] is List) {
-      final list = (res['workers'] as List)
-          .map((e) => Pro.fromJson(e as Map<String, dynamic>))
+      return (res['workers'] as List)
+          .whereType<Map<String, dynamic>>()
+          .map(Pro.fromJson)
           .toList();
-      if (list.isNotEmpty) {
-        _cachedPros.clear();
-        _cachedPros.addAll(list);
-      }
-      return list.isNotEmpty ? list : List.unmodifiable(_cachedPros);
     }
-    return List.unmodifiable(_cachedPros);
+    return const [];
   }
 
   Future<Pro?> fetchProProfile(String userId) async {
@@ -64,6 +49,21 @@ class CatalogService {
     return results;
   }
 
+  /// Group-preserving variant of [fetchCategories] — returns the raw `groups`
+  /// array (`[{ group, categories: [{id, name, icon, activeWorkerCount}] }]`)
+  /// so the categories screen can render one section per server group, in
+  /// server order. [fetchCategories] stays flat for `GigController`.
+  Future<List<Map<String, dynamic>>> fetchGroupedCategories() async {
+    final res = await _api.get('/categories');
+    if (res is Map<String, dynamic> && res['groups'] is List) {
+      return (res['groups'] as List).whereType<Map<String, dynamic>>().toList();
+    }
+    return const [];
+  }
+
+  /// `GET /api/favourites` → the client's favourited workers, resolved to full
+  /// [Pro]s. A favourite whose profile is no longer visible (lapsed
+  /// subscription / suspended) is dropped from the list.
   Future<List<Pro>> fetchFavourites() async {
     final res = await _api.get('/favourites');
     if (res is Map<String, dynamic> && res['favourites'] is List) {
@@ -75,7 +75,7 @@ class CatalogService {
       final pros = await Future.wait(workerIds.map((id) => fetchProProfile(id).catchError((_) => null)));
       return pros.whereType<Pro>().toList();
     }
-    return [];
+    return const [];
   }
 
   Future<void> addFavourite(String workerId) async {

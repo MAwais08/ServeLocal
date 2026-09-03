@@ -1,62 +1,99 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
+import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 
-/// Full ratings & reviews screen — summary + distribution + review cards.
-/// Reached from a pro's profile ("See all") and the worker "My Reviews" row.
-class ReviewsScreen extends StatelessWidget {
+/// Full ratings & reviews screen — summary (from the dedicated summary
+/// endpoint) + distribution + review cards. Reached from a pro's profile
+/// ("See all") and the worker "My Reviews" row; both pass `{'workerId': id}`.
+class ReviewsScreen extends StatefulWidget {
   const ReviewsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final args = ModalRoute.of(context)?.settings.arguments;
-    final workerName = args is Map ? args['workerName'] as String? : null;
-    final reviews = workerName == null
-        ? MockData.reviews
-        : MockData.reviews.where((r) => r.workerName == workerName).toList();
-    final total = reviews.length;
-    final sum = reviews.fold<int>(0, (s, r) => s + r.rating);
-    final avg = total == 0 ? 0.0 : sum / total;
-    final dist = {for (var s = 5; s >= 1; s--) s: reviews.where((r) => r.rating == s).length};
+  State<ReviewsScreen> createState() => _ReviewsScreenState();
+}
 
+class _ReviewsScreenState extends State<ReviewsScreen> {
+  String? _workerId;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_workerId != null) return;
+    final args = ModalRoute.of(context)?.settings.arguments;
+    final id = args is Map ? args['workerId'] as String? : null;
+    _workerId = id;
+    if (id != null && id.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.read<ReviewController>().load(id);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<ReviewController>();
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         body: Column(
           children: [
             const SLHeader(title: 'Reviews', subtitle: 'What clients say'),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
-                children: [
-                  _summary(avg, total, dist),
-                  const SizedBox(height: 18),
-                  Text('$total reviews', style: SL.sora(15.5)),
-                  const SizedBox(height: 10),
-                  if (reviews.isEmpty)
-                    const SLEmptyState(
-                      icon: Icons.star_border_rounded,
-                      title: 'No reviews yet',
-                      subtitle: 'Submitted reviews will appear here.',
-                    )
-                  else
-                    for (var i = 0; i < reviews.length; i++) ...[
-                      _ReviewCard(review: reviews[i]),
-                      if (i != reviews.length - 1) const SizedBox(height: 11),
-                    ],
-                ],
-              ),
-            ),
+            Expanded(child: _body(controller)),
           ],
         ),
       ),
     );
   }
 
-  Widget _summary(double avg, int total, Map<int, int> dist) {
+  Widget _body(ReviewController controller) {
+    if (_workerId == null || _workerId!.isEmpty) {
+      return const SLEmptyState(
+        icon: Icons.star_border_rounded,
+        title: 'Reviews unavailable',
+        subtitle: "This screen can't be opened without a worker.",
+      );
+    }
+    if (controller.isLoading && controller.reviews.isEmpty && controller.summary.total == 0) {
+      return const Center(child: CircularProgressIndicator(color: SL.teal));
+    }
+    if (controller.errorMessage != null) {
+      return SLEmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: "Couldn't load reviews",
+        subtitle: controller.errorMessage,
+      );
+    }
+
+    final summary = controller.summary;
+    if (summary.total == 0) {
+      return const SLEmptyState(
+        icon: Icons.star_border_rounded,
+        title: 'No reviews yet',
+        subtitle: 'Once clients rate their completed jobs, their reviews show up here.',
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
+      children: [
+        _summary(summary),
+        const SizedBox(height: 18),
+        Text('${summary.total} review${summary.total == 1 ? '' : 's'}', style: SL.sora(15.5)),
+        const SizedBox(height: 10),
+        for (var i = 0; i < controller.reviews.length; i++) ...[
+          _ReviewCard(review: controller.reviews[i]),
+          if (i != controller.reviews.length - 1) const SizedBox(height: 11),
+        ],
+      ],
+    );
+  }
+
+  Widget _summary(ReviewSummary summary) {
+    final avg = summary.avgRating ?? 0.0;
     return SLCard(
       padding: const EdgeInsets.all(18),
       child: Row(
@@ -69,14 +106,15 @@ class ReviewsScreen extends StatelessWidget {
               const SizedBox(height: 2),
               SLStars(filled: avg.round(), size: 13),
               const SizedBox(height: 5),
-              Text('$total reviews', style: SL.manrope(11.5, color: SL.hint)),
+              Text('${summary.total} reviews', style: SL.manrope(11.5, color: SL.hint)),
             ],
           ),
           const SizedBox(width: 20),
           Expanded(
             child: Column(
               children: [
-                for (final entry in dist.entries) _distRow(entry.key, entry.value, total),
+                for (var star = 5; star >= 1; star--)
+                  _distRow(star, summary.distribution[star] ?? 0, summary.total),
               ],
             ),
           ),
@@ -123,14 +161,10 @@ class ReviewsScreen extends StatelessWidget {
 
 class _ReviewCard extends StatelessWidget {
   const _ReviewCard({required this.review});
-  final Review review;
+  final ReviewItem review;
 
   @override
   Widget build(BuildContext context) {
-    final displayName = !review.targetWasWorker && review.clientName != null
-        ? 'Client: ${review.clientName}'
-        : review.name;
-
     return SLCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,17 +177,19 @@ class _ReviewCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(displayName, style: SL.manrope(13.5, weight: FontWeight.w800)),
+                    Text(review.authorName, style: SL.manrope(13.5, weight: FontWeight.w800)),
                     const SizedBox(height: 2),
                     SLStars(filled: review.rating, size: 11),
                   ],
                 ),
               ),
-              Text(review.when, style: SL.manrope(11, color: SL.hint)),
+              Text(review.whenLabel, style: SL.manrope(11, color: SL.hint)),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(review.text, style: SL.manrope(12.5, color: SL.body, height: 1.55)),
+          if (review.comment.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(review.comment, style: SL.manrope(12.5, color: SL.body, height: 1.55)),
+          ],
           if (review.tags.isNotEmpty) ...[
             const SizedBox(height: 10),
             Wrap(

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
@@ -62,7 +61,18 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final booking = context.watch<BookingController>().active;
     final job = context.watch<JobController>().current;
 
-    final pro = booking?.pro ?? MockData.marcus;
+    final pro = booking?.pro;
+    if (pro == null) {
+      return const Scaffold(
+        body: SafeArea(
+          child: SLEmptyState(
+            icon: Icons.help_outline_rounded,
+            title: 'Nothing to review',
+            subtitle: 'We couldn’t match this to a completed booking. Head back and try again.',
+          ),
+        ),
+      );
+    }
     final firstName = pro.name.split(' ').first;
     final jobLabel = booking?.service ?? job?.title ?? 'Kitchen sink repair';
     final dateLabel = booking?.dateLabel ?? (job != null ? 'Posted ${job.postedTime}' : 'Today');

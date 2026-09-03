@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:servlocal/screens/client/my_bookings_screen.dart';
 import 'package:servlocal/state/app_state.dart';
 
-import 'package:servlocal/data/mock_data.dart';
 import 'package:servlocal/models/models.dart';
 import 'package:servlocal/theme.dart';
 import 'package:servlocal/widgets/status_stepper.dart';

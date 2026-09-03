@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:servlocal/data/mock_data.dart';
 import 'package:servlocal/models/models.dart';
 import 'package:servlocal/screens/client/bookings_screen.dart';
 import 'package:servlocal/state/app_state.dart';

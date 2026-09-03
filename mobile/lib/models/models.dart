@@ -1,9 +1,160 @@
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
+
 import '../data/mock_data.dart';
 import '../theme.dart';
 
 enum UserRole { client, pro }
+
+/// A service category (browse tiles). `icon` is resolved from the API's icon
+/// string by `categoryIcon(...)` before this is built.
+class ServiceCategory {
+  const ServiceCategory(this.label, this.icon, {this.pros = 0});
+  final String label;
+  final IconData icon;
+  final int pros;
+}
+
+/// A worker as shown to clients (search results, favourites, profile header).
+/// Built from `GET /api/workers/search` / `/workers/profile/:id`.
+class Pro {
+  const Pro({
+    this.id = '',
+    required this.name,
+    required this.initials,
+    required this.gradient,
+    required this.trade,
+    required this.rating,
+    required this.reviews,
+    required this.distance,
+    required this.response,
+    required this.price,
+    this.priceLabel = 'visit fee',
+    required this.bio,
+    this.phone,
+    this.verificationStatus,
+  });
+
+  factory Pro.fromJson(Map<String, dynamic> json) {
+    final user = json['user'] as Map<String, dynamic>? ?? {};
+    final name = user['fullName'] as String? ?? user['name'] as String? ?? json['fullName'] as String? ?? json['name'] as String? ?? 'Service Pro';
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final initials = parts.isEmpty
+        ? 'P'
+        : (parts.length == 1
+            ? parts.first.substring(0, 1).toUpperCase()
+            : (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase());
+
+    final trade = json['trade'] as String? ?? 'General Pro';
+    final ratingVal = json['avgRating'];
+    // No fabricated rating: a worker with zero reviews reports 0.0, and every
+    // screen must render a neutral "New" state at 0 rather than a made-up star
+    // count. A plausible "4.8 ★" here is a lie told to a client choosing who
+    // enters their home.
+    final ratingStr = ratingVal != null ? ratingVal.toString() : '0.0';
+    final reviewCount = (json['reviewCount'] as num?)?.toInt() ?? 0;
+    final hourlyRate = json['hourlyRate'] ?? json['visitFee'] ?? 75;
+
+    return Pro(
+      id: json['id'] as String? ?? '',
+      name: name,
+      initials: initials,
+      gradient: SL.avatarTeal,
+      trade: trade,
+      rating: ratingStr,
+      reviews: '$reviewCount reviews',
+      distance: json['serviceArea'] as String? ?? '2.5 mi',
+      response: '< 15 min',
+      price: '\$$hourlyRate',
+      priceLabel: 'visit fee',
+      bio: json['bio'] as String? ?? 'Licensed & verified local pro.',
+      phone: json['phone'] as String? ?? user['phone'] as String?,
+      verificationStatus: json['verificationStatus'] as String?,
+    );
+  }
+
+  final String id;
+  final String name;
+  final String initials;
+  final Gradient gradient;
+  final String trade;
+  final String rating;
+  final String reviews;
+  final String distance;
+  final String response;
+  final String price;
+  final String priceLabel;
+  final String bio;
+  final String? phone;
+
+  /// Raw Prisma verification status (`UNSUBMITTED`/`PENDING`/`APPROVED`/
+  /// `REJECTED`). Null when the source didn't report it. The badge shows only
+  /// for `APPROVED`.
+  final String? verificationStatus;
+}
+
+/// A worker's offer on a client's job post (`POST /job-posts/:id/offers`).
+class JobOffer {
+  const JobOffer({
+    required this.name,
+    required this.initials,
+    required this.gradient,
+    required this.meta,
+    required this.price,
+    required this.time,
+    required this.message,
+    this.highlighted = false,
+    this.id = '',
+    this.workerId = '',
+    this.status = 'PENDING',
+  });
+
+  factory JobOffer.fromJson(Map<String, dynamic> json) {
+    final worker = json['worker'] as Map<String, dynamic>?;
+    final workerName = worker?['fullName'] as String? ?? 'Service Pro';
+    final trade = worker?['trade'] as String? ?? 'Licensed Professional';
+    final rawPrice = json['price'];
+    final priceStr = rawPrice != null ? '\$$rawPrice' : '\$0';
+    final estMins = json['estimatedMinutes'] as int? ?? 30;
+    final timeStr = '$estMins min';
+
+    final parts = workerName.trim().split(RegExp(r'\s+'));
+    final initials = parts.length > 1
+        ? '${parts.first[0]}${parts.last[0]}'.toUpperCase()
+        : (parts.isNotEmpty ? parts.first[0].toUpperCase() : 'SP');
+
+    final statusStr = json['status'] as String? ?? 'PENDING';
+
+    return JobOffer(
+      id: json['id'] as String? ?? '',
+      workerId: json['workerId'] as String? ?? '',
+      name: workerName,
+      initials: initials,
+      gradient: SL.avatarTeal,
+      // The job-offer payload carries no worker rating — show the trade alone
+      // rather than a hardcoded "5.0 ★" the backend never sent.
+      meta: trade,
+      price: priceStr,
+      time: timeStr,
+      message: json['message'] as String? ?? '',
+      status: statusStr,
+      highlighted: statusStr == 'ACCEPTED',
+    );
+  }
+
+  final String id;
+  final String workerId;
+  final String name;
+  final String initials;
+  final Gradient gradient;
+  final String meta;
+  final String price;
+  final String time;
+  final String message;
+  final String status;
+  final bool highlighted;
+}
 
 class AppUser {
   const AppUser({
@@ -572,8 +723,15 @@ class ServiceGig {
       isActive: json['active'] as bool? ?? true,
       workerName: workerObj?['fullName'] as String? ?? 'Service Worker',
       workerAvatar: _initials(workerObj?['fullName'] as String? ?? 'SW'),
-      workerRating: 0.0,
-      reviewCount: 0,
+      // Read whatever the API reports; the gig list endpoint doesn't include
+      // a worker rating today, so this stays 0 until it does — screens must
+      // render a neutral state at 0, never a fabricated number.
+      workerRating: (json['workerRating'] as num?)?.toDouble() ??
+          (workerObj?['avgRating'] as num?)?.toDouble() ??
+          0.0,
+      reviewCount: (json['reviewCount'] as num?)?.toInt() ??
+          (workerObj?['reviewCount'] as num?)?.toInt() ??
+          0,
       workerId: json['workerId'] as String? ?? '',
       workerBio: workerObj?['trade'] as String? ?? 'Verified Service Pro',
       viewsCount: json['viewsCount'] as int? ?? 0,

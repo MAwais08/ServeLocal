@@ -3,13 +3,13 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
-import '../data/mock_data.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../services/gig_service.dart';
 import '../services/mock_services.dart' hide AuthService;
 import '../services/quote_service.dart';
+import '../services/review_service.dart';
 import '../services/subscription_service.dart';
 import '../services/worker_service.dart';
 import '../theme.dart';
@@ -169,38 +169,323 @@ class SessionState extends ChangeNotifier {
   String get clientInitials => _user?.initials ?? 'JT';
 }
 
-/// Favourited pros + the pro currently open on the profile screen. Names are
-/// unique in the mock catalogue, so they double as stable ids.
-class CatalogController extends ChangeNotifier {
-  final Set<String> _favourites = {
-    'Marcus Johnson',
-    'Amara Williams',
-    'Sarah Chen',
-    'Elena Rodriguez',
-    'James Kim',
-  };
-  Pro _viewing = MockData.marcus;
+/// One server-defined category group ("Home Repair", …) with its categories,
+/// kept in the exact order `GET /api/categories` returned them.
+class CategoryGroup {
+  const CategoryGroup(this.name, this.categories);
+  final String name;
+  final List<ServiceCategory> categories;
+}
 
-  Pro get viewing => _viewing;
-  void view(Pro pro) {
+/// Postgres stores `Category.icon` as a string — the current seed
+/// (`backend/prisma/seed.ts`) uses emoji. Resolve by category name first
+/// (stable), then by the seeded emoji, then a neutral fallback — never throw.
+const Map<String, IconData> _categoryIconByName = {
+  'plumbing': Icons.plumbing_outlined,
+  'electrical': Icons.bolt_outlined,
+  'carpentry': Icons.handyman_outlined,
+  'ac repair': Icons.ac_unit_outlined,
+  'painting': Icons.format_paint_outlined,
+  'cleaning': Icons.cleaning_services_outlined,
+  'lawn care': Icons.grass_outlined,
+  'pest control': Icons.pest_control_outlined,
+  'moving': Icons.local_shipping_outlined,
+  'pet grooming': Icons.pets_outlined,
+  'car mechanic': Icons.directions_car_outlined,
+  'tutoring': Icons.menu_book_outlined,
+};
+
+const Map<String, IconData> _categoryIconByEmoji = {
+  '🔧': Icons.plumbing_outlined,
+  '⚡': Icons.bolt_outlined,
+  '🪚': Icons.handyman_outlined,
+  '❄️': Icons.ac_unit_outlined,
+  '🎨': Icons.format_paint_outlined,
+  '🧴': Icons.cleaning_services_outlined,
+  '🌿': Icons.grass_outlined,
+  '🐜': Icons.pest_control_outlined,
+  '📦': Icons.local_shipping_outlined,
+  '🐩': Icons.pets_outlined,
+  '🚗': Icons.directions_car_outlined,
+  '📚': Icons.menu_book_outlined,
+};
+
+IconData categoryIcon(String? name, [String? emoji]) {
+  final byName = _categoryIconByName[name?.trim().toLowerCase()];
+  if (byName != null) return byName;
+  final byEmoji = _categoryIconByEmoji[emoji?.trim()];
+  if (byEmoji != null) return byEmoji;
+  return Icons.category_outlined;
+}
+
+/// Worker discovery: category groups, live worker search, server-backed
+/// favourites (keyed by workerId), and the profile currently open. There is no
+/// mock catalogue — an unidentified worker is [viewing] == null.
+class CatalogController extends ChangeNotifier {
+  CatalogController({CatalogService? catalog}) : _catalog = catalog ?? CatalogService();
+
+  final CatalogService _catalog;
+
+  static String _strip(Object e) => e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+
+  // --- Category groups (All Categories screen, wired in A4) -------------
+  List<CategoryGroup> categoryGroups = const [];
+  bool isLoading = false;
+  String? errorMessage;
+
+  /// Loads `GET /api/categories` and maps it to [categoryGroups] in server
+  /// order. Never throws at the widget — a failure lands in [errorMessage].
+  Future<void> loadCategories() async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      final groups = await _catalog.fetchGroupedCategories();
+      categoryGroups = groups.map((g) {
+        final rawCats = g['categories'] is List ? g['categories'] as List : const [];
+        final cats = rawCats.whereType<Map<String, dynamic>>().map((c) {
+          final name = (c['name'] as String?) ?? '';
+          final count = (c['activeWorkerCount'] as num?)?.toInt() ?? 0;
+          return ServiceCategory(name, categoryIcon(name, c['icon'] as String?), pros: count);
+        }).toList();
+        return CategoryGroup((g['group'] as String?) ?? '', cats);
+      }).toList();
+    } catch (e) {
+      errorMessage = _strip(e);
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  // --- Live worker search (home + explore) ----------------------------
+  List<Pro> searchResults = const [];
+  bool isSearching = false;
+  bool hasSearched = false;
+  String? searchError;
+
+  Future<void> searchWorkers({String? query}) async {
+    isSearching = true;
+    searchError = null;
+    notifyListeners();
+    try {
+      searchResults = await _catalog.searchWorkers(query: query);
+    } catch (e) {
+      searchError = _strip(e);
+    } finally {
+      isSearching = false;
+      hasSearched = true;
+      notifyListeners();
+    }
+  }
+
+  // --- Profile currently open ----------------------------------------
+  Pro? _viewing;
+  Pro? get viewing => _viewing;
+  void view(Pro? pro) {
     _viewing = pro;
     notifyListeners();
   }
 
-  bool isFavourite(Pro pro) => _favourites.contains(pro.name);
-  int get favouritesCount => _favourites.length;
-  List<Pro> get favourites =>
-      MockData.pros.where((p) => _favourites.contains(p.name)).toList();
+  // --- Favourites (GET/POST/DELETE /api/favourites, keyed by workerId) --
+  final Set<String> _favouriteIds = {};
+  List<Pro> _favouritePros = const [];
+  bool isLoadingFavourites = false;
+  String? favouritesError;
 
-  /// Returns true if the pro is now a favourite, false if it was removed.
-  bool toggleFavourite(Pro pro) {
-    if (_favourites.remove(pro.name)) {
-      notifyListeners();
-      return false;
-    }
-    _favourites.add(pro.name);
+  List<Pro> get favourites => List.unmodifiable(_favouritePros);
+  int get favouritesCount => _favouriteIds.length;
+  bool isFavourite(Pro pro) => _favouriteIds.contains(pro.id);
+
+  Future<void> loadFavourites() async {
+    isLoadingFavourites = true;
+    favouritesError = null;
     notifyListeners();
-    return true;
+    try {
+      final pros = await _catalog.fetchFavourites();
+      _favouritePros = pros;
+      _favouriteIds
+        ..clear()
+        ..addAll(pros.map((p) => p.id).where((id) => id.isNotEmpty));
+    } catch (e) {
+      favouritesError = _strip(e);
+    } finally {
+      isLoadingFavourites = false;
+      notifyListeners();
+    }
+  }
+
+  /// Optimistically toggles, then calls the API. On failure the local change
+  /// is reverted so the UI never disagrees with the server. Returns the
+  /// resulting state (true = now a favourite; on failure, the reverted state).
+  Future<bool> toggleFavourite(Pro pro) async {
+    if (pro.id.isEmpty) return _favouriteIds.contains(pro.id);
+    final wasFav = _favouriteIds.contains(pro.id);
+
+    void apply(bool makeFav) {
+      if (makeFav) {
+        _favouriteIds.add(pro.id);
+        if (!_favouritePros.any((p) => p.id == pro.id)) {
+          _favouritePros = [..._favouritePros, pro];
+        }
+      } else {
+        _favouriteIds.remove(pro.id);
+        _favouritePros = _favouritePros.where((p) => p.id != pro.id).toList();
+      }
+    }
+
+    apply(!wasFav);
+    favouritesError = null;
+    notifyListeners();
+
+    try {
+      if (wasFav) {
+        await _catalog.removeFavourite(pro.id);
+      } else {
+        await _catalog.addFavourite(pro.id);
+      }
+      return !wasFav;
+    } catch (e) {
+      apply(wasFav); // revert
+      favouritesError = _strip(e);
+      notifyListeners();
+      return wasFav;
+    }
+  }
+}
+
+// --- Worker reviews (client→worker `Review` table) -----------------------
+
+const List<Gradient> _reviewAvatarPalette = [
+  SL.avatarTeal,
+  SL.avatarPurple,
+  SL.avatarOrange,
+  SL.avatarGreen,
+  SL.avatarPink,
+  SL.avatarBlue,
+];
+
+String _reviewInitials(String name) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  if (parts.isEmpty) return 'C';
+  if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+  return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
+}
+
+Gradient _reviewGradient(String seed) {
+  if (seed.isEmpty) return _reviewAvatarPalette.first;
+  final sum = seed.codeUnits.fold<int>(0, (a, c) => a + c);
+  return _reviewAvatarPalette[sum % _reviewAvatarPalette.length];
+}
+
+String _reviewWhen(String? iso) {
+  if (iso == null || iso.isEmpty) return '';
+  final dt = DateTime.tryParse(iso)?.toLocal();
+  if (dt == null) return '';
+  final days = DateTime.now().difference(dt).inDays;
+  if (days <= 0) return 'Today';
+  if (days == 1) return 'Yesterday';
+  if (days < 7) return '$days days ago';
+  if (days < 30) return '${(days / 7).floor()} weeks ago';
+  if (days < 365) return '${(days / 30).floor()} months ago';
+  return '${(days / 365).floor()} years ago';
+}
+
+/// One row of `GET /api/workers/:id/reviews` — a client's review of the worker.
+class ReviewItem {
+  const ReviewItem({
+    required this.id,
+    required this.authorName,
+    required this.initials,
+    required this.gradient,
+    required this.rating,
+    required this.whenLabel,
+    required this.comment,
+    required this.tags,
+  });
+
+  final String id;
+  final String authorName;
+  final String initials;
+  final Gradient gradient;
+  final int rating;
+  final String whenLabel;
+  final String comment;
+  final List<String> tags;
+
+  factory ReviewItem.fromJson(Map<String, dynamic> json) {
+    final author = (json['author'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final rawName = (author['fullName'] as String?)?.trim() ?? '';
+    final name = rawName.isEmpty ? 'Client' : rawName;
+    final id = json['id'] as String? ?? '';
+    return ReviewItem(
+      id: id,
+      authorName: name,
+      initials: _reviewInitials(name),
+      gradient: _reviewGradient(id.isNotEmpty ? id : name),
+      rating: (json['rating'] as num?)?.toInt() ?? 0,
+      whenLabel: _reviewWhen(json['createdAt'] as String?),
+      comment: (json['comment'] as String?) ?? '',
+      tags: (json['tags'] as List?)?.whereType<String>().toList() ?? const [],
+    );
+  }
+}
+
+/// `GET /api/workers/:id/reviews/summary` — computed server-side over ALL of a
+/// worker's reviews, so it stays correct past page 1 of the list.
+class ReviewSummary {
+  const ReviewSummary({required this.avgRating, required this.total, required this.distribution});
+
+  final double? avgRating;
+  final int total;
+
+  /// Star (1..5) → count. Every key 1..5 is always present.
+  final Map<int, int> distribution;
+
+  static const empty =
+      ReviewSummary(avgRating: null, total: 0, distribution: {1: 0, 2: 0, 3: 0, 4: 0, 5: 0});
+
+  factory ReviewSummary.fromJson(Map<String, dynamic> json) {
+    final raw = (json['distribution'] as Map?)?.cast<String, dynamic>() ?? const {};
+    return ReviewSummary(
+      avgRating: (json['avgRating'] as num?)?.toDouble(),
+      total: (json['total'] as num?)?.toInt() ?? 0,
+      distribution: {for (var s = 1; s <= 5; s++) s: (raw['$s'] as num?)?.toInt() ?? 0},
+    );
+  }
+}
+
+/// Backs the worker-targeted reviews screen. The summary numbers come from the
+/// dedicated endpoint — never computed from the fetched page.
+class ReviewController extends ChangeNotifier {
+  ReviewController({ReviewService? service}) : _service = service ?? ReviewService();
+
+  final ReviewService _service;
+
+  List<ReviewItem> reviews = const [];
+  ReviewSummary summary = ReviewSummary.empty;
+  bool isLoading = false;
+  String? errorMessage;
+
+  /// Loads the summary + first page of reviews for [workerId]. Never throws at
+  /// the widget — a failure lands in [errorMessage] (with `Exception:` stripped).
+  Future<void> load(String workerId) async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      final rawSummary = await _service.getWorkerReviewSummary(workerId);
+      final rawReviews = await _service.getWorkerReviews(workerId);
+      summary = ReviewSummary.fromJson(rawSummary);
+      reviews = rawReviews.map(ReviewItem.fromJson).toList();
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      summary = ReviewSummary.empty;
+      reviews = const [];
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
   }
 }
 
@@ -318,45 +603,6 @@ class BookingController extends ChangeNotifier {
           .toList();
       _allBookings = [...localOnly, ...fetched];
 
-      for (final b in fetched) {
-        for (final r in b.parsedReviews) {
-          final exists = MockData.reviews.any((existing) =>
-              existing.workerName == r.workerName &&
-              existing.clientName == r.clientName &&
-              existing.targetWasWorker == r.targetWasWorker &&
-              existing.rating == r.rating &&
-              existing.text == r.text);
-          if (!exists) {
-            MockData.reviews.insert(0, r);
-          }
-        }
-        if (b.workerRatingOfClient != null && b.workerRatingOfClient! > 0) {
-          final clientName = b.clientName.isNotEmpty ? b.clientName : 'Client';
-          final exists = MockData.reviews.any((existing) =>
-              existing.clientName == clientName &&
-              !existing.targetWasWorker &&
-              existing.rating == b.workerRatingOfClient &&
-              existing.text == (b.workerReviewNote ?? ''));
-          if (!exists) {
-            MockData.reviews.insert(
-              0,
-              Review(
-                b.pro.name,
-                b.pro.initials,
-                SL.avatarTeal,
-                b.workerRatingOfClient!,
-                'Recently',
-                b.workerReviewNote ?? '',
-                workerName: b.pro.name,
-                targetWasWorker: false,
-                clientName: clientName,
-              ),
-            );
-          }
-        }
-      }
-
-
       hasLoadedBookings = true;
     } catch (e) {
       errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
@@ -463,15 +709,6 @@ class BookingController extends ChangeNotifier {
       _allBookings.insert(0, newBooking);
       hasLoadedBookings = true;
       _justSubmitted = true;
-
-      // Increment bookings count for matching gig in MockData for live analytics update
-      for (final gig in MockData.mockGigs) {
-        if (gig.title.toLowerCase() == draft.issueType.toLowerCase() ||
-            (draft.pro != null && gig.workerName == draft.pro!.name)) {
-          gig.bookingsCount++;
-          break;
-        }
-      }
 
       return newBooking;
     } catch (e) {
@@ -801,21 +1038,6 @@ class BookingController extends ChangeNotifier {
     if (b.status != BookingStatus.past) {
       b.status = b.reviewed ? BookingStatus.past : BookingStatus.awaitingClientReview;
     }
-    MockData.reviews.insert(
-      0,
-      Review(
-        b.pro.name,
-        b.pro.initials,
-        SL.avatarTeal,
-        rating,
-        'Just now',
-        note,
-        tags: tags,
-        workerName: b.pro.name,
-        targetWasWorker: false,
-        clientName: b.clientName,
-      ),
-    );
     notifyListeners();
     if (b.id.isNotEmpty) {
       final amt = cashReceived > 0 ? cashReceived : (double.tryParse(b.total.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 75);
@@ -832,36 +1054,11 @@ class BookingController extends ChangeNotifier {
       {required int rating, List<String> tags = const [], String? comment}) {
     b.status = BookingStatus.past;
     b.reviewed = true;
-    final cName = b.clientName.isNotEmpty ? b.clientName : 'Client';
-    final cInitials = b.clientInitials.isNotEmpty ? b.clientInitials : 'C';
 
     final idx = _allBookings.indexWhere((item) => (item.id.isNotEmpty && item.id == b.id) || item.ref == b.ref);
     if (idx != -1) {
       _allBookings[idx].status = BookingStatus.past;
       _allBookings[idx].reviewed = true;
-    }
-
-    final newReview = Review(
-      cName,
-      cInitials,
-      SL.avatarOrange,
-      rating,
-      'Just now',
-      comment ?? '',
-      tags: tags,
-      workerName: b.pro.name,
-      targetWasWorker: true,
-      clientName: cName,
-    );
-
-    final existsInMock = MockData.reviews.any((existing) =>
-        existing.workerName == b.pro.name &&
-        existing.clientName == cName &&
-        existing.targetWasWorker == true &&
-        existing.rating == rating &&
-        existing.text == (comment ?? ''));
-    if (!existsInMock) {
-      MockData.reviews.insert(0, newReview);
     }
 
     notifyListeners();

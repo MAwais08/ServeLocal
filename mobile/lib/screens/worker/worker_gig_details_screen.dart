@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
 import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
@@ -33,8 +32,9 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
       final args = ModalRoute.of(context)?.settings.arguments;
       if (args is ServiceGig) {
         _gig = args;
-      } else {
-        _gig = MockData.mockGigs.first;
+        if (_gig!.workerId.isNotEmpty) {
+          context.read<ReviewController>().load(_gig!.workerId);
+        }
       }
       _initialized = true;
     }
@@ -60,7 +60,18 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final gig = _gig ?? MockData.mockGigs.first;
+    if (_gig == null) {
+      return const Scaffold(
+        body: SafeArea(
+          child: SLEmptyState(
+            icon: Icons.help_outline_rounded,
+            title: 'Gig unavailable',
+            subtitle: "We couldn't open this gig — head back and try again.",
+          ),
+        ),
+      );
+    }
+    final gig = _gig!;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -321,12 +332,8 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
 
                       // CLIENT RATINGS & REVIEWS SECTION
                       Builder(builder: (context) {
-                        final proName = Provider.of<SessionState?>(context, listen: false)?.user?.name;
-                        final gigReviews = MockData.reviews.where((r) =>
-                            r.targetWasWorker &&
-                            (r.workerName.toLowerCase() == gig.workerName.toLowerCase() ||
-                             (proName != null && r.workerName.toLowerCase() == proName.toLowerCase()) ||
-                             MockData.reviews.where((x) => x.targetWasWorker).length == 1)).take(2).toList();
+                        final rc = context.watch<ReviewController>();
+                        final gigReviews = rc.reviews;
 
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -334,14 +341,18 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
                             Row(
                               children: [
                                 const Expanded(child: SLSectionLabel('Client Ratings & Reviews')),
-                                Row(
-                                  children: [
-                                    const Icon(Icons.star_rounded, size: 16, color: SL.amber),
-                                    const SizedBox(width: 4),
-                                    Text('${MockData.getWorkerRatingFormatted(gig.workerName, loggedInWorkerName: proName)} ★',
-                                        style: SL.sora(13.5, weight: FontWeight.w800, color: SL.ink)),
-                                  ],
-                                ),
+                                if (rc.summary.total == 0)
+                                  Text('New',
+                                      style: SL.sora(13.5, weight: FontWeight.w800, color: SL.ink))
+                                else
+                                  Row(
+                                    children: [
+                                      const Icon(Icons.star_rounded, size: 16, color: SL.amber),
+                                      const SizedBox(width: 4),
+                                      Text('${rc.summary.avgRating!.toStringAsFixed(1)} ★',
+                                          style: SL.sora(13.5, weight: FontWeight.w800, color: SL.ink)),
+                                    ],
+                                  ),
                               ],
                             ),
                             const SizedBox(height: 10),
@@ -354,10 +365,10 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
                                   for (var i = 0; i < gigReviews.length; i++) ...[
                                     _reviewCard(
                                       clientInitials: gigReviews[i].initials,
-                                      clientName: gigReviews[i].name,
-                                      date: gigReviews[i].when,
+                                      clientName: gigReviews[i].authorName,
+                                      date: gigReviews[i].whenLabel,
                                       rating: gigReviews[i].rating,
-                                      reviewText: gigReviews[i].text,
+                                      reviewText: gigReviews[i].comment,
                                     ),
                                     if (i != gigReviews.length - 1) const SizedBox(height: 10),
                                   ],

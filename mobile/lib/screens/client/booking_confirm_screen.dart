@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -56,12 +55,12 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
 
       if (_slotConflictPattern.hasMatch(message)) {
         final draft = controller.draft;
-        final pro = draft.pro ?? MockData.marcus;
+        final proFirstName = draft.pro?.name.split(' ').first ?? 'The pro';
         final requestedLabel = '${draft.dateLabel} · ${draft.timeLabel}';
         final picked = await showSlotConflictSheet(
           context,
           conflictLabel:
-              'Someone beat you to $requestedLabel. ${pro.name.split(' ').first} has other openings today.',
+              'Someone beat you to $requestedLabel. $proFirstName has other openings today.',
           alternateTimes: _alternateTimesFor(draft.timeLabel),
         );
         if (picked != null) {
@@ -195,7 +194,19 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
   @override
   Widget build(BuildContext context) {
     final draft = context.watch<BookingController>().draft;
-    final pro = draft.pro ?? MockData.marcus;
+    final pro = draft.pro;
+    if (pro == null) {
+      return const Scaffold(
+        backgroundColor: SL.paperBg,
+        body: SafeArea(
+          child: SLEmptyState(
+            icon: Icons.help_outline_rounded,
+            title: 'No pro selected',
+            subtitle: 'Pick a pro before confirming a booking.',
+          ),
+        ),
+      );
+    }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,

@@ -9,7 +9,7 @@ import {
   uploadGovId,
   uploadInsurance,
 } from '../controllers/workers.controller';
-import { listWorkerReviews } from '../controllers/reviews.controller';
+import { listWorkerReviews, listWorkerReviewSummary } from '../controllers/reviews.controller';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -43,3 +43,4 @@ workersRouter.post('/me/id', requireAuth, docUploadMiddleware, asyncHandler(uplo
 workersRouter.post('/me/insurance', requireAuth, docUploadMiddleware, asyncHandler(uploadInsurance));
 workersRouter.get('/profile/:userId', asyncHandler(getWorkerProfile));
 workersRouter.get('/:workerId/reviews', asyncHandler(listWorkerReviews));
+workersRouter.get('/:workerId/reviews/summary', asyncHandler(listWorkerReviewSummary));

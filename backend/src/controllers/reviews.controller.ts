@@ -184,6 +184,32 @@ export async function listWorkerReviews(req: Request, res: Response): Promise<vo
   res.status(200).json({ reviews, page, limit });
 }
 
+export async function listWorkerReviewSummary(req: Request, res: Response): Promise<void> {
+  const { workerId } = req.params;
+
+  // `where` MUST stay identical to listWorkerReviews, or the summary numbers
+  // disagree with the paginated list rendered beneath them.
+  const grouped = await prisma.review.groupBy({
+    by: ['rating'],
+    where: { targetId: workerId, targetWasWorker: true },
+    _count: { _all: true },
+  });
+
+  const distribution: Record<string, number> = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
+  let total = 0;
+  let weightedSum = 0;
+  for (const row of grouped) {
+    const count = row._count._all;
+    distribution[String(row.rating)] = count;
+    total += count;
+    weightedSum += row.rating * count;
+  }
+
+  const avgRating = total === 0 ? null : weightedSum / total;
+
+  res.status(200).json({ avgRating, total, distribution });
+}
+
 export async function listClientReviews(req: Request, res: Response): Promise<void> {
   const { clientId } = req.params;
   const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
