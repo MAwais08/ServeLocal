@@ -97,6 +97,7 @@ Widget _subscriptionHarness(PaymentController p) {
     providers: [
       ChangeNotifierProvider<SessionState>(create: (_) => SessionState()..setRole(UserRole.pro)),
       ChangeNotifierProvider<PaymentController>.value(value: p),
+      ChangeNotifierProvider<BookingController>(create: (_) => BookingController()),
     ],
     child: const MaterialApp(home: SubscriptionScreen()),
   );

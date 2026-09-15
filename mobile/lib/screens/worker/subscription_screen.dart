@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -22,7 +23,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<PaymentController>().load();
+      if (mounted) {
+        context.read<PaymentController>().load();
+        context.read<BookingController>().loadBookings();
+      }
     });
   }
 
@@ -87,6 +91,20 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   Widget build(BuildContext context) {
     final payment = context.watch<PaymentController>();
     final badge = _badge(payment.status);
+    final now = DateTime.now();
+    final bookings = context.watch<BookingController>().bookings;
+    double earningsThisMonth = 0;
+    for (final b in bookings) {
+      final completed = b.status == BookingStatus.past || b.status == BookingStatus.awaitingClientReview;
+      final inMonth = b.scheduledAt != null &&
+          b.scheduledAt!.year == now.year &&
+          b.scheduledAt!.month == now.month;
+      if (!completed || !inMonth) continue;
+      earningsThisMonth += b.cashReceived ??
+          double.tryParse(b.total.replaceAll(RegExp(r'[^\d.]'), '')) ??
+          0;
+    }
+    final subPercent = earningsThisMonth > 0 ? (5 / earningsThisMonth * 100) : 0.0;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -168,9 +186,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  SLBanner("this month — your subscription costs just 0.4% of that.",
-                      bold: r"You've earned $1,240", icon: Icons.trending_up_rounded),
-                  const SizedBox(height: 20),
+                  if (earningsThisMonth > 0)
+                    SLBanner(
+                        "this month — your subscription costs just ${subPercent.toStringAsFixed(1)}% of that.",
+                        bold: "You've earned \$${earningsThisMonth.toStringAsFixed(0)}",
+                        icon: Icons.trending_up_rounded),
+                  if (earningsThisMonth > 0) const SizedBox(height: 20),
                   const SLSectionLabel('Payment method'),
                   const SizedBox(height: 10),
                   SLCard(

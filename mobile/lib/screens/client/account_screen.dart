@@ -23,6 +23,7 @@ class AccountScreen extends StatelessWidget {
     final name = session.user?.name ?? 'Jenna Torres';
     final email = session.user?.email ?? 'jenna.torres@email.com';
     final bookingsCount = context.watch<BookingController>().bookings.length;
+    final pastOrdersCount = context.watch<BookingController>().pastBookings.length;
     final favCount = context.watch<CatalogController>().favouritesCount;
     final addressCount = context.watch<AddressController>().addresses.length;
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -181,8 +182,8 @@ class AccountScreen extends StatelessWidget {
                         clipBehavior: Clip.antiAlias,
                         child: Column(
                           children: [
-                            _row(context, Icons.receipt_long_outlined, 'Past Orders', '11',
-                                Routes.bookings),
+                            _row(context, Icons.receipt_long_outlined, 'Past Orders',
+                                '$pastOrdersCount', Routes.bookings),
                             _row(context, Icons.favorite_border_rounded, 'Favourite Workers',
                                 '$favCount', Routes.favourites),
                             _row(context, Icons.description_outlined, 'My Job Posts',

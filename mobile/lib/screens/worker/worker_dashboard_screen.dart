@@ -26,6 +26,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<BookingController>().loadBookings();
+      context.read<JobController>().loadJobBoard();
       final id = context.read<SessionState>().user?.id;
       if (id != null && id.isNotEmpty) context.read<ReviewController>().load(id);
     });
@@ -62,6 +63,20 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     final controller = context.watch<BookingController>();
     final requestCount = controller.requestCount;
     final confirmed = controller.confirmed;
+    final now = DateTime.now();
+    final completedThisMonth = controller.bookings.where((b) =>
+        (b.status == BookingStatus.past || b.status == BookingStatus.awaitingClientReview) &&
+        b.scheduledAt != null &&
+        b.scheduledAt!.year == now.year &&
+        b.scheduledAt!.month == now.month);
+    double earningsThisMonth = 0;
+    for (final b in completedThisMonth) {
+      earningsThisMonth += b.cashReceived ??
+          double.tryParse(b.total.replaceAll(RegExp(r'[^\d.]'), '')) ??
+          0;
+    }
+    final jobsDoneThisMonth = completedThisMonth.length;
+    final openJobs = context.watch<JobController>().boardJobs.length;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -79,10 +94,12 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shadow: SL.floatShadow,
                       child: Row(
-                        children: const [
-                          SLStatCell(r'$1,240', 'This month', valueColor: SL.teal),
-                          SLStatCell('8', 'Jobs done'),
-                          SLStatCell('100%', 'Cash kept', valueColor: SL.green, divider: false),
+                        children: [
+                          SLStatCell('\$${earningsThisMonth.toStringAsFixed(0)}', 'This month',
+                              valueColor: SL.teal),
+                          SLStatCell('$jobsDoneThisMonth', 'Jobs done'),
+                          const SLStatCell('100%', 'Cash kept',
+                              valueColor: SL.green, divider: false),
                         ],
                       ),
                     ),
@@ -122,7 +139,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                       const SizedBox(height: 18),
                       _earningsChart(context),
                       const SizedBox(height: 14),
-                      _jobBoardCard(context),
+                      _jobBoardCard(context, openJobs),
                       const SizedBox(height: 18),
                       Text('Quick actions', style: SL.sora(16)),
                       const SizedBox(height: 11),
@@ -425,7 +442,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     );
   }
 
-  Widget _jobBoardCard(BuildContext context) {
+  Widget _jobBoardCard(BuildContext context, int openJobs) {
     return GestureDetector(
       onTap: () => Navigator.pushNamed(context, Routes.jobBoard),
       child: Container(
@@ -449,7 +466,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                 children: [
                   Text('Job Board',
                       style: SL.manrope(14, weight: FontWeight.w800, color: Colors.white)),
-                  Text('12 open jobs near you — send offers',
+                  Text('$openJobs open job${openJobs == 1 ? '' : 's'} near you — send offers',
                       style:
                           SL.manrope(12, color: Colors.white.withValues(alpha: .7))),
                 ],
@@ -459,7 +476,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration:
                   BoxDecoration(color: SL.teal, borderRadius: BorderRadius.circular(99)),
-              child: Text('12 new',
+              child: Text('$openJobs new',
                   style: SL.manrope(11, weight: FontWeight.w800, color: Colors.white)),
             ),
           ],

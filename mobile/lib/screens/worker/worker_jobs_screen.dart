@@ -94,7 +94,6 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
         if (parsed != null) totalEarnings += parsed;
       }
     }
-    if (totalEarnings == 0) totalEarnings = 215; // Realistic baseline demo value
 
     if (bookingCtrl.hasLoadedBookings) {
       if (_lastCompletedCount != -1 && completedBookings.length > _lastCompletedCount) {

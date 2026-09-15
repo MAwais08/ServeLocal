@@ -23,6 +23,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<VerificationController>().loadFromServer();
+      context.read<PaymentController>().load();
       final id = context.read<SessionState>().user?.id;
       if (id != null && id.isNotEmpty) context.read<ReviewController>().load(id);
     });
@@ -45,6 +46,14 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
       VerificationStatus.pending => ('Pending', SL.amber),
       VerificationStatus.verified => ('✓ Verified', SL.teal),
       VerificationStatus.rejected => ('Rejected', SL.red),
+    };
+    final subStatus = context.watch<PaymentController>().status;
+    final (subBadge, subColor) = switch (subStatus) {
+      SubscriptionStatus.inactive => ('Inactive', SL.hint),
+      SubscriptionStatus.trialing => ('Trial', SL.teal),
+      SubscriptionStatus.active => ('Active', SL.green),
+      SubscriptionStatus.pastDue => ('Past due', SL.amber),
+      SubscriptionStatus.canceled => ('Canceled', SL.red),
     };
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -159,8 +168,8 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                                 null, Routes.reviews,
                                 arguments: {'workerId': user?.id ?? ''}),
                             _row(context, Icons.credit_card_rounded, 'Subscription',
-                                'Active', Routes.subscription,
-                                badgeColor: SL.green),
+                                subBadge, Routes.subscription,
+                                badgeColor: subColor),
                             _row(context, Icons.verified_user_outlined,
                                 'Verification Status', verifyBadge, Routes.verification,
                                 badgeColor: verifyColor),
