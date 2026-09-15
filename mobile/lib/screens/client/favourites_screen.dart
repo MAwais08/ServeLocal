@@ -107,16 +107,27 @@ class _FavCard extends StatelessWidget {
                           style: SL.manrope(11.5, color: SL.muted),
                           overflow: TextOverflow.ellipsis),
                     ),
-                    const Icon(Icons.star_rounded, size: 11, color: SL.gold),
-                    Text.rich(
-                      TextSpan(children: [
-                        TextSpan(
-                            text: pro.rating,
-                            style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.label)),
-                        TextSpan(text: ' (${pro.reviews})'),
-                      ]),
-                      style: SL.manrope(11.5, color: SL.muted),
-                    ),
+                    Builder(builder: (context) {
+                      final revCount = int.tryParse(pro.reviews.split(' ').first) ?? 0;
+                      if (revCount == 0) {
+                        return Text('New', style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.muted));
+                      }
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.star_rounded, size: 11, color: SL.gold),
+                          Text.rich(
+                            TextSpan(children: [
+                              TextSpan(
+                                  text: pro.rating,
+                                  style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.label)),
+                              TextSpan(text: ' (${pro.reviews})'),
+                            ]),
+                            style: SL.manrope(11.5, color: SL.muted),
+                          ),
+                        ],
+                      );
+                    }),
                   ],
                 ),
                 const SizedBox(height: 3),

@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
@@ -166,4 +167,57 @@ export async function updateCurrentUser(req: AuthenticatedRequest, res: Response
     verificationStatus: !client ? (updatedAccount as any).verificationStatus : undefined,
     trade: !client ? (updatedAccount as any).trade : undefined,
   });
+}
+
+// min(8) mirrors the mobile-side Validators.password rule (lib/utils/validators.dart)
+// so a password the app already accepted client-side never bounces here.
+const changePasswordSchema = z.object({
+  currentPassword: z.string(),
+  newPassword: z.string().min(8),
+});
+
+export async function changePassword(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const userId = req.user?.userId;
+  const role = req.user?.role;
+  if (!userId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const parseResult = changePasswordSchema.safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(400).json({ error: parseResult.error.flatten().fieldErrors });
+    return;
+  }
+
+  const { currentPassword, newPassword } = parseResult.data;
+
+  // Client and Worker are separate tables with no shared parent — pick the one
+  // the JWT's role points at, same branching shape as getCurrentUser above.
+  const account =
+    role === 'WORKER'
+      ? await prisma.worker.findUnique({ where: { id: userId } })
+      : await prisma.client.findUnique({ where: { id: userId } });
+
+  if (!account) {
+    res.status(404).json({ error: 'User not found' });
+    return;
+  }
+
+  const currentMatches = await bcrypt.compare(currentPassword, account.passwordHash);
+  if (!currentMatches) {
+    // An auth failure, not a validation error — the request was well-formed.
+    res.status(401).json({ error: 'Current password is incorrect' });
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  if (role === 'WORKER') {
+    await prisma.worker.update({ where: { id: userId }, data: { passwordHash } });
+  } else {
+    await prisma.client.update({ where: { id: userId }, data: { passwordHash } });
+  }
+
+  // No body — never echo a credential (or its hash) back to the caller.
+  res.status(200).end();
 }

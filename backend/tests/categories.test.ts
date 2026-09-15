@@ -92,3 +92,11 @@ describe('GET /api/categories — worker count reflects only discoverable worker
     expect(cat.activeWorkerCount).toBe(2);
   });
 });
+
+// File-scoped teardown: this file has several top-level `describe` blocks, so the
+// disconnect lives here rather than inside one of them — it must close the
+// PrismaClient this file's isolated module registry created once every test in
+// the file has run, or its Neon connection pool leaks for the rest of the suite.
+afterAll(async () => {
+  await prisma.$disconnect();
+});

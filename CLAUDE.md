@@ -27,6 +27,7 @@ npm install          # first-time setup
 npm run dev           # start dev server (ts-node + nodemon), reads backend/.env
 npm test              # run the full Jest suite (requires backend/.env with a real DATABASE_URL — tests hit the real Neon Postgres database, not a mock)
 npx jest tests/auth.test.ts   # run a single test file
+npx tsc --noEmit        # type-check without building (fast sanity check before a full test run)
 npm run build          # tsc compile to dist/
 npx prisma migrate dev --name <name>   # add a new migration after editing prisma/schema.prisma
 npx prisma studio       # browse the database
@@ -150,5 +151,7 @@ Known, currently-accepted gaps on the mobile side (verified against the current 
 ## Non-Project Directories
 
 `.remember/`, `.playwright-mcp/`, and `.superpowers/` are tooling-generated (session memory, browser-testing artifacts, and subagent-driven-development scratch — task briefs, implementer reports, review diffs, and a progress ledger — respectively). None are project source; ignore them when exploring the repository. `.remember/` and `.playwright-mcp/` are gitignored at the repo root; `.superpowers/sdd/` self-ignores via its own `.gitignore`.
+
+`.worktrees/` (gitignored) holds leftover `git worktree` checkouts from past implementation plans (`backend-foundation`, `marketplace-core`, `worker-operations-reviews`, `worker-subscription`, `admin-worker-verification`), each a full clone with its own `node_modules/`. They're stale snapshots frozen at merge time, not current source — don't read code from inside `.worktrees/` and don't assume its contents match `main`.
 
 `Design/*.html` are large bundled prototypes (~650KB–1MB each). Don't grep them for structure — the markup is JS-bundled, so a grep for CSS variables or screen containers returns nothing useful. Serve the folder and inspect in a browser instead (a `design-app` config already exists in `.claude/launch.json`, serving `Design/` on port 5500).

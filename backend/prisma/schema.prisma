@@ -1,6 +1,12 @@
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // DATABASE_URL is Neon's pooled (PgBouncer) endpoint — required so the app's
+  // and test suite's many short-lived PrismaClient instances share a server-side
+  // pool instead of each opening (and often leaking) their own. `prisma migrate`
+  // does DDL + advisory locks that pooling can't support, so it uses the direct
+  // connection below instead.
+  directUrl = env("DIRECT_URL")
 }
 
 generator client {

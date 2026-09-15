@@ -59,7 +59,7 @@ describe('GET /api/admin/workers/verifications', () => {
     expect(found.user.email).toBe(workerEmail);
     expect(found.category.name).toBe('Plumbing');
     expect(response.body.counts).toBeDefined();
-  }, 15000);
+  });
 
   it('filters by status', async () => {
     const adminToken = await createAdminAndToken();
@@ -124,7 +124,7 @@ describe('POST /api/admin/workers/:userId/approve', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.verificationStatus).toBe('APPROVED');
-  }, 15000);
+  });
 
   it('returns 404 for a userId with no worker profile', async () => {
     const adminToken = await createAdminAndToken();
@@ -180,7 +180,7 @@ describe('POST /api/admin/workers/:userId/reject', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.verificationStatus).toBe('REJECTED');
-  }, 15000);
+  });
 
   it('returns 404 for a userId with no worker profile', async () => {
     const adminToken = await createAdminAndToken();
@@ -365,7 +365,7 @@ describe('GET /api/admin/users/workers', () => {
     expect(found.workerProfile.subscriptionStatus).toBe('INACTIVE');
     expect(found.jobCount).toBe(0);
     expect(found.suspended).toBe(false);
-  }, 15000);
+  });
 
   it('filters workers by subscription status', async () => {
     const adminToken = await createAdminAndToken();
@@ -392,7 +392,7 @@ describe('GET /api/admin/users/workers', () => {
     expect(response.status).toBe(200);
     const names = response.body.workers.map((w: { fullName: string }) => w.fullName);
     expect(names).toContain('Active Sub Worker');
-  }, 15000);
+  });
 
   it('filters workers by suspended=true', async () => {
     const adminToken = await createAdminAndToken();
@@ -889,7 +889,7 @@ describe('GET /api/admin/revenue/summary', () => {
     expect(after.body.activeSubscribers).toBe(before.body.activeSubscribers + 1);
     expect(after.body.mrr).toBe(before.body.mrr + after.body.arpu);
     expect(after.body.totalWorkers).toBe(before.body.totalWorkers + 1);
-  }, 15000);
+  });
 
   it('counts a trialing worker with a currentPeriodEnd within 7 days as expiring this week', async () => {
     const adminToken = await createAdminAndToken();
@@ -921,7 +921,7 @@ describe('GET /api/admin/revenue/summary', () => {
     expect(after.status).toBe(200);
     expect(after.body.trialingSubscribers).toBe(before.body.trialingSubscribers + 1);
     expect(after.body.trialsExpiringThisWeek).toBe(before.body.trialsExpiringThisWeek + 1);
-  }, 15000);
+  });
 
   it('does not count a trialing worker expiring in 30 days as expiring this week', async () => {
     const adminToken = await createAdminAndToken();
@@ -953,7 +953,7 @@ describe('GET /api/admin/revenue/summary', () => {
     expect(after.status).toBe(200);
     expect(after.body.trialingSubscribers).toBe(before.body.trialingSubscribers + 1);
     expect(after.body.trialsExpiringThisWeek).toBe(before.body.trialsExpiringThisWeek);
-  }, 15000);
+  });
 
   it('rejects a non-admin user with 403', async () => {
     const signup = await request(app).post('/api/auth/signup').send({
@@ -1029,7 +1029,7 @@ describe('GET /api/admin/revenue/monthly', () => {
     const jan2020 = response.body.months.find((m: { month: string }) => m.month === '2020-01');
     expect(jan2020).toBeDefined();
     expect(jan2020.revenue).toBe(10);
-  }, 15000);
+  });
 
   it('excludes failed invoices from monthly totals', async () => {
     const adminToken = await createAdminAndToken();
@@ -1062,7 +1062,7 @@ describe('GET /api/admin/revenue/monthly', () => {
     expect(response.status).toBe(200);
     const feb2020 = response.body.months.find((m: { month: string }) => m.month === '2020-02');
     expect(feb2020).toBeUndefined();
-  }, 15000);
+  });
 
   it('rejects a non-admin user with 403', async () => {
     const signup = await request(app).post('/api/auth/signup').send({
@@ -1133,7 +1133,7 @@ describe('GET /api/admin/revenue/transactions', () => {
     expect(found.workerProfile.trade).toBe('Master Plumber');
     expect(Number(found.amount)).toBe(5);
     expect(found.status).toBe('PAID');
-  }, 15000);
+  });
 
   it('filters transactions by status', async () => {
     const adminToken = await createAdminAndToken();
@@ -1168,7 +1168,7 @@ describe('GET /api/admin/revenue/transactions', () => {
     );
     expect(names).toContain('Revenue Failed Transaction Worker');
     expect(response.body.transactions.every((t: { status: string }) => t.status === 'FAILED')).toBe(true);
-  }, 15000);
+  });
 
   it('rejects a non-admin user with 403', async () => {
     const signup = await request(app).post('/api/auth/signup').send({

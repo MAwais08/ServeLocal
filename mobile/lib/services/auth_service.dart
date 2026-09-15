@@ -198,6 +198,23 @@ class AuthService {
     } catch (_) {}
   }
 
+  /// Rotates the signed-in account's password. Deliberately does not swallow
+  /// errors — the caller needs the [ApiException] (a 401 means the supplied
+  /// current password was wrong, which the UI surfaces on that field).
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final token = await _storage.getToken();
+    if (token != null && token.isNotEmpty) {
+      _api.setToken(token);
+    }
+    await _api.post('/users/me/password', {
+      'currentPassword': currentPassword,
+      'newPassword': newPassword,
+    });
+  }
+
   Future<void> attachVerifiedPhone({required String phone, String? firebaseIdToken, String? otpCode}) async {
     final token = await _storage.getToken();
     if (token != null && token.isNotEmpty) {

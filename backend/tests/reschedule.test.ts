@@ -58,6 +58,10 @@ describe('Reschedule Booking Flow', () => {
     await prisma.client.deleteMany({ where: { email: clientEmail } });
   });
 
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
   it('allows worker to propose a new time on a PENDING booking, and client to accept', async () => {
     const { client, clientToken, worker, workerToken } = await setupUsers();
 

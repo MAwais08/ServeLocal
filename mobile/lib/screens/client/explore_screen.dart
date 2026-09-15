@@ -155,6 +155,50 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
+  Widget _resultsSection(BuildContext context) {
+    final gigCtrl = context.watch<GigController>();
+    if (gigCtrl.isLoading && !gigCtrl.hasLoadedBrowseGigs) {
+      return _gigsSkeletons();
+    }
+    // Materialised once per build so the tap handlers below close over a
+    // plain list, never the getter itself — those closures run after build
+    // finishes, and _gigsResults calls context.watch(), which is illegal
+    // outside build (this used to throw and silently swallow every tap).
+    final results = _gigsResults;
+    if (results.isEmpty) return _empty();
+    return RefreshIndicator(
+      color: SL.teal,
+      onRefresh: () => context.read<GigController>().loadBrowseGigs(),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(22, 10, 22, 110),
+        children: [
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text:
+                      '${results.length} service gig${results.length == 1 ? '' : 's'}',
+                  style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.ink),
+                ),
+                const TextSpan(text: ' available near you'),
+              ],
+            ),
+            style: SL.manrope(12.5, color: SL.muted),
+          ),
+          const SizedBox(height: 10),
+          for (var i = 0; i < results.length; i++) ...[
+            _GigCard(
+              gig: results[i],
+              onTapDetail: () => showGigDetailSheet(context, results[i]),
+              animationIndex: i,
+            ),
+            const SizedBox(height: 14),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -167,63 +211,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               children: [
                 _header(context),
                 Expanded(
-                  child:
-                      context.watch<GigController>().isLoading &&
-                          !context.watch<GigController>().hasLoadedBrowseGigs
-                      ? _gigsSkeletons()
-                      : (_gigsResults.isEmpty
-                            ? _empty()
-                            : RefreshIndicator(
-                                color: SL.teal,
-                                onRefresh: () => context
-                                    .read<GigController>()
-                                    .loadBrowseGigs(),
-                                child: ListView(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    22,
-                                    10,
-                                    22,
-                                    110,
-                                  ),
-                                  children: [
-                                    Text.rich(
-                                      TextSpan(
-                                        children: [
-                                          TextSpan(
-                                            text:
-                                                '${_gigsResults.length} service gig${_gigsResults.length == 1 ? '' : 's'}',
-                                            style: SL.manrope(
-                                              12.5,
-                                              weight: FontWeight.w800,
-                                              color: SL.ink,
-                                            ),
-                                          ),
-                                          const TextSpan(
-                                            text: ' available near you',
-                                          ),
-                                        ],
-                                      ),
-                                      style: SL.manrope(12.5, color: SL.muted),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    for (
-                                      var i = 0;
-                                      i < _gigsResults.length;
-                                      i++
-                                    ) ...[
-                                      _GigCard(
-                                        gig: _gigsResults[i],
-                                        onTapDetail: () => showGigDetailSheet(
-                                          context,
-                                          _gigsResults[i],
-                                        ),
-                                        animationIndex: i,
-                                      ),
-                                      const SizedBox(height: 14),
-                                    ],
-                                  ],
-                                ),
-                              )),
+                  child: _resultsSection(context),
                 ),
               ],
             ),

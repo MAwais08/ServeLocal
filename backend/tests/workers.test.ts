@@ -355,7 +355,7 @@ describe('GET /api/workers/search', () => {
       await prisma.client.deleteMany({ where: { email: { in: [inactiveEmail, pastDueEmail, cancelledEmail] } } });
       await prisma.worker.deleteMany({ where: { email: { in: [inactiveEmail, pastDueEmail, cancelledEmail] } } });
     }
-  }, 15000);
+  });
 
   it('includes workers whose subscription is trialing or active', async () => {
     const trialingEmail = 'trialing-worker@example.com';
@@ -404,7 +404,7 @@ describe('GET /api/workers/search', () => {
       await prisma.client.deleteMany({ where: { email: { in: [trialingEmail, activeEmail] } } });
       await prisma.worker.deleteMany({ where: { email: { in: [trialingEmail, activeEmail] } } });
     }
-  }, 15000);
+  });
 
   it('excludes a suspended worker from search results even with an active subscription', async () => {
     const suspendedEmail = 'suspended-active-worker@example.com';
@@ -435,7 +435,7 @@ describe('GET /api/workers/search', () => {
       await prisma.client.deleteMany({ where: { email: suspendedEmail } });
       await prisma.worker.deleteMany({ where: { email: suspendedEmail } });
     }
-  }, 15000);
+  });
 });
 
 describe('Worker profile aggregate rating', () => {

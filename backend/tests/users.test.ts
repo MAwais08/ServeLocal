@@ -1,4 +1,5 @@
 import request from 'supertest';
+import bcrypt from 'bcryptjs';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
 import * as firebaseLib from '../src/lib/firebase';
@@ -262,5 +263,131 @@ describe('PATCH /api/users/me with firebaseIdToken', () => {
     } finally {
       await prisma.otpCode.deleteMany({ where: { phone: '+15555550077' } });
     }
+  });
+});
+
+describe('POST /api/users/me/password', () => {
+  const clientEmail = 'pw-change-client@example.com';
+  const workerEmail = 'pw-change-worker@example.com';
+  const clientPhone = '+15555550211';
+  const workerPhone = '+15555550212';
+  const originalPassword = 'originalPass123';
+  const newPassword = 'brandNewPass456';
+
+  afterEach(async () => {
+    await prisma.client.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+    await prisma.worker.deleteMany({ where: { email: { in: [clientEmail, workerEmail] } } });
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  async function signUp(role: 'CLIENT' | 'WORKER'): Promise<string> {
+    const res = await request(app).post('/api/auth/signup').send({
+      email: role === 'WORKER' ? workerEmail : clientEmail,
+      password: originalPassword,
+      fullName: role === 'WORKER' ? 'PW Worker' : 'PW Client',
+      phone: role === 'WORKER' ? workerPhone : clientPhone,
+      role,
+    });
+    expect(res.status).toBe(201);
+    return res.body.token as string;
+  }
+
+  function login(role: 'CLIENT' | 'WORKER', password: string) {
+    return request(app).post('/api/auth/login').send({
+      email: role === 'WORKER' ? workerEmail : clientEmail,
+      password,
+      role,
+    });
+  }
+
+  it('changes the password for a client; the new password then authenticates and the old one does not', async () => {
+    const token = await signUp('CLIENT');
+
+    const res = await request(app)
+      .post('/api/users/me/password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: originalPassword, newPassword });
+
+    expect(res.status).toBe(200);
+    expect(res.body.passwordHash).toBeUndefined();
+    expect(res.body.token).toBeUndefined();
+
+    expect((await login('CLIENT', newPassword)).status).toBe(200);
+    expect((await login('CLIENT', originalPassword)).status).toBe(401);
+  });
+
+  it('rejects a wrong current password with 401 and leaves the stored password unchanged', async () => {
+    const token = await signUp('CLIENT');
+
+    const res = await request(app)
+      .post('/api/users/me/password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: 'notMyPassword999', newPassword });
+
+    expect(res.status).toBe(401);
+
+    expect((await login('CLIENT', originalPassword)).status).toBe(200);
+    expect((await login('CLIENT', newPassword)).status).toBe(401);
+  });
+
+  it('rejects a new password shorter than 8 characters with 400 and changes nothing', async () => {
+    const token = await signUp('CLIENT');
+
+    const res = await request(app)
+      .post('/api/users/me/password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: originalPassword, newPassword: 'short7!' });
+
+    expect(res.status).toBe(400);
+    expect((await login('CLIENT', originalPassword)).status).toBe(200);
+  });
+
+  it('rejects an unauthenticated request with 401', async () => {
+    const res = await request(app)
+      .post('/api/users/me/password')
+      .send({ currentPassword: originalPassword, newPassword });
+
+    expect(res.status).toBe(401);
+  });
+
+  it('updates only the Worker row for a worker-role token', async () => {
+    const token = await signUp('WORKER');
+
+    const res = await request(app)
+      .post('/api/users/me/password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: originalPassword, newPassword });
+
+    expect(res.status).toBe(200);
+
+    // The worker's own row now holds the new hash...
+    const workerRow = await prisma.worker.findUnique({ where: { email: workerEmail } });
+    expect(workerRow).not.toBeNull();
+    expect(await bcrypt.compare(newPassword, workerRow!.passwordHash)).toBe(true);
+    expect(await bcrypt.compare(originalPassword, workerRow!.passwordHash)).toBe(false);
+    // ...and no Client row was created or touched under that email.
+    expect(await prisma.client.findUnique({ where: { email: workerEmail } })).toBeNull();
+  });
+
+  it('updates only the Client row for a client-role token', async () => {
+    const token = await signUp('CLIENT');
+
+    const res = await request(app)
+      .post('/api/users/me/password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: originalPassword, newPassword });
+
+    expect(res.status).toBe(200);
+
+    // The client's own row now holds the new hash...
+    const clientRow = await prisma.client.findUnique({ where: { email: clientEmail } });
+    expect(clientRow).not.toBeNull();
+    expect(await bcrypt.compare(newPassword, clientRow!.passwordHash)).toBe(true);
+    expect(await bcrypt.compare(originalPassword, clientRow!.passwordHash)).toBe(false);
+    // ...and no Worker row was created or touched under that email.
+    expect(await prisma.worker.findUnique({ where: { email: clientEmail } })).toBeNull();
   });
 });

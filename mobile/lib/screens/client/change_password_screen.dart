@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../services/api_client.dart';
+import '../../services/auth_service.dart';
+import '../../theme.dart';
 import '../../utils/validators.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sl_text_field.dart';
 
-/// Settings → Change password. A real, validated form (mock backend — there's
-/// no server to actually rotate a credential against, matching the rest of
-/// this app's frontend-only scope).
+/// Settings → Change password. A validated form wired to
+/// `POST /api/users/me/password`: the server re-checks the current password
+/// (a 401 surfaces inline on that field) before rotating the credential.
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
 
@@ -21,6 +24,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _next = TextEditingController();
   final _confirm = TextEditingController();
   bool _busy = false;
+  String? _currentPwError;
 
   @override
   void dispose() {
@@ -33,12 +37,34 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    setState(() => _busy = true);
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    if (!mounted) return;
-    setState(() => _busy = false);
-    slSnack(context, 'Password updated');
-    Navigator.maybePop(context);
+    setState(() {
+      _busy = true;
+      _currentPwError = null;
+    });
+    try {
+      await AuthService().changePassword(
+        currentPassword: _current.text,
+        newPassword: _next.text,
+      );
+      if (!mounted) return;
+      setState(() => _busy = false);
+      slSnack(context, 'Password updated');
+      Navigator.maybePop(context);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        if (e.statusCode == 401) _currentPwError = 'Current password is incorrect';
+      });
+      if (e.statusCode != 401) {
+        slSnack(context, e.message, icon: Icons.error_outline);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      slSnack(context, 'Could not update password. Please try again.',
+          icon: Icons.error_outline);
+    }
   }
 
   @override
@@ -61,12 +87,27 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       hint: 'Your current password',
                       obscure: true,
                       validator: Validators.password,
+                      hasError: _currentPwError != null,
+                      onChanged: (_) {
+                        if (_currentPwError != null) {
+                          setState(() => _currentPwError = null);
+                        }
+                      },
                     ),
+                    if (_currentPwError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 7, left: 4),
+                        child: Text(
+                          _currentPwError!,
+                          style: SL.manrope(11.5,
+                              weight: FontWeight.w600, color: SL.red),
+                        ),
+                      ),
                     const SizedBox(height: 14),
                     const SLFieldLabel('New password'),
                     SLTextField(
                       controller: _next,
-                      hint: 'At least 6 characters',
+                      hint: 'At least 8 characters',
                       obscure: true,
                       validator: Validators.password,
                     ),

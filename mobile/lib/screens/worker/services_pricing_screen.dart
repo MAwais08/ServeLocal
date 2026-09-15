@@ -28,6 +28,8 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
       if (mounted) {
         context.read<GigController>().loadMyGigs();
         context.read<BookingController>().loadBookings();
+        final id = context.read<SessionState>().user?.id;
+        if (id != null && id.isNotEmpty) context.read<ReviewController>().load(id);
       }
     });
   }
@@ -37,6 +39,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
     final gigCtrl = context.watch<GigController>();
     final bookingCtl = context.watch<BookingController>();
     final myGigs = gigCtrl.myGigs;
+    final reviewSummary = context.watch<ReviewController>().summary;
 
     final allBookings = bookingCtl.bookings;
     final totalBookings = allBookings.length;
@@ -49,7 +52,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
             Column(
               children: [
                 // Top Header matching Design 1a Phone A1
-                _buildHeader(context, myGigs, totalBookings),
+                _buildHeader(context, myGigs, totalBookings, reviewSummary),
 
                 // Main Storefront Gigs Grid / List
                 Expanded(
@@ -68,7 +71,8 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
   }
 
   // --- HEADER WITH METRICS & HERO CREATE GIG CTA (DESIGN 1A PHONE A1) ---
-  Widget _buildHeader(BuildContext context, List<ServiceGig> myGigs, int totalBookings) {
+  Widget _buildHeader(BuildContext context, List<ServiceGig> myGigs, int totalBookings,
+      ReviewSummary reviewSummary) {
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
@@ -142,7 +146,9 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                           child: Column(
                             children: [
                               Text(
-                                '4.8★',
+                                reviewSummary.total > 0
+                                    ? '${reviewSummary.avgRating!.toStringAsFixed(1)}★'
+                                    : 'New',
                                 style: SL.sora(16, weight: FontWeight.w800, color: Colors.white),
                               ),
                               const SizedBox(height: 2),
@@ -421,8 +427,12 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  '★ ${gig.workerRating} (${gig.reviewCount > 0 ? gig.reviewCount : 61})',
-                  style: SL.manrope(11, weight: FontWeight.w700, color: SL.navy),
+                  gig.reviewCount > 0
+                      ? '★ ${gig.workerRating.toStringAsFixed(1)} (${gig.reviewCount})'
+                      : 'New',
+                  style: SL.manrope(11,
+                      weight: FontWeight.w700,
+                      color: gig.reviewCount > 0 ? SL.navy : SL.muted),
                 ),
               ],
             ),

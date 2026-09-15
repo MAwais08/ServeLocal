@@ -37,8 +37,10 @@ class _FakeGigService extends GigService {
 Widget _buildTestWidget() {
   return MultiProvider(
     providers: [
+      ChangeNotifierProvider(create: (_) => SessionState()),
       ChangeNotifierProvider(create: (_) => BookingController()),
       ChangeNotifierProvider(create: (_) => GigController(gigService: _FakeGigService())),
+      ChangeNotifierProvider(create: (_) => ReviewController()),
     ],
     child: const MaterialApp(home: ServicesPricingScreen()),
   );

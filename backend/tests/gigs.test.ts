@@ -83,6 +83,11 @@ describe('Worker Gig API Endpoints (/api/gigs)', () => {
     await prisma.gig.deleteMany({ where: { categoryId } });
     await prisma.worker.deleteMany({ where: { id: { in: [verifiedWorkerId, unverifiedWorkerId] } } });
     await prisma.category.deleteMany({ where: { id: { in: [categoryId, hiddenCategoryId] } } });
+    // Close this file's PrismaClient last, after all fixture cleanup — the disconnect
+    // sits inside this hook (rather than a second `afterAll`) so it is guaranteed to
+    // run after the deleteMany calls above; otherwise this file's Neon connection
+    // pool leaks for the remainder of the suite.
+    await prisma.$disconnect();
   });
 
   describe('POST /api/gigs (Create Gig)', () => {
