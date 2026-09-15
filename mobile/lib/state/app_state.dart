@@ -413,8 +413,11 @@ class ReviewItem {
   final String comment;
   final List<String> tags;
 
-  factory ReviewItem.fromJson(Map<String, dynamic> json) {
-    final author = (json['author'] as Map?)?.cast<String, dynamic>() ?? const {};
+  /// [authorKey] is `'author'` for a row from `GET /workers/:id/reviews`
+  /// (client reviewed the worker) or `'worker'` for a row from
+  /// `GET /clients/:id/reviews` (worker reviewed the client).
+  factory ReviewItem.fromJson(Map<String, dynamic> json, {String authorKey = 'author'}) {
+    final author = (json[authorKey] as Map?)?.cast<String, dynamic>() ?? const {};
     final rawName = (author['fullName'] as String?)?.trim() ?? '';
     final name = rawName.isEmpty ? 'Client' : rawName;
     final id = json['id'] as String? ?? '';
@@ -478,6 +481,43 @@ class ReviewController extends ChangeNotifier {
       final rawReviews = await _service.getWorkerReviews(workerId);
       summary = ReviewSummary.fromJson(rawSummary);
       reviews = rawReviews.map(ReviewItem.fromJson).toList();
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      summary = ReviewSummary.empty;
+      reviews = const [];
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+}
+
+/// Backs the client-targeted "reviews about me" screen — the reviews workers
+/// have left about a client after completed jobs. Kept separate from
+/// [ReviewController] (rather than reused with a flag) so a client viewing
+/// their own reviews and a worker profile's reviews don't clobber each
+/// other's state if both are ever on screen in the same session.
+class ClientReviewController extends ChangeNotifier {
+  ClientReviewController({ReviewService? service}) : _service = service ?? ReviewService();
+
+  final ReviewService _service;
+
+  List<ReviewItem> reviews = const [];
+  ReviewSummary summary = ReviewSummary.empty;
+  bool isLoading = false;
+  String? errorMessage;
+
+  /// Loads the summary + first page of reviews left about [clientId] by
+  /// workers. Never throws at the widget — a failure lands in [errorMessage].
+  Future<void> load(String clientId) async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      final rawSummary = await _service.getClientReviewSummary(clientId);
+      final rawReviews = await _service.getClientReviews(clientId);
+      summary = ReviewSummary.fromJson(rawSummary);
+      reviews = rawReviews.map((json) => ReviewItem.fromJson(json, authorKey: 'worker')).toList();
     } catch (e) {
       errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
       summary = ReviewSummary.empty;

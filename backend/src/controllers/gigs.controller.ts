@@ -147,7 +147,31 @@ export async function listGigs(req: AuthenticatedRequest, res: Response): Promis
     prisma.gig.count({ where: whereClause }),
   ]);
 
-  res.status(200).json({ gigs, total, page: pageNum, limit: limitNum });
+  const gigWorkerIds = [...new Set(gigs.map((g) => g.workerId))];
+  const ratingGroups =
+    gigWorkerIds.length > 0
+      ? await prisma.review.groupBy({
+          by: ['targetId'],
+          where: { targetId: { in: gigWorkerIds }, targetWasWorker: true },
+          _avg: { rating: true },
+          _count: { rating: true },
+        })
+      : [];
+  const ratingByWorkerId = new Map(ratingGroups.map((g) => [g.targetId, g]));
+
+  const gigsWithRatings = gigs.map((gig) => {
+    const rating = ratingByWorkerId.get(gig.workerId);
+    return {
+      ...gig,
+      worker: {
+        ...gig.worker,
+        avgRating: rating?._avg.rating ?? null,
+        reviewCount: rating?._count.rating ?? 0,
+      },
+    };
+  });
+
+  res.status(200).json({ gigs: gigsWithRatings, total, page: pageNum, limit: limitNum });
 }
 
 export async function getGig(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -181,7 +205,20 @@ export async function getGig(req: AuthenticatedRequest, res: Response): Promise<
     data: { viewsCount: { increment: 1 } },
   });
 
-  res.status(200).json(gig);
+  const ratingAgg = await prisma.review.aggregate({
+    where: { targetId: gig.workerId, targetWasWorker: true },
+    _avg: { rating: true },
+    _count: { rating: true },
+  });
+
+  res.status(200).json({
+    ...gig,
+    worker: {
+      ...gig.worker,
+      avgRating: ratingAgg._avg.rating,
+      reviewCount: ratingAgg._count.rating,
+    },
+  });
 }
 
 export async function updateGig(req: AuthenticatedRequest, res: Response): Promise<void> {

@@ -35,6 +35,7 @@ abstract final class Routes {
   static const savedAddresses = '/saved-addresses';
   static const settings = '/settings';
   static const reviews = '/reviews';
+  static const clientReviews = '/client-reviews';
   static const editProfile = '/edit-profile';
   static const language = '/language';
   static const currency = '/currency';

@@ -36,6 +36,7 @@ import 'screens/client/post_job_screen.dart';
 import 'screens/client/privacy_policy_screen.dart';
 import 'screens/client/pro_profile_screen.dart';
 import 'screens/client/review_screen.dart';
+import 'screens/client/client_reviews_screen.dart';
 import 'screens/client/reviews_screen.dart';
 import 'screens/client/saved_addresses_screen.dart';
 import 'screens/client/settings_screen.dart';
@@ -100,6 +101,7 @@ final Map<String, WidgetBuilder> appRoutes = {
   Routes.savedAddresses: (_) => const SavedAddressesScreen(),
   Routes.settings: (_) => const SettingsScreen(),
   Routes.reviews: (_) => const ReviewsScreen(),
+  Routes.clientReviews: (_) => const ClientReviewsScreen(),
   Routes.editProfile: (_) => const EditProfileScreen(),
   Routes.language: (_) => const LanguageScreen(),
   Routes.currency: (_) => const CurrencyScreen(),

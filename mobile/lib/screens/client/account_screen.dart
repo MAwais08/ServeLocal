@@ -191,6 +191,8 @@ class AccountScreen extends StatelessWidget {
                                 arguments: const {'segment': 'jobPosts'}),
                             _row(context, Icons.location_on_outlined, 'Saved Addresses',
                                 '$addressCount', Routes.savedAddresses),
+                            _row(context, Icons.star_border_rounded, 'My Reviews', '',
+                                Routes.clientReviews),
                             _row(context, Icons.notifications_none_rounded, 'Notifications',
                                 '', Routes.notifications),
                             _row(context, Icons.settings_outlined, 'Settings', '', Routes.settings),

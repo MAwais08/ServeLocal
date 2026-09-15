@@ -238,11 +238,6 @@ enum BookingStatus { pending, confirmed, inProgress, proposed, declined, awaitin
 
 /// Dynamic helper for displaying a client's real average rating (calculated from worker reviews).
 String displayClientRating(Booking b) {
-  final rating = MockData.getClientRating(b.clientName);
-  final count = MockData.getClientReviewCount(b.clientName);
-  if (count > 0 && rating > 0) {
-    return '${rating.toStringAsFixed(1)} rating';
-  }
   if (b.workerRatingOfClient != null && b.workerRatingOfClient! > 0) {
     return '${b.workerRatingOfClient!.toDouble().toStringAsFixed(1)} rating';
   }

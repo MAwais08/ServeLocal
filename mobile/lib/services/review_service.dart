@@ -24,6 +24,24 @@ class ReviewService {
     return const [];
   }
 
+  /// `GET /api/clients/:clientId/reviews/summary` → `{ avgRating, total, distribution }`.
+  /// The reviews a client has received from workers after completed jobs.
+  Future<Map<String, dynamic>> getClientReviewSummary(String clientId) async {
+    final res = await _api.get('/clients/$clientId/reviews/summary');
+    if (res is Map<String, dynamic>) return res;
+    throw ApiException(statusCode: 500, message: 'Failed to load review summary');
+  }
+
+  /// `GET /api/clients/:clientId/reviews` → the `reviews` array (raw JSON maps),
+  /// each keyed under `worker` (not `author`) for who left the review.
+  Future<List<Map<String, dynamic>>> getClientReviews(String clientId) async {
+    final res = await _api.get('/clients/$clientId/reviews');
+    if (res is Map<String, dynamic> && res['reviews'] is List) {
+      return (res['reviews'] as List).whereType<Map<String, dynamic>>().toList();
+    }
+    return const [];
+  }
+
   /// `POST /api/bookings/:bookingId/review`.
   Future<Map<String, dynamic>?> submitReview(
     String bookingId, {

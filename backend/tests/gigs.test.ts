@@ -187,6 +187,84 @@ describe('Worker Gig API Endpoints (/api/gigs)', () => {
       expect(res.status).toBe(200);
       expect(res.body.gigs.some((g: any) => g.title.includes('Leak'))).toBe(true);
     });
+
+    it("includes avgRating and reviewCount on each gig's worker, from real reviews", async () => {
+      const ratedWorker = await prisma.worker.create({
+        data: {
+          email: `gig_rated_worker_${Date.now()}@example.com`,
+          passwordHash: 'hashed',
+          fullName: 'Rated Gig Worker',
+          categoryId,
+          trade: 'Electrician',
+          visitFee: 60.0,
+          verificationStatus: 'APPROVED',
+          subscriptionStatus: 'ACTIVE',
+        },
+      });
+      const ratedClient = await prisma.client.create({
+        data: {
+          email: `gig_rating_client_${Date.now()}@example.com`,
+          passwordHash: 'hashed',
+          fullName: 'Rating Client',
+        },
+      });
+
+      const booking = await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${generateToken(ratedClient.id, 'CLIENT')}`)
+        .send({
+          workerId: ratedWorker.id,
+          scheduledAt: new Date(Date.now() + 86400000).toISOString(),
+          address: '142 Market St',
+          description: 'Rewire a light fixture',
+        });
+
+      await request(app)
+        .post(`/api/bookings/${booking.body.id}/accept`)
+        .set('Authorization', `Bearer ${generateToken(ratedWorker.id, 'WORKER')}`);
+      await request(app)
+        .post(`/api/bookings/${booking.body.id}/complete`)
+        .set('Authorization', `Bearer ${generateToken(ratedWorker.id, 'WORKER')}`)
+        .send({ finalAmount: 60, cashConfirmed: true });
+      await request(app)
+        .post(`/api/bookings/${booking.body.id}/review`)
+        .set('Authorization', `Bearer ${generateToken(ratedClient.id, 'CLIENT')}`)
+        .send({ rating: 4 });
+
+      const gig = await prisma.gig.create({
+        data: {
+          workerId: ratedWorker.id,
+          categoryId,
+          title: 'Rated Gig For Rating Test',
+          description: 'A gig created to verify avgRating flows through.',
+          price: 60.0,
+        },
+      });
+
+      const listRes = await request(app).get('/api/gigs');
+      const listedGig = listRes.body.gigs.find((g: any) => g.id === gig.id);
+      expect(listedGig.worker.avgRating).toBe(4);
+      expect(listedGig.worker.reviewCount).toBe(1);
+
+      const detailRes = await request(app).get(`/api/gigs/${gig.id}`);
+      expect(detailRes.body.worker.avgRating).toBe(4);
+      expect(detailRes.body.worker.reviewCount).toBe(1);
+
+      await prisma.review.deleteMany({ where: { bookingId: booking.body.id } });
+      await prisma.gig.deleteMany({ where: { id: gig.id } });
+      await prisma.booking.deleteMany({ where: { id: booking.body.id } });
+      await prisma.client.deleteMany({ where: { id: ratedClient.id } });
+      await prisma.worker.deleteMany({ where: { id: ratedWorker.id } });
+    }, 45000);
+
+    it('returns null avgRating and 0 reviewCount for a gig whose worker has no reviews', async () => {
+      const res = await request(app).get('/api/gigs');
+      const gigFromUnreviewedWorker = res.body.gigs.find((g: any) => g.worker.id === verifiedWorkerId);
+      if (gigFromUnreviewedWorker) {
+        expect(gigFromUnreviewedWorker.worker.avgRating).toBeNull();
+        expect(gigFromUnreviewedWorker.worker.reviewCount).toBe(0);
+      }
+    });
   });
 
   describe('GET /api/gigs/:id (Detail & View Count)', () => {
