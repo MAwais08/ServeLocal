@@ -2169,6 +2169,42 @@ class CalendarController extends ChangeNotifier {
   }
 }
 
+class EarningsController extends ChangeNotifier {
+  EarningsController({EarningsService? service}) : _service = service ?? EarningsService();
+
+  final EarningsService _service;
+
+  EarningsSummary summary = EarningsSummary.empty;
+  bool isLoading = false;
+  bool hasLoaded = false;
+  bool _autoLoadAttempted = false;
+  String? errorMessage;
+
+  /// Idempotent — safe to call from build() on every rebuild. See
+  /// CalendarController.ensureLoaded for why a failed load must not retry
+  /// forever.
+  Future<void> ensureLoaded() async {
+    if (hasLoaded || isLoading || _autoLoadAttempted) return;
+    _autoLoadAttempted = true;
+    await load();
+  }
+
+  Future<void> load() async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      summary = await _service.getEarnings();
+      hasLoaded = true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+}
+
 class GigController extends ChangeNotifier {
   final GigService _gigService;
   final CatalogService _catalogService;

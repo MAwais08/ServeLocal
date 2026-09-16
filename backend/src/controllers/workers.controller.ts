@@ -375,6 +375,112 @@ export async function setVacationMode(req: AuthenticatedRequest, res: Response):
   res.status(200).json({ vacationMode: updated.vacationMode });
 }
 
+const WEEK_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const MONTH_LABELS = ['W1', 'W2', 'W3', 'W4'];
+const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function normalizedBars(sums: number[]): number[] {
+  const max = Math.max(...sums, 0);
+  if (max <= 0) return sums.map(() => 0);
+  return sums.map((s) => s / max);
+}
+
+type EarningRow = {
+  amount: number;
+  when: Date;
+  title: string;
+};
+
+function toTransactions(rows: EarningRow[]) {
+  return rows.map((r) => ({
+    title: r.title,
+    amount: r.amount,
+    when: r.when.toISOString(),
+  }));
+}
+
+export async function getEarnings(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const workerId = requireWorker(req, res);
+  if (!workerId) return;
+
+  const bookings = await prisma.booking.findMany({
+    where: { workerId, status: 'COMPLETED', finalAmount: { not: null } },
+    include: {
+      client: { select: { fullName: true } },
+      gig: { select: { title: true } },
+    },
+    orderBy: { updatedAt: 'desc' },
+  });
+
+  const rows: EarningRow[] = bookings.map((b) => ({
+    amount: Number(b.finalAmount),
+    when: b.updatedAt,
+    title: `${b.gig?.title ?? b.description} · ${b.client.fullName}`,
+  }));
+
+  const now = new Date();
+
+  // --- This Week (Mon..Sun of the current week) ---
+  const weekdayMon = (now.getDay() + 6) % 7; // Mon=0..Sun=6
+  const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - weekdayMon);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekStart.getDate() + 7);
+  const weekRows = rows.filter((r) => r.when >= weekStart && r.when < weekEnd);
+  const weekSums = [0, 0, 0, 0, 0, 0, 0];
+  for (const r of weekRows) weekSums[(r.when.getDay() + 6) % 7] += r.amount;
+
+  // --- This Month (bucketed into 4 week-of-month buckets) ---
+  const monthRows = rows.filter(
+    (r) => r.when.getFullYear() === now.getFullYear() && r.when.getMonth() === now.getMonth(),
+  );
+  const monthSums = [0, 0, 0, 0];
+  for (const r of monthRows) monthSums[Math.min(3, Math.floor((r.when.getDate() - 1) / 7))] += r.amount;
+
+  // --- All Time (totals across full history; bars trend the trailing 6 months) ---
+  const allTimeLabels: string[] = [];
+  const allTimeSums = [0, 0, 0, 0, 0, 0];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    allTimeLabels.push(MONTH_ABBR[d.getMonth()]);
+  }
+  for (const r of rows) {
+    const monthDiff = (now.getFullYear() - r.when.getFullYear()) * 12 + (now.getMonth() - r.when.getMonth());
+    const idx = 5 - monthDiff;
+    if (idx >= 0 && idx <= 5) allTimeSums[idx] += r.amount;
+  }
+
+  const summarize = (periodRows: EarningRow[]) => {
+    const totalEarned = periodRows.reduce((sum, r) => sum + r.amount, 0);
+    const jobsDone = periodRows.length;
+    return {
+      totalEarned,
+      jobsDone,
+      avgPerJob: jobsDone > 0 ? totalEarned / jobsDone : 0,
+    };
+  };
+
+  res.status(200).json({
+    week: {
+      ...summarize(weekRows),
+      bars: normalizedBars(weekSums),
+      labels: WEEK_LABELS,
+      transactions: toTransactions(weekRows),
+    },
+    month: {
+      ...summarize(monthRows),
+      bars: normalizedBars(monthSums),
+      labels: MONTH_LABELS,
+      transactions: toTransactions(monthRows),
+    },
+    allTime: {
+      ...summarize(rows),
+      bars: normalizedBars(allTimeSums),
+      labels: allTimeLabels,
+      transactions: toTransactions(rows),
+    },
+  });
+}
+
 export async function uploadGovId(req: AuthenticatedRequest, res: Response): Promise<void> {
   const userId = req.user?.userId;
   if (!userId) {

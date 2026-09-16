@@ -15,6 +15,7 @@ import {
   setVacationMode,
   listWorkingHours,
   setWorkingHours,
+  getEarnings,
 } from '../controllers/workers.controller';
 import { listWorkerReviews, listWorkerReviewSummary } from '../controllers/reviews.controller';
 
@@ -55,6 +56,7 @@ workersRouter.get('/me/vacation-mode', requireAuth, asyncHandler(getVacationMode
 workersRouter.patch('/me/vacation-mode', requireAuth, asyncHandler(setVacationMode));
 workersRouter.get('/me/working-hours', requireAuth, asyncHandler(listWorkingHours));
 workersRouter.patch('/me/working-hours', requireAuth, asyncHandler(setWorkingHours));
+workersRouter.get('/me/earnings', requireAuth, asyncHandler(getEarnings));
 workersRouter.get('/profile/:userId', asyncHandler(getWorkerProfile));
 workersRouter.get('/:workerId/reviews', asyncHandler(listWorkerReviews));
 workersRouter.get('/:workerId/reviews/summary', asyncHandler(listWorkerReviewSummary));

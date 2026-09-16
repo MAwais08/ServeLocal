@@ -18,7 +18,14 @@ class WorkerJobDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final args = ModalRoute.of(context)?.settings.arguments;
-    final b = args is Booking ? args : null;
+    final argBooking = args is Booking ? args : null;
+    // Re-derive from the live controller (rather than trusting the frozen nav
+    // argument) so status changes made on this screen — e.g. startJob — are
+    // reflected immediately instead of requiring a fresh navigation.
+    final bookings = context.watch<BookingController>().bookings;
+    final b = argBooking == null
+        ? null
+        : bookings.firstWhere((x) => x.id.isNotEmpty && x.id == argBooking.id, orElse: () => argBooking);
     final clientName = b?.clientName ?? 'Jenna Torres';
     final clientInitials = b?.clientInitials ?? 'JT';
     final service = b?.service ?? 'Kitchen sink leak repair';

@@ -836,6 +836,83 @@ class WorkingHoursDay {
       {'weekday': weekday, 'isOpen': isOpen, 'startTime': startTime, 'endTime': endTime};
 }
 
+/// One completed, cash-paid job counted toward a worker's earnings.
+class EarningsTransaction {
+  const EarningsTransaction({required this.title, required this.amount, required this.when});
+
+  factory EarningsTransaction.fromJson(Map<String, dynamic> json) => EarningsTransaction(
+        title: json['title'] as String? ?? 'Completed job',
+        amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+        when: DateTime.tryParse(json['when'] as String? ?? '')?.toLocal() ?? DateTime.now(),
+      );
+
+  final String title;
+  final double amount;
+  final DateTime when;
+}
+
+/// One tab's worth of the earnings screen (This Week / This Month / All Time):
+/// totals, a normalized (0..1) bar chart with matching labels, and the
+/// period's transaction list, newest first.
+class EarningsPeriod {
+  const EarningsPeriod({
+    required this.totalEarned,
+    required this.jobsDone,
+    required this.avgPerJob,
+    required this.bars,
+    required this.labels,
+    required this.transactions,
+  });
+
+  factory EarningsPeriod.fromJson(Map<String, dynamic> json) => EarningsPeriod(
+        totalEarned: (json['totalEarned'] as num?)?.toDouble() ?? 0.0,
+        jobsDone: json['jobsDone'] as int? ?? 0,
+        avgPerJob: (json['avgPerJob'] as num?)?.toDouble() ?? 0.0,
+        bars: (json['bars'] as List?)?.map((b) => (b as num).toDouble()).toList() ?? const [],
+        labels: (json['labels'] as List?)?.whereType<String>().toList() ?? const [],
+        transactions: (json['transactions'] as List?)
+                ?.whereType<Map<String, dynamic>>()
+                .map(EarningsTransaction.fromJson)
+                .toList() ??
+            const [],
+      );
+
+  static const empty = EarningsPeriod(
+    totalEarned: 0,
+    jobsDone: 0,
+    avgPerJob: 0,
+    bars: [],
+    labels: [],
+    transactions: [],
+  );
+
+  final double totalEarned;
+  final int jobsDone;
+  final double avgPerJob;
+  final List<double> bars;
+  final List<String> labels;
+  final List<EarningsTransaction> transactions;
+}
+
+/// The full `GET /api/workers/me/earnings` response: one [EarningsPeriod]
+/// per tab on the worker earnings screen.
+class EarningsSummary {
+  const EarningsSummary({required this.week, required this.month, required this.allTime});
+
+  factory EarningsSummary.fromJson(Map<String, dynamic> json) => EarningsSummary(
+        week: EarningsPeriod.fromJson(json['week'] as Map<String, dynamic>? ?? const {}),
+        month: EarningsPeriod.fromJson(json['month'] as Map<String, dynamic>? ?? const {}),
+        allTime: EarningsPeriod.fromJson(json['allTime'] as Map<String, dynamic>? ?? const {}),
+      );
+
+  static const empty =
+      EarningsSummary(week: EarningsPeriod.empty, month: EarningsPeriod.empty, allTime: EarningsPeriod.empty);
+
+  final EarningsPeriod week;
+  final EarningsPeriod month;
+  final EarningsPeriod allTime;
+}
+
 enum AddressKind { home, work, other }
 
 AddressKind addressKindFromApi(String? raw) => switch (raw) {

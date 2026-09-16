@@ -167,6 +167,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                                   'Subscription', Routes.subscription)),
                         ],
                       ),
+                      const SizedBox(height: 10),
+                      _quickAction(context, Icons.payments_outlined, 'My Earnings', Routes.earnings),
                     ],
                   ),
                 ),
