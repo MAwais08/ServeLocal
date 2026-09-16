@@ -1388,14 +1388,14 @@ class JobController extends ChangeNotifier {
 /// The client's saved addresses (address book). Backs the Saved Addresses
 /// screen and supplies the default booking address.
 class AddressController extends ChangeNotifier {
-  final List<SavedAddress> _addresses = [
-    SavedAddress(
-        kind: AddressKind.home,
-        label: 'Home',
-        line: '142 Market St, San Francisco, 94105',
-        isDefault: true),
-    SavedAddress(kind: AddressKind.work, label: 'Work', line: '55 Kearny St, Suite 400, San Francisco'),
-  ];
+  AddressController({AddressService? service}) : _service = service ?? AddressService();
+
+  final AddressService _service;
+
+  List<SavedAddress> _addresses = [];
+  bool isLoading = false;
+  bool hasLoaded = false;
+  String? errorMessage;
 
   List<SavedAddress> get addresses => List.unmodifiable(_addresses);
 
@@ -1406,31 +1406,101 @@ class AddressController extends ChangeNotifier {
     return _addresses.isNotEmpty ? _addresses.first : null;
   }
 
-  void add(SavedAddress address) {
-    if (_addresses.isEmpty) address.isDefault = true;
-    if (address.isDefault) _clearDefault();
-    _addresses.add(address);
-    notifyListeners();
+  bool _autoLoadAttempted = false;
+
+  /// Idempotent — safe to call from build() on every rebuild. Triggers at
+  /// most one automatic load attempt per controller lifetime, success or
+  /// failure — otherwise a persistent failure (offline, 401, …) would retry
+  /// on every rebuild forever, since a rebuild is exactly what a failed
+  /// load's notifyListeners() causes. A manual pull-to-refresh should call
+  /// [load] directly, which always retries regardless of this flag.
+  Future<void> ensureLoaded() async {
+    if (hasLoaded || isLoading || _autoLoadAttempted) return;
+    _autoLoadAttempted = true;
+    await load();
   }
 
-  void edit(SavedAddress a,
-      {required AddressKind kind, required String label, required String line}) {
-    a.kind = kind;
-    a.label = label;
-    a.line = line;
+  Future<void> load() async {
+    isLoading = true;
+    errorMessage = null;
     notifyListeners();
+    try {
+      final raw = await _service.getAddresses();
+      _addresses = raw.map(SavedAddress.fromJson).toList();
+      hasLoaded = true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
   }
 
-  void remove(SavedAddress a) {
-    _addresses.remove(a);
-    if (a.isDefault && _addresses.isNotEmpty) _addresses.first.isDefault = true;
-    notifyListeners();
+  Future<bool> add(SavedAddress address) async {
+    errorMessage = null;
+    try {
+      final json = await _service.createAddress(
+        kind: addressKindToApi(address.kind),
+        label: address.label,
+        line: address.line,
+      );
+      final saved = SavedAddress.fromJson(json);
+      if (saved.isDefault) _clearDefault();
+      _addresses.add(saved);
+      notifyListeners();
+      return true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      notifyListeners();
+      return false;
+    }
   }
 
-  void setDefault(SavedAddress a) {
-    _clearDefault();
-    a.isDefault = true;
-    notifyListeners();
+  Future<bool> edit(SavedAddress a,
+      {required AddressKind kind, required String label, required String line}) async {
+    errorMessage = null;
+    try {
+      await _service.updateAddress(a.id, kind: addressKindToApi(kind), label: label, line: line);
+      a.kind = kind;
+      a.label = label;
+      a.line = line;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> remove(SavedAddress a) async {
+    errorMessage = null;
+    try {
+      await _service.deleteAddress(a.id);
+      _addresses.remove(a);
+      if (a.isDefault && _addresses.isNotEmpty) _addresses.first.isDefault = true;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> setDefault(SavedAddress a) async {
+    errorMessage = null;
+    try {
+      await _service.setDefaultAddress(a.id);
+      _clearDefault();
+      a.isDefault = true;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      notifyListeners();
+      return false;
+    }
   }
 
   void _clearDefault() {
@@ -1976,20 +2046,126 @@ class PaymentController extends ChangeNotifier {
 
 /// Dates the worker has blocked off (My Calendar → Block a Date), keyed by
 /// their display label (e.g. "Fri, May 29").
+/// Backs the worker's real calendar: blocked dates and vacation mode
+/// (`/api/workers/me/blocked-dates`, `/api/workers/me/vacation-mode`).
+/// [blocked] holds ISO 'YYYY-MM-DD' strings, sorted; screens format them for
+/// display.
 class CalendarController extends ChangeNotifier {
+  CalendarController({CalendarService? service}) : _service = service ?? CalendarService();
+
+  final CalendarService _service;
+
   final Set<String> _blocked = {};
+  bool vacationMode = false;
+  List<WorkingHoursDay> workingHours = const [];
+  bool isLoading = false;
+  bool hasLoaded = false;
+  bool _autoLoadAttempted = false;
+  String? errorMessage;
 
   List<String> get blocked => _blocked.toList()..sort();
-  bool isBlocked(String label) => _blocked.contains(label);
+  bool isBlocked(String isoDate) => _blocked.contains(isoDate);
 
-  void toggle(String label) {
-    if (!_blocked.remove(label)) _blocked.add(label);
-    notifyListeners();
+  /// Idempotent — safe to call from build() on every rebuild. Triggers at
+  /// most one automatic load attempt per controller lifetime (see
+  /// AddressController.ensureLoaded for why: a persistent failure must not
+  /// retry on every rebuild forever).
+  Future<void> ensureLoaded() async {
+    if (hasLoaded || isLoading || _autoLoadAttempted) return;
+    _autoLoadAttempted = true;
+    await load();
   }
 
-  void remove(String label) {
-    _blocked.remove(label);
+  Future<void> load() async {
+    isLoading = true;
+    errorMessage = null;
     notifyListeners();
+    try {
+      final dates = await _service.getBlockedDates();
+      final vacation = await _service.getVacationMode();
+      final hours = await _service.getWorkingHours();
+      _blocked
+        ..clear()
+        ..addAll(dates);
+      vacationMode = vacation;
+      workingHours = hours;
+      hasLoaded = true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Optimistically updates, then confirms against the API; reverts and sets
+  /// [errorMessage] on failure.
+  Future<bool> toggle(String isoDate) async {
+    errorMessage = null;
+    final wasBlocked = isBlocked(isoDate);
+    if (wasBlocked) {
+      _blocked.remove(isoDate);
+    } else {
+      _blocked.add(isoDate);
+    }
+    notifyListeners();
+    try {
+      if (wasBlocked) {
+        await _service.removeBlockedDate(isoDate);
+      } else {
+        await _service.addBlockedDate(isoDate);
+      }
+      return true;
+    } catch (e) {
+      if (wasBlocked) {
+        _blocked.add(isoDate);
+      } else {
+        _blocked.remove(isoDate);
+      }
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> remove(String isoDate) async {
+    if (!isBlocked(isoDate)) return true;
+    return toggle(isoDate);
+  }
+
+  Future<bool> setVacationMode(bool enabled) async {
+    errorMessage = null;
+    final prev = vacationMode;
+    vacationMode = enabled;
+    notifyListeners();
+    try {
+      await _service.setVacationMode(enabled);
+      return true;
+    } catch (e) {
+      vacationMode = prev;
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Replaces the whole week. [days] must cover all 7 weekdays. Reverts to
+  /// the previous state and sets [errorMessage] on failure.
+  Future<bool> saveWorkingHours(List<WorkingHoursDay> days) async {
+    errorMessage = null;
+    final prev = workingHours;
+    workingHours = days;
+    notifyListeners();
+    try {
+      workingHours = await _service.setWorkingHours(days);
+      notifyListeners();
+      return true;
+    } catch (e) {
+      workingHours = prev;
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      notifyListeners();
+      return false;
+    }
   }
 }
 

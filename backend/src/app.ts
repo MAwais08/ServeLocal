@@ -15,6 +15,7 @@ import { offersRouter } from './routes/offers.routes';
 import { appointmentsRouter } from './routes/appointments.routes';
 import { gigsRouter } from './routes/gigs.routes';
 import { clientsRouter } from './routes/clients.routes';
+import { addressesRouter } from './routes/addresses.routes';
 import { quotesRouter } from './routes/quotes.routes';
 import { asyncHandler } from './middleware/asyncHandler';
 
@@ -50,6 +51,7 @@ export function createApp(): Express {
   app.use('/api/users', usersRouter);
   app.use('/api/workers', workersRouter);
   app.use('/api/clients', clientsRouter);
+  app.use('/api/addresses', addressesRouter);
   app.use('/api/categories', categoriesRouter);
   app.use('/api/bookings', bookingsRouter);
   app.use('/api/favourites', favouritesRouter);

@@ -120,8 +120,30 @@ model Client {
   reviewsWritten    Review[]       @relation("ClientReviewsWritten")
   reviewsReceived   WorkerReview[] @relation("ClientReviewsReceived")
   jobPosts          JobPost[]
+  addresses         Address[]
 
   @@map("clients")
+}
+
+enum AddressKind {
+  HOME
+  WORK
+  OTHER
+}
+
+model Address {
+  id        String      @id @default(uuid())
+  clientId  String
+  client    Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  kind      AddressKind @default(HOME)
+  label     String
+  line      String
+  isDefault Boolean     @default(false)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([clientId])
+  @@map("addresses")
 }
 
 model Worker {
@@ -134,6 +156,7 @@ model Worker {
   avatarUrl            String?
   location             String?
   suspended            Boolean            @default(false)
+  vacationMode         Boolean            @default(false)
   categoryId           String
   category             Category           @relation(fields: [categoryId], references: [id])
   trade                String
@@ -156,8 +179,37 @@ model Worker {
   jobOffers         JobOffer[]
   invoices          Invoice[]
   gigs              Gig[]
+  blockedDates      BlockedDate[]
+  workingHours      WorkingHours[]
 
   @@map("workers")
+}
+
+model WorkingHours {
+  id        String   @id @default(uuid())
+  workerId  String
+  worker    Worker   @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  weekday   Int // 1 = Monday .. 7 = Sunday, matching Dart's DateTime.weekday
+  isOpen    Boolean  @default(true)
+  startTime String? // "HH:mm" 24h, e.g. "09:00" — null when isOpen is false
+  endTime   String?
+  updatedAt DateTime @updatedAt
+
+  @@unique([workerId, weekday])
+  @@index([workerId])
+  @@map("working_hours")
+}
+
+model BlockedDate {
+  id        String   @id @default(uuid())
+  workerId  String
+  worker    Worker   @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  @@unique([workerId, date])
+  @@index([workerId])
+  @@map("blocked_dates")
 }
 
 model OtpCode {

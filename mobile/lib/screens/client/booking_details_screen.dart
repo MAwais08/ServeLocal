@@ -83,6 +83,9 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
       text: draft.description.isEmpty ? '' : draft.description,
     );
     _addressFocusNode = FocusNode();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<AddressController>().ensureLoaded();
+    });
 
     if (draft.description.isNotEmpty && draft.description.length >= 10) {
       _isSection4Confirmed = true;

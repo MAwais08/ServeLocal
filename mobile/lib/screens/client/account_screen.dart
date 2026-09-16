@@ -26,6 +26,9 @@ class AccountScreen extends StatelessWidget {
     final pastOrdersCount = context.watch<BookingController>().pastBookings.length;
     final favCount = context.watch<CatalogController>().favouritesCount;
     final addressCount = context.watch<AddressController>().addresses.length;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted) context.read<AddressController>().ensureLoaded();
+    });
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(

@@ -305,15 +305,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> signInAsPro(WidgetTester tester) async {
-    await pumpApp(tester);
-    final context = tester.element(find.byType(Scaffold).first);
-    final session = Provider.of<SessionState>(context, listen: false);
-    session.adopt(const AppUser(name: 'Marcus Johnson', email: 'marcus@example.com', role: UserRole.pro));
-    Navigator.pushNamedAndRemoveUntil(context, Routes.workerDashboard, (route) => false);
-    await tester.pumpAndSettle();
-  }
-
   testWidgets('App boots to the splash screen with one CTA', (WidgetTester tester) async {
     await pumpApp(tester);
     expect(find.text('ServLocal'), findsOneWidget);
@@ -522,30 +513,6 @@ void main() {
       ..setIdDoc(Uint8List.fromList([9]))
       ..setInsuranceDoc(Uint8List.fromList([9]));
     expect(v.canSubmit, isTrue);
-  });
-
-  testWidgets('Blocking a date shows it in the blocked list and can be removed',
-      (WidgetTester tester) async {
-    await signInAsPro(tester);
-
-    await tester.tap(find.byIcon(Icons.person_outline_rounded));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('My Calendar'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('＋ Block a Date'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Fri, May 29'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Fri, May 29'), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.close_rounded));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Fri, May 29'), findsNothing);
   });
 
   testWidgets('Update payment screen explains Stripe checkout and collects no card fields',

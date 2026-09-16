@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
+import '../../services/location_service.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
@@ -15,12 +16,26 @@ IconData _iconFor(AddressKind k) => switch (k) {
     };
 
 /// Client address book — add / edit / delete saved addresses and set a default.
-class SavedAddressesScreen extends StatelessWidget {
+class SavedAddressesScreen extends StatefulWidget {
   const SavedAddressesScreen({super.key});
 
   @override
+  State<SavedAddressesScreen> createState() => _SavedAddressesScreenState();
+}
+
+class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<AddressController>().ensureLoaded();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final addresses = context.watch<AddressController>().addresses;
+    final controller = context.watch<AddressController>();
+    final addresses = controller.addresses;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -28,22 +43,30 @@ class SavedAddressesScreen extends StatelessWidget {
           children: [
             const SLHeader(title: 'Saved Addresses', subtitle: 'Where your pros come to work'),
             Expanded(
-              child: addresses.isEmpty
-                  ? SLEmptyState(
-                      icon: Icons.location_on_outlined,
-                      title: 'No saved addresses',
-                      subtitle: 'Add your home or work address to book faster next time.',
-                      action: SLOutlineButton('Add address', onTap: () => _showForm(context)),
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(22, 18, 22, 20),
-                      children: [
-                        for (final a in addresses) ...[
-                          _AddressCard(address: a),
-                          const SizedBox(height: 11),
-                        ],
-                      ],
-                    ),
+              child: controller.isLoading && !controller.hasLoaded
+                  ? const Center(child: CircularProgressIndicator(color: SL.teal))
+                  : controller.errorMessage != null && addresses.isEmpty
+                      ? SLEmptyState(
+                          icon: Icons.cloud_off_rounded,
+                          title: "Couldn't load addresses",
+                          subtitle: controller.errorMessage,
+                        )
+                      : addresses.isEmpty
+                          ? SLEmptyState(
+                              icon: Icons.location_on_outlined,
+                              title: 'No saved addresses',
+                              subtitle: 'Add your home or work address to book faster next time.',
+                              action: SLOutlineButton('Add address', onTap: () => _showForm(context)),
+                            )
+                          : ListView(
+                              padding: const EdgeInsets.fromLTRB(22, 18, 22, 20),
+                              children: [
+                                for (final a in addresses) ...[
+                                  _AddressCard(address: a),
+                                  const SizedBox(height: 11),
+                                ],
+                              ],
+                            ),
             ),
             SafeArea(
               top: false,
@@ -69,9 +92,15 @@ class _AddressCard extends StatelessWidget {
     return SLCard(
       onTap: address.isDefault
           ? null
-          : () {
-              controller.setDefault(address);
-              slSnack(context, '${address.label} set as default');
+          : () async {
+              final ok = await controller.setDefault(address);
+              if (!context.mounted) return;
+              if (ok) {
+                slSnack(context, '${address.label} set as default');
+              } else {
+                slSnack(context, controller.errorMessage ?? 'Could not set default',
+                    icon: Icons.error_outline);
+              }
             },
       border: address.isDefault ? Border.all(color: SL.teal.withValues(alpha: .5), width: 1.4) : null,
       child: Row(
@@ -115,9 +144,15 @@ class _AddressCard extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           GestureDetector(
-            onTap: () {
-              controller.remove(address);
-              slSnack(context, 'Address removed', icon: Icons.delete_outline_rounded);
+            onTap: () async {
+              final ok = await controller.remove(address);
+              if (!context.mounted) return;
+              if (ok) {
+                slSnack(context, 'Address removed', icon: Icons.delete_outline_rounded);
+              } else {
+                slSnack(context, controller.errorMessage ?? 'Could not remove address',
+                    icon: Icons.error_outline);
+              }
             },
             child: const Padding(
               padding: EdgeInsets.all(4),
@@ -135,6 +170,7 @@ Future<void> _showForm(BuildContext context, {SavedAddress? existing}) async {
   final labelCtl = TextEditingController(text: existing?.label ?? '');
   final lineCtl = TextEditingController(text: existing?.line ?? '');
   var kind = existing?.kind ?? AddressKind.home;
+  var locating = false;
 
   await showModalBottomSheet<void>(
     context: context,
@@ -187,7 +223,62 @@ Future<void> _showForm(BuildContext context, {SavedAddress? existing}) async {
                   fill: SL.bgSubtle,
                 ),
                 const SizedBox(height: 12),
-                const SLFieldLabel('Address'),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const SLFieldLabel('Address'),
+                    GestureDetector(
+                      onTap: locating
+                          ? null
+                          : () async {
+                              setSheet(() => locating = true);
+                              try {
+                                final loc = await LocationService.getCurrentLocation();
+                                if (loc != null) {
+                                  lineCtl.text = loc;
+                                  if (ctx.mounted) {
+                                    slSnack(ctx, 'Location updated: $loc',
+                                        icon: Icons.my_location_rounded);
+                                  }
+                                }
+                              } catch (_) {
+                                if (ctx.mounted) {
+                                  slSnack(ctx, 'Could not fetch location',
+                                      icon: Icons.location_off_rounded);
+                                }
+                              } finally {
+                                setSheet(() => locating = false);
+                              }
+                            },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE0F2F1),
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: const Color(0xFF80CBC4)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            locating
+                                ? const SizedBox(
+                                    width: 12,
+                                    height: 12,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2, color: SL.tealDeep),
+                                  )
+                                : const Icon(Icons.my_location_rounded,
+                                    size: 13, color: SL.tealDeep),
+                            const SizedBox(width: 5),
+                            Text(locating ? 'Locating…' : 'Use live location',
+                                style: SL.sora(11, weight: FontWeight.w800, color: SL.tealDeep)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
                 SLTextField(
                   controller: lineCtl,
                   hint: 'Street, city, postcode',
@@ -197,20 +288,25 @@ Future<void> _showForm(BuildContext context, {SavedAddress? existing}) async {
                 const SizedBox(height: 18),
                 SLPrimaryButton(
                   existing == null ? 'Save Address' : 'Update Address',
-                  onTap: () {
+                  onTap: () async {
                     final label = labelCtl.text.trim();
                     final line = lineCtl.text.trim();
                     if (label.isEmpty || line.isEmpty) {
                       slSnack(ctx, 'Add a label and address', icon: Icons.info_outline);
                       return;
                     }
-                    if (existing == null) {
-                      controller.add(SavedAddress(kind: kind, label: label, line: line));
+                    final ok = existing == null
+                        ? await controller.add(SavedAddress(kind: kind, label: label, line: line))
+                        : await controller.edit(existing, kind: kind, label: label, line: line);
+                    if (!ctx.mounted) return;
+                    if (ok) {
+                      Navigator.pop(ctx);
+                      if (!context.mounted) return;
+                      slSnack(context, existing == null ? 'Address saved' : 'Address updated');
                     } else {
-                      controller.edit(existing, kind: kind, label: label, line: line);
+                      slSnack(ctx, controller.errorMessage ?? 'Could not save address',
+                          icon: Icons.error_outline);
                     }
-                    Navigator.pop(ctx);
-                    slSnack(context, existing == null ? 'Address saved' : 'Address updated');
                   },
                 ),
               ],

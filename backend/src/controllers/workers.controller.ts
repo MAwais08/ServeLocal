@@ -96,7 +96,8 @@ export async function getWorkerProfile(req: AuthenticatedRequest, res: Response)
   if (
     !worker ||
     !VISIBLE_SUBSCRIPTION_STATUSES.includes(worker.subscriptionStatus) ||
-    worker.suspended
+    worker.suspended ||
+    worker.vacationMode
   ) {
     res.status(404).json({ error: 'Worker profile not found' });
     return;
@@ -134,6 +135,7 @@ export async function searchWorkers(req: Request, res: Response): Promise<void> 
   const where = {
     subscriptionStatus: { in: VISIBLE_SUBSCRIPTION_STATUSES },
     suspended: false,
+    vacationMode: false,
     ...(categoryId ? { categoryId } : {}),
     ...(q
       ? {
@@ -185,6 +187,192 @@ export async function searchWorkers(req: Request, res: Response): Promise<void> 
   });
 
   res.status(200).json({ workers: workersWithRatings, page, limit });
+}
+
+function requireWorker(req: AuthenticatedRequest, res: Response): string | null {
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return null;
+  }
+  if (req.user?.role !== 'WORKER') {
+    res.status(403).json({ error: 'Only workers have a calendar' });
+    return null;
+  }
+  return userId;
+}
+
+const dateOnlySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD'),
+});
+
+export async function listBlockedDates(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const workerId = requireWorker(req, res);
+  if (!workerId) return;
+
+  const rows = await prisma.blockedDate.findMany({ where: { workerId }, orderBy: { date: 'asc' } });
+  res.status(200).json({ dates: rows.map((r) => r.date.toISOString().slice(0, 10)) });
+}
+
+export async function addBlockedDate(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const workerId = requireWorker(req, res);
+  if (!workerId) return;
+
+  const parseResult = dateOnlySchema.safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(400).json({ error: parseResult.error.flatten().fieldErrors });
+    return;
+  }
+
+  await prisma.blockedDate.upsert({
+    where: { workerId_date: { workerId, date: new Date(parseResult.data.date) } },
+    create: { workerId, date: new Date(parseResult.data.date) },
+    update: {},
+  });
+
+  const rows = await prisma.blockedDate.findMany({ where: { workerId }, orderBy: { date: 'asc' } });
+  res.status(201).json({ dates: rows.map((r) => r.date.toISOString().slice(0, 10)) });
+}
+
+export async function removeBlockedDate(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const workerId = requireWorker(req, res);
+  if (!workerId) return;
+
+  const parseResult = dateOnlySchema.safeParse({ date: req.params.date });
+  if (!parseResult.success) {
+    res.status(400).json({ error: parseResult.error.flatten().fieldErrors });
+    return;
+  }
+
+  await prisma.blockedDate.deleteMany({ where: { workerId, date: new Date(parseResult.data.date) } });
+
+  const rows = await prisma.blockedDate.findMany({ where: { workerId }, orderBy: { date: 'asc' } });
+  res.status(200).json({ dates: rows.map((r) => r.date.toISOString().slice(0, 10)) });
+}
+
+const DEFAULT_WORKING_HOURS = [
+  { weekday: 1, isOpen: true, startTime: '09:00', endTime: '18:00' },
+  { weekday: 2, isOpen: true, startTime: '09:00', endTime: '18:00' },
+  { weekday: 3, isOpen: true, startTime: '09:00', endTime: '18:00' },
+  { weekday: 4, isOpen: true, startTime: '09:00', endTime: '18:00' },
+  { weekday: 5, isOpen: true, startTime: '09:00', endTime: '18:00' },
+  { weekday: 6, isOpen: true, startTime: '10:00', endTime: '16:00' },
+  { weekday: 7, isOpen: false, startTime: null, endTime: null },
+];
+
+export async function listWorkingHours(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const workerId = requireWorker(req, res);
+  if (!workerId) return;
+
+  const rows = await prisma.workingHours.findMany({ where: { workerId }, orderBy: { weekday: 'asc' } });
+  if (rows.length === 0) {
+    res.status(200).json({ hours: DEFAULT_WORKING_HOURS });
+    return;
+  }
+
+  res.status(200).json({
+    hours: rows.map((r) => ({
+      weekday: r.weekday,
+      isOpen: r.isOpen,
+      startTime: r.startTime,
+      endTime: r.endTime,
+    })),
+  });
+}
+
+const timeSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time must be HH:mm 24h')
+  .nullable();
+
+const workingHoursDaySchema = z
+  .object({
+    weekday: z.number().int().min(1).max(7),
+    isOpen: z.boolean(),
+    startTime: timeSchema,
+    endTime: timeSchema,
+  })
+  .refine((d) => !d.isOpen || (d.startTime && d.endTime), {
+    message: 'startTime and endTime are required when isOpen is true',
+  });
+
+const setWorkingHoursSchema = z.object({
+  hours: z.array(workingHoursDaySchema).length(7),
+});
+
+export async function setWorkingHours(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const workerId = requireWorker(req, res);
+  if (!workerId) return;
+
+  const parseResult = setWorkingHoursSchema.safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(400).json({ error: parseResult.error.flatten().fieldErrors });
+    return;
+  }
+
+  const weekdays = parseResult.data.hours.map((h) => h.weekday);
+  if (new Set(weekdays).size !== 7) {
+    res.status(400).json({ error: 'hours must include each weekday 1-7 exactly once' });
+    return;
+  }
+
+  await prisma.$transaction(
+    parseResult.data.hours.map((h) =>
+      prisma.workingHours.upsert({
+        where: { workerId_weekday: { workerId, weekday: h.weekday } },
+        create: {
+          workerId,
+          weekday: h.weekday,
+          isOpen: h.isOpen,
+          startTime: h.isOpen ? h.startTime : null,
+          endTime: h.isOpen ? h.endTime : null,
+        },
+        update: {
+          isOpen: h.isOpen,
+          startTime: h.isOpen ? h.startTime : null,
+          endTime: h.isOpen ? h.endTime : null,
+        },
+      }),
+    ),
+  );
+
+  const rows = await prisma.workingHours.findMany({ where: { workerId }, orderBy: { weekday: 'asc' } });
+  res.status(200).json({
+    hours: rows.map((r) => ({
+      weekday: r.weekday,
+      isOpen: r.isOpen,
+      startTime: r.startTime,
+      endTime: r.endTime,
+    })),
+  });
+}
+
+export async function getVacationMode(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const workerId = requireWorker(req, res);
+  if (!workerId) return;
+
+  const worker = await prisma.worker.findUnique({ where: { id: workerId } });
+  res.status(200).json({ vacationMode: worker?.vacationMode ?? false });
+}
+
+const setVacationModeSchema = z.object({ enabled: z.boolean() });
+
+export async function setVacationMode(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const workerId = requireWorker(req, res);
+  if (!workerId) return;
+
+  const parseResult = setVacationModeSchema.safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(400).json({ error: parseResult.error.flatten().fieldErrors });
+    return;
+  }
+
+  const updated = await prisma.worker.update({
+    where: { id: workerId },
+    data: { vacationMode: parseResult.data.enabled },
+  });
+
+  res.status(200).json({ vacationMode: updated.vacationMode });
 }
 
 export async function uploadGovId(req: AuthenticatedRequest, res: Response): Promise<void> {

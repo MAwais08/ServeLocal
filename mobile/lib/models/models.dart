@@ -809,17 +809,68 @@ class ChatItem {
   bool get closed => quoteStatus == 'DECLINED' || quoteStatus == 'SUPERSEDED';
 }
 
+/// One weekday's working-hours row. [weekday] is 1 (Monday) .. 7 (Sunday),
+/// matching Dart's `DateTime.weekday`. [startTime]/[endTime] are "HH:mm" 24h
+/// strings, null when [isOpen] is false.
+class WorkingHoursDay {
+  WorkingHoursDay({
+    required this.weekday,
+    required this.isOpen,
+    this.startTime,
+    this.endTime,
+  });
+
+  factory WorkingHoursDay.fromJson(Map<String, dynamic> json) => WorkingHoursDay(
+        weekday: json['weekday'] as int,
+        isOpen: json['isOpen'] as bool? ?? false,
+        startTime: json['startTime'] as String?,
+        endTime: json['endTime'] as String?,
+      );
+
+  final int weekday;
+  bool isOpen;
+  String? startTime;
+  String? endTime;
+
+  Map<String, dynamic> toJson() =>
+      {'weekday': weekday, 'isOpen': isOpen, 'startTime': startTime, 'endTime': endTime};
+}
+
 enum AddressKind { home, work, other }
 
+AddressKind addressKindFromApi(String? raw) => switch (raw) {
+      'WORK' => AddressKind.work,
+      'OTHER' => AddressKind.other,
+      _ => AddressKind.home,
+    };
+
+String addressKindToApi(AddressKind kind) => switch (kind) {
+      AddressKind.home => 'HOME',
+      AddressKind.work => 'WORK',
+      AddressKind.other => 'OTHER',
+    };
+
 /// A client's saved service address (Home, Work, …). Mutable so the address
-/// book can be edited in place.
+/// book can be edited in place. [id] is empty for a not-yet-persisted
+/// address; real rows always carry the server's id.
 class SavedAddress {
   SavedAddress({
+    this.id = '',
     required this.kind,
     required this.label,
     required this.line,
     this.isDefault = false,
   });
+
+  factory SavedAddress.fromJson(Map<String, dynamic> json) => SavedAddress(
+        id: json['id'] as String? ?? '',
+        kind: addressKindFromApi(json['kind'] as String?),
+        label: json['label'] as String? ?? '',
+        line: json['line'] as String? ?? '',
+        isDefault: json['isDefault'] as bool? ?? false,
+      );
+
+  final String id;
   AddressKind kind;
   String label;
   String line;

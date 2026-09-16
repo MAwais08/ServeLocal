@@ -109,6 +109,7 @@ export async function listGigs(req: AuthenticatedRequest, res: Response): Promis
       verificationStatus: 'APPROVED',
       subscriptionStatus: { in: VISIBLE_SUBSCRIPTION_STATUSES },
       suspended: false,
+      vacationMode: false,
     },
   };
 
