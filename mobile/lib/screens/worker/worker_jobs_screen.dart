@@ -477,7 +477,7 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(SL.rCardLg),
         boxShadow: const [
           BoxShadow(color: Color(0x14082C34), blurRadius: 14, offset: Offset(0, 4)),
         ],
@@ -877,7 +877,7 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(SL.rCardLg),
         boxShadow: const [
           BoxShadow(color: Color(0x14082C34), blurRadius: 14, offset: Offset(0, 4)),
         ],
@@ -1255,7 +1255,7 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                     gradient: const LinearGradient(
                       colors: [Color(0xFF00A9B5), Color(0xFF0097A7)],
                     ),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(SL.rBtn),
                     boxShadow: const [
                       BoxShadow(color: Color(0x660097A7), blurRadius: 16, offset: Offset(0, 6)),
                     ],

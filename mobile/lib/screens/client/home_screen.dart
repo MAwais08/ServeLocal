@@ -251,7 +251,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _zeroCommissionCard(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: SL.navy, borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(color: SL.navy, borderRadius: BorderRadius.circular(SL.rCardLg)),
       child: Row(
         children: [
           Expanded(
@@ -355,7 +355,7 @@ class _HomeScreenState extends State<HomeScreen> {
               width: 172,
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(SL.rCardLg),
                 boxShadow: SL.cardShadowLg,
               ),
               clipBehavior: Clip.antiAlias,

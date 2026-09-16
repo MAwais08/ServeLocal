@@ -308,7 +308,7 @@ class ProProfileScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(SL.rCardLg),
           boxShadow: SL.floatShadow,
         ),
         child: GestureDetector(

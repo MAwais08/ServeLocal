@@ -43,7 +43,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(SL.rCardLg)),
         title: Text('Cancel ServLocal Pro?', style: SL.sora(16)),
         content: Text(
             'You\'ll keep Pro access until your next billing date, then drop to the free tier.',

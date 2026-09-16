@@ -262,7 +262,7 @@ class _JobPostsListState extends State<JobPostsList> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
               gradient: SL.coralGradient,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(SL.rCardLg),
               boxShadow: SL.coralShadow,
             ),
             child: Row(

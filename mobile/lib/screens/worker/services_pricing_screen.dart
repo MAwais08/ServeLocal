@@ -180,7 +180,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(SL.rBtn),
                         boxShadow: const [
                           BoxShadow(color: Color(0x660097A7), blurRadius: 16, offset: Offset(0, 6)),
                         ],
@@ -312,7 +312,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(SL.rCardLg),
           boxShadow: const [
             BoxShadow(color: Color(0x14082C34), blurRadius: 14, offset: Offset(0, 4)),
           ],

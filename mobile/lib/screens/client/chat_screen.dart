@@ -662,7 +662,7 @@ class _QuoteCard extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .86),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(SL.rCardLg),
           border: Border.all(color: SL.teal.withValues(alpha: .3), width: 1.4),
           boxShadow: SL.cardShadowLg,
         ),

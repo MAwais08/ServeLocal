@@ -332,7 +332,7 @@ class _SocialButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
           color: dark ? SL.navy : Colors.white,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(SL.rBtn),
           border: dark ? null : Border.all(color: SL.border),
           boxShadow: dark
               ? const [

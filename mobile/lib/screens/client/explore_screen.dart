@@ -1568,7 +1568,7 @@ void showGigDetailSheet(BuildContext context, ServiceGig gig) {
                     ),
                     decoration: BoxDecoration(
                       color: SL.teal,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(SL.rBtn),
                       boxShadow: SL.cardShadow,
                     ),
                     child: Row(

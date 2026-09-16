@@ -323,9 +323,10 @@ class _PostJobScreenState extends State<PostJobScreen> {
                         for (var i = 0; i < _urgencies.length; i++) ...[
                           if (i > 0) const SizedBox(width: 8),
                           Expanded(
-                            child: _urgencyChip(
-                              _urgencies[i],
-                              i,
+                            child: _selectableChip(
+                              label: _urgencies[i],
+                              selected: _when == i,
+                              onTap: () => setState(() => _when = i),
                               selectedBg: i == 0
                                   ? SL.redBg
                                   : const Color(0x140097A7),
@@ -342,9 +343,27 @@ class _PostJobScreenState extends State<PostJobScreen> {
                     const SLFieldLabel('Budget'),
                     Row(
                       children: [
-                        Expanded(child: _budgetChip(_budgets[0], 0)),
+                        Expanded(
+                          child: _selectableChip(
+                            label: _budgets[0],
+                            selected: _budget == 0,
+                            onTap: () => setState(() => _budget = 0),
+                            selectedBg: SL.teal.withValues(alpha: .08),
+                            selectedBorder: SL.teal,
+                            selectedText: SL.tealDeep,
+                          ),
+                        ),
                         const SizedBox(width: 8),
-                        Expanded(child: _budgetChip(_budgets[1], 1)),
+                        Expanded(
+                          child: _selectableChip(
+                            label: _budgets[1],
+                            selected: _budget == 1,
+                            onTap: () => setState(() => _budget = 1),
+                            selectedBg: SL.teal.withValues(alpha: .08),
+                            selectedBorder: SL.teal,
+                            selectedText: SL.tealDeep,
+                          ),
+                        ),
                       ],
                     ),
                     if (_budget == 1) ...[
@@ -436,16 +455,18 @@ class _PostJobScreenState extends State<PostJobScreen> {
     );
   }
 
-  Widget _urgencyChip(
-    String label,
-    int index, {
+  /// Shared shape for the urgency and budget pills — same padding, border,
+  /// and text treatment, only the selected-state colors and tap target vary.
+  Widget _selectableChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
     required Color selectedBg,
     required Color selectedBorder,
     required Color selectedText,
   }) {
-    final selected = _when == index;
     return GestureDetector(
-      onTap: () => setState(() => _when = index),
+      onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 9),
         alignment: Alignment.center,
@@ -463,33 +484,6 @@ class _PostJobScreenState extends State<PostJobScreen> {
             12,
             weight: selected ? FontWeight.w800 : FontWeight.w700,
             color: selected ? selectedText : SL.label,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _budgetChip(String label, int index) {
-    final selected = _budget == index;
-    return GestureDetector(
-      onTap: () => setState(() => _budget = index),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? SL.teal.withValues(alpha: .08) : Colors.white,
-          border: Border.all(
-            color: selected ? SL.teal : SL.border,
-            width: selected ? 1.4 : 1,
-          ),
-          borderRadius: BorderRadius.circular(11),
-        ),
-        child: Text(
-          label,
-          style: SL.manrope(
-            12,
-            weight: selected ? FontWeight.w800 : FontWeight.w700,
-            color: selected ? SL.tealDeep : SL.label,
           ),
         ),
       ),

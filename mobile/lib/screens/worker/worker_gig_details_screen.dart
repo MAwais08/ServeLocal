@@ -396,7 +396,7 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
                                   color: SL.teal,
-                                  borderRadius: BorderRadius.circular(14),
+                                  borderRadius: BorderRadius.circular(SL.rBtn),
                                   boxShadow: SL.cardShadowLg,
                                 ),
                                 child: Row(
@@ -433,7 +433,7 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                               decoration: BoxDecoration(
                                 color: SL.redBg,
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(SL.rBtn),
                                 border: Border.all(color: SL.redBorder),
                               ),
                               child: const Icon(Icons.delete_outline_rounded, size: 20, color: SL.redDark),

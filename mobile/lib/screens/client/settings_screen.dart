@@ -122,7 +122,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(SL.rCardLg)),
         title: Text('Delete account?', style: SL.sora(16)),
         content: Text(
           'This permanently removes your ServLocal account and booking history. This can’t be undone.',

@@ -255,7 +255,7 @@ class BookingDetailScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(SL.rCardLg)),
         title: Text('Cancel this booking?', style: SL.sora(16)),
         content: Text('Free cancellation applies up to 2 hours before the appointment.',
             style: SL.manrope(13, color: SL.body, height: 1.5)),

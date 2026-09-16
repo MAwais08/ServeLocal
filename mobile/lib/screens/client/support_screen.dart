@@ -173,7 +173,7 @@ class _SupportScreenState extends State<SupportScreen> {
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(SL.rCardLg),
                       boxShadow: SL.cardShadow,
                     ),
                     clipBehavior: Clip.antiAlias,
