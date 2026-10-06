@@ -203,14 +203,18 @@ class WorkerLandingScreen extends StatelessWidget {
                 const SizedBox(height: 16),
 
                 // Trust Chips Row
-                Row(
-                  children: const [
-                    _HeroChip('⚡ Direct Cash'),
-                    SizedBox(width: 8),
-                    _HeroChip('🛡️ ID Verified'),
-                    SizedBox(width: 8),
-                    _HeroChip('💵 0% Commission'),
-                  ],
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  child: Row(
+                    children: const [
+                      _HeroChip('⚡ Direct Cash'),
+                      SizedBox(width: 8),
+                      _HeroChip('🛡️ ID Verified'),
+                      SizedBox(width: 8),
+                      _HeroChip('💵 0% Commission'),
+                    ],
+                  ),
                 ),
               ],
             ),

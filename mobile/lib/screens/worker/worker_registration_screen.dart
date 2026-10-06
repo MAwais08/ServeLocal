@@ -328,6 +328,10 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
                   prefixText: '+92  ',
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(10),
+                  ],
                   validator: Validators.phone,
                 ),
                 const SizedBox(height: 12),

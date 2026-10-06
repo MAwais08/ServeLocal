@@ -40,6 +40,9 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
         clientName: clientName,
       );
       if (!mounted) return;
+      if (controller.draft.quoteId != null && controller.draft.quoteId!.isNotEmpty) {
+        context.read<ChatController>().markQuoteBooked(controller.draft.quoteId!);
+      }
       controller.select(newBooking);
       setState(() {
         _busy = false;
@@ -51,6 +54,9 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
+      if (controller.draft.quoteId != null && controller.draft.quoteId!.isNotEmpty) {
+        context.read<ChatController>().markQuoteBooked(controller.draft.quoteId!);
+      }
       final message = e.toString();
 
       if (_slotConflictPattern.hasMatch(message)) {
@@ -74,9 +80,10 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
       }
 
       if (!mounted) return;
+      final friendlyMessage = formatUserFriendlyError(e);
       slSnack(
         context,
-        'Failed to submit booking: ${message.replaceFirst(RegExp(r'^Exception:\s*'), '')}',
+        friendlyMessage,
         icon: Icons.error_outline,
       );
     }

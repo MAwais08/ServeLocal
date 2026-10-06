@@ -191,6 +191,10 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                             prefixText: '+92  ',
                             keyboardType: TextInputType.phone,
                             textInputAction: TextInputAction.next,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(10),
+                            ],
                             validator: Validators.phone,
                           ),
                           const SizedBox(height: 15),

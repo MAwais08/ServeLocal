@@ -67,7 +67,21 @@ export async function listConversations(req: AuthenticatedRequest, res: Response
   const conversations = await prisma.conversation.findMany({
     where: { OR: [{ participantOneId: userId }, { participantTwoId: userId }] },
     include: {
-      messages: { orderBy: { createdAt: 'desc' }, take: 1, include: { jobOffer: true, appointmentRequest: true, quote: true } },
+      messages: {
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        include: {
+          jobOffer: true,
+          appointmentRequest: true,
+          quote: {
+            include: {
+              booking: {
+                select: { id: true, status: true },
+              },
+            },
+          },
+        },
+      },
       _count: { select: { messages: { where: { senderId: { not: userId }, readAt: null } } } },
     },
   });
@@ -86,7 +100,15 @@ export async function listConversations(req: AuthenticatedRequest, res: Response
               imageUrl: lastMessage.imageUrl,
               jobOffer: lastMessage.jobOffer,
               appointmentRequest: lastMessage.appointmentRequest,
-              quote: lastMessage.quote ? { ...lastMessage.quote, price: lastMessage.quote.price.toString() } : null,
+              quote: lastMessage.quote
+                ? {
+                    ...lastMessage.quote,
+                    price: lastMessage.quote.price.toString(),
+                    hasBooking: !!lastMessage.quote.booking,
+                    bookingId: lastMessage.quote.booking?.id ?? null,
+                    bookingStatus: lastMessage.quote.booking?.status ?? null,
+                  }
+                : null,
               senderId: lastMessage.senderId,
               createdAt: lastMessage.createdAt,
             }
@@ -131,10 +153,34 @@ export async function listMessages(req: AuthenticatedRequest, res: Response): Pr
     orderBy: { createdAt: 'desc' },
     skip: (page - 1) * limit,
     take: limit,
-    include: { jobOffer: true, appointmentRequest: true, quote: true },
+    include: {
+      jobOffer: true,
+      appointmentRequest: true,
+      quote: {
+        include: {
+          booking: {
+            select: { id: true, status: true },
+          },
+        },
+      },
+    },
   });
 
-  res.status(200).json({ messages: messages.reverse(), page, limit });
+  const formattedMessages = messages.reverse().map((m) => {
+    if (!m.quote) return m;
+    return {
+      ...m,
+      quote: {
+        ...m.quote,
+        price: m.quote.price.toString(),
+        hasBooking: !!m.quote.booking,
+        bookingId: m.quote.booking?.id ?? null,
+        bookingStatus: m.quote.booking?.status ?? null,
+      },
+    };
+  });
+
+  res.status(200).json({ messages: formattedMessages, page, limit });
 }
 
 const sendMessageSchema = z.object({

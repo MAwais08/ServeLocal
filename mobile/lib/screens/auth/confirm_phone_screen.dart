@@ -65,6 +65,10 @@ class _ConfirmPhoneScreenState extends State<ConfirmPhoneScreen> {
                       prefixText: '+92  ',
                       keyboardType: TextInputType.phone,
                       textInputAction: TextInputAction.done,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(10),
+                      ],
                       validator: Validators.phone,
                       onSubmitted: (_) => _continue(),
                     ),

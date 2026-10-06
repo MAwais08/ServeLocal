@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../routes.dart';
+import '../../services/review_service.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
@@ -39,10 +40,24 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
     super.didChangeDependencies();
     if (!_initialized) {
       final args = ModalRoute.of(context)?.settings.arguments;
-      if (args is Booking) {
-        _booking = args;
-        final cleanTotal = args.total.replaceAll(RegExp(r'[^\d]'), '');
+      final bookingArg = args is Booking ? args : context.read<BookingController>().active;
+      if (bookingArg != null) {
+        _booking = bookingArg;
+        final cleanTotal = bookingArg.total.replaceAll(RegExp(r'[^\d]'), '');
         _amount.text = cleanTotal.isNotEmpty ? cleanTotal : '100';
+
+        final cId = bookingArg.clientId;
+        if (cId.isNotEmpty && (_booking?.clientRating == null || _booking!.clientRating == 0)) {
+          ReviewService().getClientReviewSummary(cId).then((summary) {
+            if (mounted && summary['avgRating'] != null) {
+              final avg = (summary['avgRating'] as num).toDouble();
+              setState(() {
+                _booking?.clientRating = avg;
+                _booking?.clientReviewCount = (summary['total'] as num?)?.toInt() ?? 0;
+              });
+            }
+          }).catchError((_) {});
+        }
       } else {
         _amount.text = '100';
       }

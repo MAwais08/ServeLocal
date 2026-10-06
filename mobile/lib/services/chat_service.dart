@@ -56,6 +56,13 @@ class ChatService {
       // BookingDraft.selectedDateTime when the quote is accepted) and the
       // human-readable label rendered on the quote card.
       final proposedAt = _parseProposedAt(quote['proposedAt'] as String?);
+      final bookingObj = quote['booking'];
+      final hasBooking = quote['hasBooking'] == true ||
+          bookingObj != null ||
+          quote['bookingId'] != null;
+      final bookingStatus = quote['bookingStatus'] as String? ??
+          (bookingObj is Map ? bookingObj['status']?.toString() : null);
+
       return ChatItem(
         kind: ChatItemKind.quote,
         fromClient: fromClient,
@@ -67,6 +74,8 @@ class ChatService {
         refId: quote['id'] as String? ?? '',
         quoteStatus: quote['status'] as String?,
         accepted: quote['status'] == 'ACCEPTED',
+        hasBooking: hasBooking,
+        bookingStatus: bookingStatus,
       );
     }
 
