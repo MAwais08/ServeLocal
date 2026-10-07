@@ -55,7 +55,10 @@ class _NoNetworkAuthService extends AuthService {
 Widget _verificationHarness(VerificationController v) {
   return MultiProvider(
     providers: [
-      ChangeNotifierProvider<SessionState>(create: (_) => SessionState()..setRole(UserRole.pro)),
+      ChangeNotifierProvider<SessionState>(
+        create: (_) => SessionState()
+          ..adopt(const AppUser(name: 'Test Pro', email: 'pro@example.com', role: UserRole.pro)),
+      ),
       ChangeNotifierProvider<VerificationController>.value(value: v),
     ],
     child: const MaterialApp(home: VerificationScreen()),
@@ -95,7 +98,10 @@ class _FakeSubscriptionService extends SubscriptionService {
 Widget _subscriptionHarness(PaymentController p) {
   return MultiProvider(
     providers: [
-      ChangeNotifierProvider<SessionState>(create: (_) => SessionState()..setRole(UserRole.pro)),
+      ChangeNotifierProvider<SessionState>(
+        create: (_) => SessionState()
+          ..adopt(const AppUser(name: 'Test Pro', email: 'pro@example.com', role: UserRole.pro)),
+      ),
       ChangeNotifierProvider<PaymentController>.value(value: p),
       ChangeNotifierProvider<BookingController>(create: (_) => BookingController()),
     ],
@@ -220,7 +226,10 @@ final _seededInbox = <Map<String, dynamic>>[
 Widget _messagesHarness(ChatController chat, {ValueChanged<Object?>? onChatRoute}) {
   return MultiProvider(
     providers: [
-      ChangeNotifierProvider(create: (_) => SessionState()..setRole(UserRole.client)),
+      ChangeNotifierProvider(
+        create: (_) => SessionState()
+          ..adopt(const AppUser(name: 'Test Client', email: 'client@example.com', role: UserRole.client)),
+      ),
       ChangeNotifierProvider<ChatController>.value(value: chat),
     ],
     child: MaterialApp(
@@ -256,18 +265,14 @@ void main() {
     expect(find.text('Get Started'), findsOneWidget);
   });
 
-  testWidgets('Sign In role toggle swaps client/pro copy', (WidgetTester tester) async {
+  testWidgets('Sign In has no role toggle and neutral copy', (WidgetTester tester) async {
     await pumpApp(tester);
     await openSignIn(tester);
 
-    expect(find.text('Sign in to book local pros'), findsOneWidget);
+    expect(find.text('Sign in to continue'), findsOneWidget);
     expect(find.text('Create account'), findsOneWidget);
-
-    await tester.tap(find.text("I'm a pro"));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Sign in to manage your jobs & earnings'), findsOneWidget);
-    expect(find.text('Become a pro'), findsOneWidget);
+    expect(find.text("I'm a pro"), findsNothing);
+    expect(find.text('I need help'), findsNothing);
   });
 
   testWidgets('Empty Sign In surfaces validation errors', (WidgetTester tester) async {
@@ -311,18 +316,14 @@ void main() {
     expect(find.text('Get Started'), findsOneWidget);
   });
 
-  testWidgets('Sign In role toggle swaps client/pro copy', (WidgetTester tester) async {
+  testWidgets('Sign In has no role toggle and neutral copy', (WidgetTester tester) async {
     await pumpApp(tester);
     await openSignIn(tester);
 
-    expect(find.text('Sign in to book local pros'), findsOneWidget);
+    expect(find.text('Sign in to continue'), findsOneWidget);
     expect(find.text('Create account'), findsOneWidget);
-
-    await tester.tap(find.text("I'm a pro"));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Sign in to manage your jobs & earnings'), findsOneWidget);
-    expect(find.text('Become a pro'), findsOneWidget);
+    expect(find.text("I'm a pro"), findsNothing);
+    expect(find.text('I need help'), findsNothing);
   });
 
   testWidgets('Empty Sign In surfaces validation errors', (WidgetTester tester) async {
@@ -361,6 +362,13 @@ void main() {
     await openSignIn(tester);
 
     await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+
+    // Role picker first — pick "I need a service" then Continue to reach
+    // the actual client form.
+    await tester.tap(find.text('I need a service'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Continue'));

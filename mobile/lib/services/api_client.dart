@@ -18,6 +18,23 @@ class ApiException implements Exception {
   String toString() => 'ApiException($statusCode): $message';
 }
 
+/// Thrown by [AuthService.signIn] when the email/password pair matches an
+/// account in both the Client and Worker tables — the caller must ask the
+/// user which one they meant and resubmit with an explicit role.
+class NeedsRoleChoiceException implements Exception {}
+
+/// Thrown when Firebase has verified who the caller is but no ServLocal
+/// Client/Worker profile exists for them yet (a brand-new Google user, or a
+/// signup interrupted before its profile was created). The caller shows the
+/// role picker, which then calls [AuthService.completeProfile] — the Firebase
+/// user is still signed in, so no token needs to be carried along.
+class NeedsProfileException implements Exception {
+  NeedsProfileException({required this.email, required this.fullName});
+
+  final String email;
+  final String fullName;
+}
+
 class ApiClient {
   static String? _sharedToken;
 

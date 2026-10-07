@@ -17,10 +17,25 @@ if (!admin.apps.length) {
   }
 }
 
-export async function verifyFirebaseIdToken(idToken: string): Promise<{ uid: string; phone_number?: string }> {
+export interface VerifiedFirebaseToken {
+  uid: string;
+  phone_number?: string;
+  email?: string;
+  email_verified?: boolean;
+  name?: string;
+  picture?: string;
+  sign_in_provider?: string;
+}
+
+export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFirebaseToken> {
   const decoded = await admin.auth().verifyIdToken(idToken);
   return {
     uid: decoded.uid,
     phone_number: decoded.phone_number,
+    email: decoded.email,
+    email_verified: decoded.email_verified,
+    name: decoded.name,
+    picture: decoded.picture,
+    sign_in_provider: decoded.firebase?.sign_in_provider,
   };
 }

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/asyncHandler';
-import { signup, login, sendOtp, verifyOtp, requestPasswordReset, confirmPasswordReset, verifyFirebaseTokenHandler, googleAuth, checkAvailability } from '../controllers/auth.controller';
+import { signup, login, sendOtp, verifyOtp, requestPasswordReset, confirmPasswordReset, verifyFirebaseTokenHandler, googleAuth, checkAvailability, firebaseLogin, completeProfile } from '../controllers/auth.controller';
 
 export const authRouter = Router();
 
@@ -15,5 +15,7 @@ authRouter.post('/verify-otp', asyncHandler(verifyOtp));
 authRouter.post('/password-reset/request', asyncHandler(requestPasswordReset));
 authRouter.post('/password-reset/confirm', asyncHandler(confirmPasswordReset));
 authRouter.post('/verify-firebase-token', asyncHandler(verifyFirebaseTokenHandler));
+authRouter.post('/firebase/login', asyncHandler(firebaseLogin));
+authRouter.post('/firebase/complete-profile', asyncHandler(completeProfile));
 
 

@@ -7,6 +7,7 @@ import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../utils/validators.dart';
 import '../../widgets/common.dart';
+import '../../widgets/country_code.dart';
 import '../../widgets/sl_text_field.dart';
 
 /// Shown right after a new social sign-in when the account has no phone on
@@ -22,6 +23,7 @@ class ConfirmPhoneScreen extends StatefulWidget {
 class _ConfirmPhoneScreenState extends State<ConfirmPhoneScreen> {
   final _formKey = GlobalKey<FormState>();
   final _phone = TextEditingController();
+  CountryCode _country = CountryCode.us;
 
   @override
   void dispose() {
@@ -32,7 +34,7 @@ class _ConfirmPhoneScreenState extends State<ConfirmPhoneScreen> {
   void _continue() {
     if (!_formKey.currentState!.validate()) return;
     final signup = context.read<SignupController>();
-    signup.draft.phone = _phone.text.trim();
+    signup.draft.phone = '${_country.dialCode}${_phone.text.trim().replaceAll(RegExp(r'\D'), '')}';
     signup.isCompletingSocialProfile = true;
     FocusScope.of(context).unfocus();
     Navigator.pushNamed(context, Routes.verifyPhone);
@@ -57,15 +59,27 @@ class _ConfirmPhoneScreenState extends State<ConfirmPhoneScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 24, 20, 26),
                   children: [
-                    const SLFieldLabel('Phone Number'),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const SLFieldLabel('Phone Number'),
+                        CountryCodeChip(
+                          country: _country,
+                          onTap: () async {
+                            final picked = await pickCountryCode(context, _country);
+                            if (picked != null) setState(() => _country = picked);
+                          },
+                        ),
+                      ],
+                    ),
                     SLTextField(
                       controller: _phone,
                       icon: Icons.phone_iphone_rounded,
-                      hint: '300 1234567',
-                      prefixText: '+92  ',
+                      hint: '5551234567',
+                      prefixText: '${_country.dialCode}  ',
                       keyboardType: TextInputType.phone,
                       textInputAction: TextInputAction.done,
-                      validator: Validators.phone,
+                      validator: (v) => Validators.phoneForCountry(v, _country),
                       onSubmitted: (_) => _continue(),
                     ),
                     const SizedBox(height: 22),

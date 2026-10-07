@@ -5,6 +5,7 @@ import 'screens/auth/confirm_phone_screen.dart';
 import 'screens/auth/create_account_screen.dart';
 import 'screens/auth/forgot_password_screen.dart';
 import 'screens/auth/preferences_screen.dart';
+import 'screens/auth/role_picker_screen.dart';
 import 'screens/auth/sign_in_screen.dart';
 import 'screens/auth/splash_screen.dart';
 import 'screens/auth/verify_phone_screen.dart';
@@ -71,7 +72,8 @@ final Map<String, WidgetBuilder> appRoutes = {
   Routes.splash: (_) => const SplashScreen(),
   Routes.signIn: (_) => const SignInScreen(),
   Routes.forgotPassword: (_) => const ForgotPasswordScreen(),
-  Routes.createAccount: (_) => const CreateAccountScreen(),
+  Routes.createAccount: (_) => const RolePickerScreen(),
+  Routes.clientSignup: (_) => const CreateAccountScreen(),
   Routes.verifyPhone: (_) => const VerifyPhoneScreen(),
   Routes.confirmPhone: (_) => const ConfirmPhoneScreen(),
   Routes.preferences: (_) => const PreferencesScreen(),

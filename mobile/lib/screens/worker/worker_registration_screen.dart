@@ -11,6 +11,7 @@ import '../../theme.dart';
 import '../../utils/image_pick.dart';
 import '../../utils/validators.dart';
 import '../../widgets/common.dart';
+import '../../widgets/country_code.dart';
 import '../../widgets/sl_location_card.dart';
 import '../../widgets/sl_text_field.dart';
 
@@ -44,6 +45,7 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
   ];
 
   int _currentStep = 1;
+  CountryCode _country = CountryCode.us;
   String _selectedTrade = 'Plumbing';
   String _selectedRadius = '10 mi';
   bool _obscurePassword = true;
@@ -84,7 +86,7 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
       return;
     }
     final signup = context.read<SignupController>();
-    final session = context.read<SessionState>();
+    signup.role = UserRole.pro;
     setState(() {
       _errorMessage = null;
       _busy = true;
@@ -93,9 +95,10 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
       // Matches Create Account's pre-check so a worker signing up with an
       // already-registered email/phone finds out before an OTP is sent, not
       // after they've entered a real code.
+      final fullPhone = '${_country.dialCode}${_phone.text.trim().replaceAll(RegExp(r'\D'), '')}';
       await AuthService().checkAvailability(
         email: _email.text.trim(),
-        phone: _phone.text.trim(),
+        phone: fullPhone,
         role: UserRole.pro,
       );
       if (!mounted) return;
@@ -103,9 +106,8 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
 
       signup.draft.name = _name.text.trim();
       signup.draft.email = _email.text.trim();
-      signup.draft.phone = _phone.text.trim();
+      signup.draft.phone = fullPhone;
       signup.draft.password = _password.text;
-      session.setRole(UserRole.pro);
 
       FocusScope.of(context).unfocus();
       Navigator.pushNamed(context, Routes.verifyPhone);
@@ -320,15 +322,27 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
                   validator: Validators.email,
                 ),
                 const SizedBox(height: 12),
-                const SLFieldLabel('Phone Number'),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const SLFieldLabel('Phone Number'),
+                    CountryCodeChip(
+                      country: _country,
+                      onTap: () async {
+                        final picked = await pickCountryCode(context, _country);
+                        if (picked != null) setState(() => _country = picked);
+                      },
+                    ),
+                  ],
+                ),
                 SLTextField(
                   controller: _phone,
                   icon: Icons.phone_iphone_rounded,
-                  hint: '300 1234567',
-                  prefixText: '+92  ',
+                  hint: '5551234567',
+                  prefixText: '${_country.dialCode}  ',
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
-                  validator: Validators.phone,
+                  validator: (v) => Validators.phoneForCountry(v, _country),
                 ),
                 const SizedBox(height: 12),
                 const SLFieldLabel('Password'),

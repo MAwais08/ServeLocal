@@ -10,6 +10,10 @@ import { requestOtp, confirmOtp } from '../services/otp.service';
 import { generatePasswordResetCode, validatePasswordResetCode } from '../services/password-reset.service';
 import { verifyFirebaseIdToken } from '../lib/firebase';
 
+// How long a completed /auth/verify-otp confirmation stays usable as proof
+// during signup — mirrors OTP_ATTACH_MAX_AGE_MS in users.controller.ts.
+const OTP_SIGNUP_MAX_AGE_MS = 15 * 60 * 1000;
+
 export async function signup(req: Request, res: Response): Promise<void> {
   const parseResult = signupSchema.safeParse(req.body);
   if (!parseResult.success) {
@@ -17,30 +21,53 @@ export async function signup(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const { email, password, fullName, phone, location, role } = parseResult.data;
+  const { email, password, fullName, phone, location, role, firebaseIdToken, otpCode } = parseResult.data;
   const targetRole = role === 'WORKER' ? 'WORKER' : 'CLIENT';
 
-  if (targetRole === 'WORKER') {
-    const existingWorkerEmail = await prisma.worker.findUnique({ where: { email } });
-    if (existingWorkerEmail) {
-      res.status(409).json({ error: 'A pro account with this email already exists' });
+  // One account per email/phone across BOTH tables — an existing account in
+  // either table blocks a new signup, regardless of which role is requested.
+  const [existingEmailClient, existingEmailWorker] = await Promise.all([
+    prisma.client.findUnique({ where: { email } }),
+    prisma.worker.findUnique({ where: { email } }),
+  ]);
+  if (existingEmailClient || existingEmailWorker) {
+    res.status(409).json({ error: 'An account with this email already exists. Sign in instead.' });
+    return;
+  }
+  const [existingPhoneClient, existingPhoneWorker] = await Promise.all([
+    prisma.client.findUnique({ where: { phone } }),
+    prisma.worker.findUnique({ where: { phone } }),
+  ]);
+  if (existingPhoneClient || existingPhoneWorker) {
+    res.status(409).json({ error: 'An account with this phone number already exists. Sign in instead.' });
+    return;
+  }
+
+  // Closes the old trust gap: a bare phone string used to be accepted at
+  // face value here. Now either a Firebase ID token (verified server-side,
+  // must match the submitted phone) or an already-confirmed backend OTP
+  // (see /auth/verify-otp) proves the phone was actually reached — same
+  // pattern as the social "attach phone" path in users.controller.ts.
+  let phoneVerified = false;
+  if (firebaseIdToken) {
+    try {
+      const decoded = await verifyFirebaseIdToken(firebaseIdToken);
+      if (decoded.phone_number !== phone) {
+        res.status(401).json({ error: 'Phone number does not match the verified Firebase token' });
+        return;
+      }
+      phoneVerified = true;
+    } catch (error) {
+      res.status(401).json({ error: 'Invalid or expired Firebase ID token' });
       return;
     }
-    const existingWorkerPhone = await prisma.worker.findUnique({ where: { phone } });
-    if (existingWorkerPhone) {
-      res.status(409).json({ error: 'A pro account with this phone number already exists' });
-      return;
-    }
-  } else {
-    const existingClientEmail = await prisma.client.findUnique({ where: { email } });
-    if (existingClientEmail) {
-      res.status(409).json({ error: 'A client account with this email already exists' });
-      return;
-    }
-    const existingClientPhone = await prisma.client.findUnique({ where: { phone } });
-    if (existingClientPhone) {
-      res.status(409).json({ error: 'A client account with this phone number already exists' });
-      return;
+  } else if (otpCode) {
+    const verifiedOtp = await prisma.otpCode.findFirst({
+      where: { phone, code: otpCode, verified: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (verifiedOtp && Date.now() - verifiedOtp.createdAt.getTime() <= OTP_SIGNUP_MAX_AGE_MS) {
+      phoneVerified = true;
     }
   }
 
@@ -62,6 +89,7 @@ export async function signup(req: Request, res: Response): Promise<void> {
           passwordHash,
           fullName,
           phone,
+          phoneVerified,
           location: location ?? null,
           categoryId: defaultCategory.id,
           trade: 'General Service',
@@ -76,6 +104,7 @@ export async function signup(req: Request, res: Response): Promise<void> {
           passwordHash,
           fullName,
           phone,
+          phoneVerified,
           location: location ?? null,
         },
       });
@@ -89,10 +118,12 @@ export async function signup(req: Request, res: Response): Promise<void> {
     throw error;
   }
 
-  try {
-    await requestOtp(phone);
-  } catch (otpError) {
-    console.warn('Failed to send OTP during signup:', otpError);
+  if (!phoneVerified) {
+    try {
+      await requestOtp(phone);
+    } catch (otpError) {
+      console.warn('Failed to send OTP during signup:', otpError);
+    }
   }
 
   const token = signToken({ userId: userRecord.id, role: userRecord.role });
@@ -116,57 +147,56 @@ export async function checkAvailability(req: Request, res: Response): Promise<vo
     return;
   }
 
-  const { email, phone, role } = parseResult.data;
-  const isWorkerTarget = (role === 'WORKER' || role === 'pro');
-  const isClientTarget = (role === 'CLIENT' || role === 'client');
+  const { email, phone } = parseResult.data;
 
+  // One account per email/phone across BOTH tables — the requested role no
+  // longer narrows which table gets checked, an existing account in either
+  // table blocks the new signup.
   if (email) {
-    if (isWorkerTarget) {
-      const existingWorker = await prisma.worker.findUnique({ where: { email } });
-      if (existingWorker) {
-        res.status(409).json({ error: 'A pro account with this email already exists' });
-        return;
-      }
-    } else if (isClientTarget) {
-      const existingClient = await prisma.client.findUnique({ where: { email } });
-      if (existingClient) {
-        res.status(409).json({ error: 'A client account with this email already exists' });
-        return;
-      }
-    } else {
-      const existingClient = await prisma.client.findUnique({ where: { email } });
-      const existingWorker = await prisma.worker.findUnique({ where: { email } });
-      if (existingClient || existingWorker) {
-        res.status(409).json({ error: 'An account with this email already exists' });
-        return;
-      }
+    const [existingClient, existingWorker] = await Promise.all([
+      prisma.client.findUnique({ where: { email } }),
+      prisma.worker.findUnique({ where: { email } }),
+    ]);
+    if (existingClient || existingWorker) {
+      res.status(409).json({ error: 'An account with this email already exists. Sign in instead.' });
+      return;
     }
   }
 
   if (phone) {
-    if (isWorkerTarget) {
-      const existingWorker = await prisma.worker.findUnique({ where: { phone } });
-      if (existingWorker) {
-        res.status(409).json({ error: 'A pro account with this phone number already exists' });
-        return;
-      }
-    } else if (isClientTarget) {
-      const existingClient = await prisma.client.findUnique({ where: { phone } });
-      if (existingClient) {
-        res.status(409).json({ error: 'A client account with this phone number already exists' });
-        return;
-      }
-    } else {
-      const existingClient = await prisma.client.findUnique({ where: { phone } });
-      const existingWorker = await prisma.worker.findUnique({ where: { phone } });
-      if (existingClient || existingWorker) {
-        res.status(409).json({ error: 'An account with this phone number already exists' });
-        return;
-      }
+    const [existingClient, existingWorker] = await Promise.all([
+      prisma.client.findUnique({ where: { phone } }),
+      prisma.worker.findUnique({ where: { phone } }),
+    ]);
+    if (existingClient || existingWorker) {
+      res.status(409).json({ error: 'An account with this phone number already exists. Sign in instead.' });
+      return;
     }
   }
 
   res.status(200).json({ available: true });
+}
+
+function issueLoginToken(res: Response, account: any, role: 'CLIENT' | 'WORKER', status = 200): void {
+  if (account.suspended) {
+    res.status(403).json({ error: 'This account has been suspended' });
+    return;
+  }
+
+  const token = signToken({ userId: account.id, role });
+  res.status(status).json({
+    token,
+    user: {
+      id: account.id,
+      email: account.email,
+      fullName: account.fullName,
+      phone: account.phone,
+      location: account.location,
+      role,
+      verificationStatus: role === 'WORKER' ? account.verificationStatus : undefined,
+      trade: role === 'WORKER' ? account.trade : undefined,
+    },
+  });
 }
 
 export async function login(req: Request, res: Response): Promise<void> {
@@ -180,60 +210,55 @@ export async function login(req: Request, res: Response): Promise<void> {
   const isWorkerRequested = (requestedRole === 'WORKER' || requestedRole === 'pro');
   const isClientRequested = (requestedRole === 'CLIENT' || requestedRole === 'client');
 
-  let client: any = null;
-  let worker: any = null;
-
-  if (isWorkerRequested) {
-    worker = await prisma.worker.findUnique({ where: { email } });
-    if (!worker) {
-      res.status(401).json({ error: 'No pro account found with this email. Switch to "I need help" or register as a pro.' });
+  // An explicit role means this is the chooser's resubmit (or any future
+  // caller that already knows which table) — go straight to that table.
+  if (isWorkerRequested || isClientRequested) {
+    const account = isWorkerRequested
+      ? await prisma.worker.findUnique({ where: { email } })
+      : await prisma.client.findUnique({ where: { email } });
+    // An account Firebase owns (firebaseUid set) can't be signed into with the
+    // legacy bcrypt hash — that hash goes stale the moment the password is
+    // changed in Firebase, and honouring it would let an old password back in.
+    if (!account || account.firebaseUid || !(await bcrypt.compare(password, account.passwordHash))) {
+      res.status(401).json({ error: 'Invalid email or password' });
       return;
     }
-  } else if (isClientRequested) {
-    client = await prisma.client.findUnique({ where: { email } });
-    if (!client) {
-      res.status(401).json({ error: 'No client account found with this email. Switch to "I\'m a pro" or create a client account.' });
-      return;
-    }
-  } else {
-    client = await prisma.client.findUnique({ where: { email } });
-    worker = client ? null : await prisma.worker.findUnique({ where: { email } });
+    issueLoginToken(res, account, isWorkerRequested ? 'WORKER' : 'CLIENT');
+    return;
   }
 
-  const account = client || worker;
-  const role = client ? 'CLIENT' : 'WORKER';
+  // The single sign-in screen sends no role — search both tables.
+  const [client, worker] = await Promise.all([
+    prisma.client.findUnique({ where: { email } }),
+    prisma.worker.findUnique({ where: { email } }),
+  ]);
 
-  if (!account) {
+  if (!client && !worker) {
     res.status(401).json({ error: 'Invalid email or password' });
     return;
   }
 
-  const passwordMatches = await bcrypt.compare(password, account.passwordHash);
-  if (!passwordMatches) {
-    res.status(401).json({ error: 'Invalid email or password' });
+  // Accounts Firebase owns are excluded — see the explicit-role branch above.
+  const clientMatches = client && !client.firebaseUid ? await bcrypt.compare(password, client.passwordHash) : false;
+  const workerMatches = worker && !worker.firebaseUid ? await bcrypt.compare(password, worker.passwordHash) : false;
+
+  if (clientMatches && workerMatches) {
+    // Same email + password work for both a client and a worker row — let
+    // the app ask which account the person meant instead of silently
+    // picking one.
+    res.status(200).json({ needsRoleChoice: true });
+    return;
+  }
+  if (clientMatches) {
+    issueLoginToken(res, client, 'CLIENT');
+    return;
+  }
+  if (workerMatches) {
+    issueLoginToken(res, worker, 'WORKER');
     return;
   }
 
-  if (account.suspended) {
-    res.status(403).json({ error: 'This account has been suspended' });
-    return;
-  }
-
-  const token = signToken({ userId: account.id, role });
-
-  res.status(200).json({
-    token,
-    user: {
-      id: account.id,
-      email: account.email,
-      fullName: account.fullName,
-      phone: account.phone,
-      location: account.location,
-      role,
-      verificationStatus: worker ? worker.verificationStatus : undefined,
-      trade: worker ? worker.trade : undefined,
-    },
-  });
+  res.status(401).json({ error: 'Invalid email or password' });
 }
 
 const phoneSchema = z.object({ phone: z.string().regex(/^\+[1-9]\d{1,14}$/, 'Phone must be in E.164 format (e.g. +15555550123)') });
@@ -399,10 +424,19 @@ export async function googleAuth(req: Request, res: Response): Promise<void> {
 
     const fullName = name || email.split('@')[0];
     const avatarUrl = picture || null;
+    const hasRole = role === 'WORKER' || role === 'pro' || role === 'CLIENT' || role === 'client';
     const targetRole = (role === 'WORKER' || role === 'pro') ? 'WORKER' : 'CLIENT';
 
     let existingClient = await prisma.client.findUnique({ where: { email } });
     let existingWorker = await prisma.worker.findUnique({ where: { email } });
+
+    // Brand-new email, no role told us which table to create in yet — the
+    // mobile app opens the role picker and resends this same token with a
+    // role once the person answers.
+    if (!existingClient && !existingWorker && !hasRole) {
+      res.status(200).json({ needsRole: true, email, fullName });
+      return;
+    }
 
     let userRecord: { id: string; email: string; fullName: string; phone: string | null; location: string | null; role: string; avatarUrl?: string | null; verificationStatus?: string | null; trade?: string | null };
 
@@ -453,5 +487,176 @@ export async function googleAuth(req: Request, res: Response): Promise<void> {
     res.status(200).json({ token, user: userRecord });
   } catch (error: any) {
     res.status(401).json({ error: error?.message || 'Failed to authenticate with Google' });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Firebase-native auth. Firebase proves WHO the caller is (email/password,
+// Google, or phone — all handled client-side by the Firebase SDK); this
+// backend then looks up (or creates) the matching Client/Worker profile and
+// mints the same backend JWT every other route already trusts (requireAuth).
+// ---------------------------------------------------------------------------
+
+const firebaseLoginSchema = z.object({ idToken: z.string().min(1) });
+
+async function findAccountsByFirebaseUid(uid: string) {
+  const [client, worker] = await Promise.all([
+    prisma.client.findUnique({ where: { firebaseUid: uid } }),
+    prisma.worker.findUnique({ where: { firebaseUid: uid } }),
+  ]);
+  return { client, worker };
+}
+
+export async function firebaseLogin(req: Request, res: Response): Promise<void> {
+  const parseResult = firebaseLoginSchema.safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(400).json({ error: parseResult.error.flatten().fieldErrors });
+    return;
+  }
+
+  let decoded;
+  try {
+    decoded = await verifyFirebaseIdToken(parseResult.data.idToken);
+  } catch {
+    res.status(401).json({ error: 'Invalid or expired Firebase ID token' });
+    return;
+  }
+
+  const { client, worker } = await findAccountsByFirebaseUid(decoded.uid);
+  if (client) {
+    issueLoginToken(res, client, 'CLIENT');
+    return;
+  }
+  if (worker) {
+    issueLoginToken(res, worker, 'WORKER');
+    return;
+  }
+
+  // A valid Firebase identity with no ServLocal profile yet (a brand-new
+  // Google user, or a signup interrupted before complete-profile) — the app
+  // opens the role picker, then calls complete-profile with this same token.
+  res.status(200).json({
+    needsProfile: true,
+    email: decoded.email ?? null,
+    fullName: decoded.name ?? null,
+  });
+}
+
+const completeProfileSchema = z.object({
+  idToken: z.string().min(1),
+  role: z.enum(['CLIENT', 'WORKER']),
+  fullName: z.string().trim().min(2).optional(),
+  phone: z.string().regex(/^\+[1-9]\d{1,14}$/, 'Phone must be in E.164 format (e.g. +15555550123)').optional(),
+  location: z.string().trim().max(200).optional(),
+});
+
+export async function completeProfile(req: Request, res: Response): Promise<void> {
+  const parseResult = completeProfileSchema.safeParse(req.body);
+  if (!parseResult.success) {
+    res.status(400).json({ error: parseResult.error.flatten().fieldErrors });
+    return;
+  }
+  const { idToken, role, fullName, phone: submittedPhone, location } = parseResult.data;
+
+  let decoded;
+  try {
+    decoded = await verifyFirebaseIdToken(idToken);
+  } catch {
+    res.status(401).json({ error: 'Invalid or expired Firebase ID token' });
+    return;
+  }
+
+  // Accounts are keyed by email — a phone-only Firebase identity has to add an
+  // email (or sign in with Google) before it can get a profile.
+  const email = decoded.email;
+  if (!email) {
+    res.status(400).json({ error: 'This sign-in has no email address. Sign up with email or Google first.' });
+    return;
+  }
+
+  const { client: existingClient, worker: existingWorker } = await findAccountsByFirebaseUid(decoded.uid);
+  if (existingClient || existingWorker) {
+    res.status(409).json({ error: 'A profile already exists for this account. Sign in instead.' });
+    return;
+  }
+
+  const [emailClient, emailWorker] = await Promise.all([
+    prisma.client.findUnique({ where: { email } }),
+    prisma.worker.findUnique({ where: { email } }),
+  ]);
+  if (emailClient || emailWorker) {
+    res.status(409).json({ error: 'An account with this email already exists. Sign in instead.' });
+    return;
+  }
+
+  // The phone number is only ever trusted from the verified Firebase token —
+  // a phone the caller merely typed in is rejected rather than silently stored
+  // unverified.
+  const verifiedPhone = decoded.phone_number ?? null;
+  if (submittedPhone && submittedPhone !== verifiedPhone) {
+    res
+      .status(verifiedPhone ? 401 : 400)
+      .json({ error: verifiedPhone ? 'Phone number does not match the verified Firebase token' : 'Verify your phone number before submitting it' });
+    return;
+  }
+  if (verifiedPhone) {
+    const [phoneClient, phoneWorker] = await Promise.all([
+      prisma.client.findUnique({ where: { phone: verifiedPhone } }),
+      prisma.worker.findUnique({ where: { phone: verifiedPhone } }),
+    ]);
+    if (phoneClient || phoneWorker) {
+      res.status(409).json({ error: 'An account with this phone number already exists. Sign in instead.' });
+      return;
+    }
+  }
+
+  const displayName = fullName ?? decoded.name ?? email.split('@')[0];
+  const avatarUrl = decoded.picture ?? null;
+
+  try {
+    if (role === 'WORKER') {
+      let defaultCategory = await prisma.category.findFirst();
+      if (!defaultCategory) {
+        defaultCategory = await prisma.category.create({
+          data: { name: 'General Service', group: 'General', icon: 'work', sortOrder: 1, active: true },
+        });
+      }
+      const worker = await prisma.worker.create({
+        data: {
+          firebaseUid: decoded.uid,
+          email,
+          passwordHash: '',
+          fullName: displayName,
+          phone: verifiedPhone,
+          phoneVerified: verifiedPhone !== null,
+          avatarUrl,
+          location: location ?? null,
+          categoryId: defaultCategory.id,
+          trade: 'General Service',
+          visitFee: 0,
+        },
+      });
+      issueLoginToken(res, worker, 'WORKER', 201);
+    } else {
+      const client = await prisma.client.create({
+        data: {
+          firebaseUid: decoded.uid,
+          email,
+          passwordHash: '',
+          fullName: displayName,
+          phone: verifiedPhone,
+          phoneVerified: verifiedPhone !== null,
+          avatarUrl,
+          location: location ?? null,
+        },
+      });
+      issueLoginToken(res, client, 'CLIENT', 201);
+    }
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      res.status(409).json({ error: 'An account with this email or phone number already exists' });
+      return;
+    }
+    throw error;
   }
 }

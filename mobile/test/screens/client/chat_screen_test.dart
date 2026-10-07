@@ -68,7 +68,10 @@ Widget _buildTestWidget({
 }) {
   return MultiProvider(
     providers: [
-      ChangeNotifierProvider(create: (_) => SessionState()..setRole(role)),
+      ChangeNotifierProvider(
+        create: (_) => SessionState()
+          ..adopt(AppUser(name: 'Test User', email: 'test@example.com', role: role)),
+      ),
       ChangeNotifierProvider(create: (_) => chat ?? ChatController()),
       ChangeNotifierProvider(create: (_) => booking ?? BookingController()),
       ChangeNotifierProvider(create: (_) => AddressController()),

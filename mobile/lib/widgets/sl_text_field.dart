@@ -235,6 +235,19 @@ class SLOtpFieldState extends State<SLOtpField> {
 
   String get code => _controllers.map((c) => c.text).join();
 
+  /// Wipes every box and returns focus to the first one — used after a
+  /// rejected code so the user isn't left staring at a wrong-but-still-filled
+  /// entry.
+  void clear() {
+    for (final c in _controllers) {
+      c.clear();
+    }
+    if (mounted) {
+      _nodes.first.requestFocus();
+      setState(() {});
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -341,6 +354,7 @@ class SLOtpFieldState extends State<SLOtpField> {
           cursorWidth: 2.2,
           style: SL.sora(22, weight: FontWeight.w800, color: SL.ink),
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          autofillHints: i == 0 ? const [AutofillHints.oneTimeCode] : null,
           onChanged: (v) => _onChanged(i, v),
           decoration: InputDecoration(
             counterText: '',

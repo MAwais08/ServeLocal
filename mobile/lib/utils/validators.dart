@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 
+import '../widgets/country_code.dart';
+
 /// Reusable form-field validators returning an error string or null.
 abstract final class Validators {
   static String? required(String? v, [String field = 'This field']) =>
@@ -36,6 +38,17 @@ abstract final class Validators {
     if (v == null || v.trim().isEmpty) return 'Phone number is required';
     final digits = v.replaceAll(RegExp(r'\D'), '');
     return digits.length < 10 ? 'Enter a valid phone number' : null;
+  }
+
+  /// Validates just the local-number part (no dial code) against the
+  /// selected [CountryCode]'s expected digit count.
+  static String? phoneForCountry(String? v, CountryCode country) {
+    if (v == null || v.trim().isEmpty) return 'Phone number is required';
+    final digits = v.replaceAll(RegExp(r'\D'), '');
+    if (digits.length != country.digitLength) {
+      return 'Enter a valid ${country.digitLength}-digit number';
+    }
+    return null;
   }
 
   static String? amount(String? v, [String field = 'Amount']) {

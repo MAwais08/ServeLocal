@@ -57,8 +57,6 @@ class _WorkerPlanScreenState extends State<WorkerPlanScreen> {
         location: user.location,
         avatarUrl: user.avatarUrl,
       ));
-    } else {
-      session.setRole(UserRole.pro);
     }
 
     if (!mounted) return;

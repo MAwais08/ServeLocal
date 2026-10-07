@@ -5,6 +5,7 @@ abstract final class Routes {
   static const signIn = '/sign-in';
   static const forgotPassword = '/forgot-password';
   static const createAccount = '/create-account';
+  static const clientSignup = '/create-account/client';
   static const verifyPhone = '/verify-phone';
   static const confirmPhone = '/confirm-phone';
   static const preferences = '/preferences';

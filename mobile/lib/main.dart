@@ -24,7 +24,11 @@ void main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
-    if (kDebugMode) {
+    // Only disables real SMS verification when explicitly opted into via
+    // `--dart-define=FIREBASE_TEST_PHONES=true` — every debug build used to
+    // do this unconditionally, silently swallowing real SMS on a real device.
+    const testPhonesEnabled = bool.fromEnvironment('FIREBASE_TEST_PHONES');
+    if (kDebugMode && testPhonesEnabled) {
       await FirebaseAuth.instance.setSettings(appVerificationDisabledForTesting: true);
     }
   } catch (_) {}

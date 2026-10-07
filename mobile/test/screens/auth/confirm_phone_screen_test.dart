@@ -18,7 +18,7 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pump();
 
-    expect(find.text('Enter a valid phone number'), findsOneWidget);
+    expect(find.text('Enter a valid 10-digit number'), findsOneWidget);
     expect(signup.isCompletingSocialProfile, isFalse);
   });
 
@@ -37,8 +37,33 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    expect(signup.draft.phone, equals('5551234567'));
+    // Default country is US (+1): the stored number carries the dial code, so
+    // what the UI shows is exactly what gets sent to Firebase.
+    expect(signup.draft.phone, equals('+15551234567'));
     expect(signup.isCompletingSocialProfile, isTrue);
     expect(find.text('Verify Phone Placeholder'), findsOneWidget);
+  });
+
+  testWidgets('choosing Pakistan stores the number with +92, not +1', (tester) async {
+    final signup = SignupController();
+    await tester.pumpWidget(
+      MaterialApp(
+        routes: {
+          Routes.verifyPhone: (_) => const Scaffold(body: Text('Verify Phone Placeholder')),
+        },
+        home: ChangeNotifierProvider.value(value: signup, child: const ConfirmPhoneScreen()),
+      ),
+    );
+
+    await tester.tap(find.text('US +1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pakistan (+92)'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField), '3001234567');
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(signup.draft.phone, equals('+923001234567'));
   });
 }

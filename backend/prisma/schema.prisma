@@ -106,6 +106,7 @@ model Client {
   id            String   @id @default(uuid())
   email         String   @unique
   passwordHash  String
+  firebaseUid   String?  @unique
   fullName      String
   phone         String?  @unique
   phoneVerified Boolean  @default(false)
@@ -150,6 +151,7 @@ model Worker {
   id                   String             @id @default(uuid())
   email                String             @unique
   passwordHash         String
+  firebaseUid          String?            @unique
   fullName             String
   phone                String?            @unique
   phoneVerified        Boolean            @default(false)

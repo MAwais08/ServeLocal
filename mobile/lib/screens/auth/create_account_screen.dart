@@ -10,6 +10,7 @@ import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../utils/validators.dart';
 import '../../widgets/common.dart';
+import '../../widgets/country_code.dart';
 import '../../widgets/sl_text_field.dart';
 
 /// C — Create Account · Step 1. Validated fields flow into the shared signup
@@ -30,6 +31,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   bool _agree = true;
   bool _busy = false;
   String? _errorMessage;
+  CountryCode _country = CountryCode.us;
 
   @override
   void dispose() {
@@ -52,18 +54,21 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       _busy = true;
     });
     try {
+      final signup = context.read<SignupController>();
+      signup.role = UserRole.client;
+      final fullPhone = '${_country.dialCode}${_phone.text.trim().replaceAll(RegExp(r'\D'), '')}';
       await AuthService().checkAvailability(
         email: _email.text.trim(),
-        phone: _phone.text.trim(),
+        phone: fullPhone,
         role: UserRole.client,
       );
       if (!mounted) return;
       setState(() => _busy = false);
 
-      final draft = context.read<SignupController>().draft;
+      final draft = signup.draft;
       draft.name = _name.text.trim();
       draft.email = _email.text.trim();
-      draft.phone = _phone.text.trim();
+      draft.phone = fullPhone;
       draft.password = _password.text;
       FocusScope.of(context).unfocus();
       Navigator.pushNamed(context, Routes.verifyPhone);
@@ -183,15 +188,27 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                             validator: Validators.email,
                           ),
                           const SizedBox(height: 15),
-                          const SLFieldLabel('Phone Number'),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const SLFieldLabel('Phone Number'),
+                              CountryCodeChip(
+                                country: _country,
+                                onTap: () async {
+                                  final picked = await pickCountryCode(context, _country);
+                                  if (picked != null) setState(() => _country = picked);
+                                },
+                              ),
+                            ],
+                          ),
                           SLTextField(
                             controller: _phone,
                             icon: Icons.phone_iphone_rounded,
-                            hint: '300 1234567',
-                            prefixText: '+92  ',
+                            hint: '5551234567',
+                            prefixText: '${_country.dialCode}  ',
                             keyboardType: TextInputType.phone,
                             textInputAction: TextInputAction.next,
-                            validator: Validators.phone,
+                            validator: (v) => Validators.phoneForCountry(v, _country),
                           ),
                           const SizedBox(height: 15),
                           const SLFieldLabel('Password'),

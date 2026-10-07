@@ -26,23 +26,27 @@ class VerifyPhoneScreen extends StatefulWidget {
 class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
   String _code = '';
   bool _busy = false;
-  int _seconds = 42;
+  bool _sending = true;
+  int _seconds = 0;
   Timer? _timer;
   String? _verificationId;
+  int? _resendToken;
+  final _otpKey = GlobalKey<SLOtpFieldState>();
 
   @override
   void initState() {
     super.initState();
-    _startCountdown();
-    _sendInitialOtp();
+    _sendOtpViaFirebase();
   }
 
-  Future<void> _sendInitialOtp() async {
+  Future<void> _sendOtpViaFirebase({int? resendToken}) async {
     final rawPhone = context.read<SignupController>().draft.phone;
     final phone = ApiClient.formatE164(rawPhone);
+    setState(() => _sending = true);
     try {
       await FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: phone,
+        forceResendingToken: resendToken,
         verificationCompleted: (PhoneAuthCredential credential) async {
           if (_busy || !mounted) return;
           if (credential.smsCode != null && mounted) {
@@ -55,28 +59,38 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
           // whose phone auto-verified never got a real account or worker onboarding.
           await _completeWithCredential(credential);
         },
-        verificationFailed: (FirebaseAuthException e) async {
-          try {
-            await AuthService().sendOtp(phone);
-            if (mounted) slSnack(context, 'Verification code sent to $phone!');
-          } catch (_) {}
+        verificationFailed: (FirebaseAuthException e) {
+          if (!mounted) return;
+          // No silent fallback: a phone that Firebase couldn't text can't be
+          // verified, and signup needs a Firebase identity. Say why, and let
+          // the countdown-less Resend button retry.
+          setState(() => _sending = false);
+          slSnack(context, AuthService.friendlyFirebaseError(e.code), icon: Icons.error_outline);
         },
         codeSent: (String verificationId, int? resendToken) {
           if (!mounted) return;
           setState(() {
             _verificationId = verificationId;
+            _resendToken = resendToken;
+            _sending = false;
           });
           slSnack(context, 'SMS code sent to $phone');
+          _startCountdown();
         },
         codeAutoRetrievalTimeout: (String verificationId) {
           _verificationId = verificationId;
         },
       );
-    } catch (_) {
-      try {
-        await AuthService().sendOtp(phone);
-        if (mounted) slSnack(context, 'Verification code sent to $phone!');
-      } catch (_) {}
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      slSnack(
+        context,
+        e is FirebaseAuthException
+            ? AuthService.friendlyFirebaseError(e.code)
+            : 'Couldn\'t send the code. Please try again',
+        icon: Icons.error_outline,
+      );
     }
   }
 
@@ -88,7 +102,7 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
 
   void _startCountdown() {
     _timer?.cancel();
-    setState(() => _seconds = 42);
+    setState(() => _seconds = 60);
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (_seconds <= 1) {
         t.cancel();
@@ -101,87 +115,66 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
 
   Future<void> _verify() async {
     FocusScope.of(context).unfocus();
-    if (_verificationId != null && _verificationId!.isNotEmpty) {
-      final credential = PhoneAuthProvider.credential(
-        verificationId: _verificationId!,
-        smsCode: _code.trim(),
-      );
-      await _completeWithCredential(credential);
+    final verificationId = _verificationId;
+    if (verificationId == null || verificationId.isEmpty) {
+      slSnack(context, 'The code hasn\'t been sent yet — try Resend code', icon: Icons.error_outline);
       return;
     }
-
-    // No Firebase verification session at all (verifyPhoneNumber never reached
-    // codeSent) — fall back entirely to the custom backend OTP flow.
-    final signup = context.read<SignupController>();
-    final session = context.read<SessionState>();
-    final isPro = session.isPro;
-    final phone = signup.draft.phone;
-    setState(() => _busy = true);
-    try {
-      if (signup.isCompletingSocialProfile) {
-        await AuthService().verifyOtp(phone, _code);
-        await AuthService().attachVerifiedPhone(phone: ApiClient.formatE164(phone), otpCode: _code);
-        await session.tryRestoreSession();
-      } else {
-        await AuthService().verifyOtp(phone, _code);
-        final user = await signup.submit(isPro ? UserRole.pro : UserRole.client);
-        session.adopt(user);
-      }
-
-      if (!mounted) return;
-      setState(() => _busy = false);
-      _goNext(isPro);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      slSnack(context, e.message, icon: Icons.error_outline);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      slSnack(context, e.toString().replaceFirst(RegExp(r'^Exception:\s*'), ''), icon: Icons.error_outline);
-    }
+    await _completeWithCredential(
+      PhoneAuthProvider.credential(verificationId: verificationId, smsCode: _code.trim()),
+    );
   }
 
   /// Shared by manual code entry and Android's automatic SMS-retrieval
-  /// callback — both end up with a signed-in Firebase credential that still
-  /// needs to create/attach the ServLocal account before moving on, and both
+  /// callback — both end up with a verified phone credential that must be tied
+  /// to a Firebase identity and a ServLocal profile before moving on, and both
   /// must land on the same next screen (worker registration vs. preferences).
+  ///
+  /// Fresh signup: the phone credential creates the Firebase user, the
+  /// email/password from the form is linked onto it, then the profile is
+  /// created. Google user adding a number: the credential is linked to the
+  /// Firebase user who is already signed in, then attached to the profile.
   Future<void> _completeWithCredential(PhoneAuthCredential credential) async {
     final signup = context.read<SignupController>();
     final session = context.read<SessionState>();
-    final isPro = session.isPro;
+    final auth = AuthService();
+    final isPro = signup.role == UserRole.pro;
     if (!mounted) return;
     setState(() => _busy = true);
     try {
-      final userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
-      final idToken = await userCredential.user?.getIdToken();
       if (signup.isCompletingSocialProfile) {
-        final formattedPhone = ApiClient.formatE164(signup.draft.phone);
-        await AuthService().attachVerifiedPhone(phone: formattedPhone, firebaseIdToken: idToken);
+        final user = await auth.applyPhoneCredential(credential, linkToCurrent: true);
+        final idToken = await user.getIdToken(true);
+        if (idToken == null) {
+          throw ApiException(statusCode: 401, message: 'Could not read your sign-in. Please try again');
+        }
+        await auth.attachVerifiedPhone(
+          phone: ApiClient.formatE164(signup.draft.phone),
+          firebaseIdToken: idToken,
+        );
         await session.tryRestoreSession();
       } else {
-        if (idToken != null) {
-          await AuthService().verifyFirebaseToken(idToken);
-        }
-        final user = await signup.submit(isPro ? UserRole.pro : UserRole.client);
-        session.adopt(user);
+        final user = await auth.applyPhoneCredential(credential, linkToCurrent: false);
+        await auth.linkEmailPassword(user, signup.draft.email, signup.draft.password);
+        session.adopt(await signup.submit(isPro ? UserRole.pro : UserRole.client));
       }
 
       if (!mounted) return;
       setState(() => _busy = false);
       _goNext(isPro);
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      slSnack(context, e.message ?? 'That code doesn\'t look right', icon: Icons.error_outline);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      slSnack(context, e.message, icon: Icons.error_outline);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _busy = false);
-      slSnack(context, e.toString().replaceFirst(RegExp(r'^Exception:\s*'), ''), icon: Icons.error_outline);
+      _otpKey.currentState?.clear();
+      setState(() {
+        _busy = false;
+        _code = '';
+      });
+      final message = e is FirebaseAuthException
+          ? AuthService.friendlyFirebaseError(e.code)
+          : e is ApiException
+              ? e.message
+              : e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      slSnack(context, message, icon: Icons.error_outline);
     }
   }
 
@@ -288,8 +281,18 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
                           ),
                         ),
                         const SizedBox(height: 28),
-                        SLOtpField(onChanged: (v) => setState(() => _code = v)),
-                        const SizedBox(height: 22),
+                        SLOtpField(
+                          key: _otpKey,
+                          onChanged: (v) => setState(() => _code = v),
+                          onCompleted: (v) {
+                            if (!_busy) _verify();
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        if (_sending)
+                          Text('Sending code…', style: SL.manrope(12.5, color: SL.hint)),
+                        const SizedBox(height: 10),
+                        if (!_sending)
                         Center(
                           child: _seconds > 0
                               ? Container(
@@ -318,21 +321,7 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
                                   ),
                                 )
                               : GestureDetector(
-                                  onTap: () async {
-                                    _startCountdown();
-                                    final phone = context.read<SignupController>().draft.phone;
-                                    try {
-                                      await AuthService().sendOtp(phone);
-                                      if (!context.mounted) return;
-                                      slSnack(context, 'A new code is on its way');
-                                    } on ApiException catch (e) {
-                                      if (!context.mounted) return;
-                                      slSnack(context, e.message, icon: Icons.error_outline);
-                                    } catch (_) {
-                                      if (!context.mounted) return;
-                                      slSnack(context, 'A new code is on its way');
-                                    }
-                                  },
+                                  onTap: () => _sendOtpViaFirebase(resendToken: _resendToken),
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                     decoration: BoxDecoration(

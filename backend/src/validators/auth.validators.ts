@@ -7,6 +7,8 @@ export const signupSchema = z.object({
   phone: z.string().regex(/^\+[1-9]\d{1,14}$/, 'Phone must be in E.164 format (e.g. +15555550123)'),
   location: z.string().trim().max(200).optional(),
   role: z.enum(['CLIENT', 'WORKER']).optional(),
+  firebaseIdToken: z.string().optional(),
+  otpCode: z.string().length(6).optional(),
 });
 
 export type SignupInput = z.infer<typeof signupSchema>;

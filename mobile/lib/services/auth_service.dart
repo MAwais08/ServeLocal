@@ -1,11 +1,16 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb, debugPrint;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../models/models.dart';
 import 'api_client.dart';
 import 'token_storage.dart';
 
+/// Identity is handled by Firebase Auth (email/password, Google, phone); this
+/// service then exchanges the Firebase ID token for the ServLocal backend's own
+/// JWT, which every other API call still uses. Password sign-in falls back to
+/// the legacy backend login for accounts not yet migrated into Firebase.
 class AuthService {
   final ApiClient _api;
   final TokenStorage _storage;
@@ -14,17 +19,105 @@ class AuthService {
       : _api = api ?? ApiClient(),
         _storage = storage ?? TokenStorage();
 
+  /// The web OAuth client Firebase's Google provider is configured with
+  /// (google-services.json → oauth_client, client_type 3). A Google ID token
+  /// must be minted for this audience for Firebase to accept it.
+  static const _googleWebClientId =
+      '151717517423-dh1ph70jkuvp7kkbfcjk78tklt792fnl.apps.googleusercontent.com';
+
+  /// Firebase reports an unknown email and a wrong password with a mix of
+  /// these codes depending on the project's enumeration-protection setting.
+  static const _credentialMissCodes = {
+    'user-not-found',
+    'wrong-password',
+    'invalid-credential',
+    'invalid-login-credentials',
+    'invalid-email',
+  };
+
+  /// Null (rather than a throw) when Firebase isn't initialised, e.g. in
+  /// widget tests.
+  User? get _firebaseUser {
+    try {
+      return FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<AppUser> signIn({
     required String email,
     required String password,
-    required UserRole role,
+    UserRole? role,
   }) async {
+    User? firebaseUser;
+    try {
+      final cred = await FirebaseAuth.instance
+          .signInWithEmailAndPassword(email: email.trim(), password: password);
+      firebaseUser = cred.user;
+    } on FirebaseAuthException catch (e) {
+      if (!_credentialMissCodes.contains(e.code)) {
+        throw ApiException(statusCode: 401, message: friendlyFirebaseError(e.code));
+      }
+      // Not a Firebase account (or wrong password) — try the legacy login below.
+    } catch (_) {
+      // Firebase unavailable — legacy login below.
+    }
+    if (firebaseUser != null) return _loginWithFirebaseUser(firebaseUser);
+
     final res = await _api.post('/auth/login', {
       'email': email.trim(),
       'password': password,
-      'role': role == UserRole.pro ? 'WORKER' : 'CLIENT',
+      if (role != null) 'role': role == UserRole.pro ? 'WORKER' : 'CLIENT',
     });
 
+    if (res is Map<String, dynamic> && res['needsRoleChoice'] == true) {
+      throw NeedsRoleChoiceException();
+    }
+    return _adoptBackendSession(res);
+  }
+
+  /// Exchanges a signed-in Firebase user for a backend session. Throws
+  /// [NeedsProfileException] when the identity has no Client/Worker profile yet.
+  Future<AppUser> _loginWithFirebaseUser(User user) async {
+    final idToken = await user.getIdToken();
+    if (idToken == null) {
+      throw ApiException(statusCode: 401, message: 'Could not read your sign-in. Please try again');
+    }
+    final res = await _api.post('/auth/firebase/login', {'idToken': idToken});
+    if (res is Map<String, dynamic> && res['needsProfile'] == true) {
+      throw NeedsProfileException(
+        email: res['email'] as String? ?? user.email ?? '',
+        fullName: res['fullName'] as String? ?? user.displayName ?? '',
+      );
+    }
+    return _adoptBackendSession(res);
+  }
+
+  /// Creates the Client/Worker profile for the currently signed-in Firebase
+  /// user. The backend takes the verified phone and email from the token
+  /// itself, so only the role and optional profile fields are sent.
+  Future<AppUser> completeProfile({
+    required UserRole role,
+    String? fullName,
+    String? location,
+  }) async {
+    final user = _firebaseUser;
+    if (user == null) {
+      throw ApiException(statusCode: 401, message: 'Your sign-in expired. Please sign in again');
+    }
+    // Force a refresh so a phone/email linked a moment ago is in the token.
+    final idToken = await user.getIdToken(true);
+    final res = await _api.post('/auth/firebase/complete-profile', {
+      'idToken': idToken,
+      'role': role == UserRole.pro ? 'WORKER' : 'CLIENT',
+      if (fullName != null && fullName.trim().length >= 2) 'fullName': fullName.trim(),
+      if (location != null && location.trim().isNotEmpty) 'location': location.trim(),
+    });
+    return _adoptBackendSession(res);
+  }
+
+  Future<AppUser> _adoptBackendSession(dynamic res) async {
     if (res is Map<String, dynamic> && res.containsKey('token')) {
       final token = res['token'] as String;
       await _storage.saveToken(token);
@@ -53,103 +146,140 @@ class AuthService {
     }
   }
 
-  Future<AppUser> register(SignupDraft draft, UserRole role) async {
-    final formattedPhone = ApiClient.formatE164(draft.phone);
-    final res = await _api.post('/auth/signup', {
-      'fullName': draft.name.trim(),
-      'email': draft.email.trim(),
-      'password': draft.password,
-      'phone': formattedPhone,
-      'role': role == UserRole.pro ? 'WORKER' : 'CLIENT',
-      if (draft.location.trim().isNotEmpty) 'location': draft.location.trim(),
-    });
-
-    if (res is Map<String, dynamic> && res.containsKey('token')) {
-      final token = res['token'] as String;
-      await _storage.saveToken(token);
-      _api.setToken(token);
-
-      if (res.containsKey('user') && res['user'] is Map<String, dynamic>) {
-        return AppUser.fromJson(res['user'] as Map<String, dynamic>);
+  /// Signs the phone credential into Firebase (a fresh signup), or links it to
+  /// the current Firebase user (a Google user adding their number).
+  Future<User> applyPhoneCredential(
+    PhoneAuthCredential credential, {
+    required bool linkToCurrent,
+  }) async {
+    if (linkToCurrent) {
+      final user = _firebaseUser;
+      if (user == null) {
+        throw ApiException(statusCode: 401, message: 'Your sign-in expired. Please sign in again');
       }
+      final linked = await user.linkWithCredential(credential);
+      return linked.user ?? user;
     }
-    throw ApiException(statusCode: 500, message: 'Invalid response from server');
+    final signedIn = await FirebaseAuth.instance.signInWithCredential(credential);
+    return signedIn.user!;
   }
 
-  Future<AppUser> signInWithGoogle({required UserRole role}) async {
+  /// Adds the email/password to a phone-verified Firebase user (fresh signup).
+  /// A retry after an interrupted signup finds it already linked.
+  Future<void> linkEmailPassword(User user, String email, String password) async {
+    final existing = user.email;
+    if (existing != null) {
+      if (existing.toLowerCase() != email.trim().toLowerCase()) {
+        throw ApiException(
+          statusCode: 409,
+          message: 'This phone number is already linked to $existing. Use that email, or a different number.',
+        );
+      }
+      return;
+    }
+    await user.linkWithCredential(
+      EmailAuthProvider.credential(email: email.trim(), password: password),
+    );
+  }
+
+  /// [role] is omitted on the plain sign-in screen (no role context there) and
+  /// supplied from the role picker, where it's already known. A new Google
+  /// account with no [role] throws [NeedsProfileException]; the role picker
+  /// then calls [completeProfile] — no second native Google prompt.
+  Future<AppUser> signInWithGoogle({UserRole? role}) async {
     if (WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
-      return socialSignIn(provider: 'google', role: role);
+      return socialSignIn(provider: 'google', role: role ?? UserRole.client);
     }
     final googleSignIn = GoogleSignIn(
-      serverClientId: kIsWeb
-          ? null
-          : '151717517423-l4el8l62aibj04f7q2tgkcg623hftfl1.apps.googleusercontent.com',
+      serverClientId: kIsWeb ? null : _googleWebClientId,
       scopes: ['email', 'profile'],
     );
-    final googleUser = await googleSignIn.signIn();
+    GoogleSignInAccount? googleUser;
+    try {
+      googleUser = await googleSignIn.signIn();
+    } on PlatformException catch (e) {
+      throw ApiException(statusCode: 400, message: _mapGoogleSignInError(e.code));
+    }
     if (googleUser == null) {
       throw ApiException(statusCode: 400, message: 'Google sign-in cancelled');
     }
     final googleAuth = await googleUser.authentication;
-
-    final Map<String, dynamic> googlePayload = {
-      'role': role == UserRole.pro ? 'WORKER' : 'CLIENT',
-    };
-    if (kIsWeb) {
-      final accessToken = googleAuth.accessToken;
-      if (accessToken == null) {
-        throw ApiException(statusCode: 400, message: 'Could not obtain Google access token');
-      }
-      googlePayload['accessToken'] = accessToken;
-    } else {
-      final idToken = googleAuth.idToken;
-      if (idToken == null) {
-        throw ApiException(statusCode: 400, message: 'Could not obtain Google ID Token');
-      }
-      googlePayload['idToken'] = idToken;
+    if (googleAuth.idToken == null && googleAuth.accessToken == null) {
+      throw ApiException(statusCode: 400, message: 'Could not obtain a Google sign-in token');
     }
 
-    final res = await _api.post('/auth/google', googlePayload);
-
-    if (res is Map<String, dynamic> && res.containsKey('token')) {
-      final token = res['token'] as String;
-      await _storage.saveToken(token);
-      _api.setToken(token);
-
-      if (res.containsKey('user') && res['user'] is Map<String, dynamic>) {
-        return AppUser.fromJson(res['user'] as Map<String, dynamic>);
-      }
+    final User firebaseUser;
+    try {
+      final cred = await FirebaseAuth.instance.signInWithCredential(
+        GoogleAuthProvider.credential(
+          idToken: googleAuth.idToken,
+          accessToken: googleAuth.accessToken,
+        ),
+      );
+      firebaseUser = cred.user!;
+    } on FirebaseAuthException catch (e) {
+      throw ApiException(statusCode: 400, message: friendlyFirebaseError(e.code));
     }
-    throw ApiException(statusCode: 500, message: 'Invalid response from server');
+
+    try {
+      return await _loginWithFirebaseUser(firebaseUser);
+    } on NeedsProfileException {
+      if (role == null) rethrow;
+      return completeProfile(role: role);
+    }
   }
 
-  Future<void> sendOtp(String phone) async {
-    final formattedPhone = ApiClient.formatE164(phone);
-    await _api.post('/auth/send-otp', {'phone': formattedPhone});
+  static String _mapGoogleSignInError(String code) {
+    if (kDebugMode) {
+      debugPrint('Google sign-in PlatformException code: $code');
+    }
+    switch (code) {
+      case 'sign_in_canceled':
+        return 'Google sign-in was cancelled';
+      case 'sign_in_failed':
+        return 'Google sign-in failed. Please try again';
+      case 'network_error':
+        return 'No network connection. Check your connection and try again';
+      case 'sign_in_required':
+        return 'Please choose a Google account to continue';
+      default:
+        return 'Google sign-in failed ($code)';
+    }
   }
 
-  Future<bool> verifyOtp(String phone, String code) async {
-    final token = await _storage.getToken();
-    if (token != null && token.isNotEmpty) {
-      _api.setToken(token);
+  /// Friendly copy for the Firebase Auth error codes the sign-in, signup and
+  /// phone-verification flows can hit.
+  static String friendlyFirebaseError(String code) {
+    switch (code) {
+      case 'email-already-in-use':
+        return 'An account with this email already exists. Sign in instead.';
+      case 'credential-already-in-use':
+      case 'provider-already-linked':
+        return 'This phone number is already linked to another account';
+      case 'account-exists-with-different-credential':
+        return 'An account already exists for this email. Sign in with your password instead';
+      case 'weak-password':
+        return 'Choose a stronger password (at least 8 characters)';
+      case 'requires-recent-login':
+        return 'Please sign in again to do that';
+      case 'user-disabled':
+        return 'This account has been suspended';
+      case 'invalid-verification-code':
+        return 'That code doesn\'t look right. Please try again';
+      case 'session-expired':
+        return 'This code expired. Request a new one';
+      case 'too-many-requests':
+      case 'quota-exceeded':
+        return 'Too many attempts. Please wait a moment and try again';
+      case 'invalid-phone-number':
+        return 'That phone number doesn\'t look valid';
+      case 'network-request-failed':
+        return 'No network connection. Check your connection and try again';
+      case 'operation-not-allowed':
+        return 'This sign-in method isn\'t enabled yet';
+      default:
+        return 'Something went wrong signing you in ($code)';
     }
-    final formattedPhone = ApiClient.formatE164(phone);
-    final res = await _api.post('/auth/verify-otp', {
-      'phone': formattedPhone,
-      'code': code.trim(),
-    });
-    return res is Map<String, dynamic> && (res['message'] == 'Phone verified' || res['success'] == true);
-  }
-
-  Future<bool> verifyFirebaseToken(String idToken) async {
-    final token = await _storage.getToken();
-    if (token != null && token.isNotEmpty) {
-      _api.setToken(token);
-    }
-    final res = await _api.post('/auth/verify-firebase-token', {
-      'idToken': idToken,
-    });
-    return res is Map<String, dynamic> && (res['success'] == true || res.containsKey('phone'));
   }
 
   Future<Map<String, dynamic>?> sendPasswordReset(String email) async {
@@ -201,10 +331,29 @@ class AuthService {
   /// Rotates the signed-in account's password. Deliberately does not swallow
   /// errors — the caller needs the [ApiException] (a 401 means the supplied
   /// current password was wrong, which the UI surfaces on that field).
+  /// Firebase owns the password for migrated accounts; a session that came in
+  /// through the legacy login has no Firebase user, so it uses the backend.
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
   }) async {
+    final user = _firebaseUser;
+    final email = user?.email;
+    if (user != null && email != null && user.providerData.any((p) => p.providerId == 'password')) {
+      try {
+        await user.reauthenticateWithCredential(
+          EmailAuthProvider.credential(email: email, password: currentPassword),
+        );
+        await user.updatePassword(newPassword);
+        return;
+      } on FirebaseAuthException catch (e) {
+        if (_credentialMissCodes.contains(e.code)) {
+          throw ApiException(statusCode: 401, message: 'Current password is incorrect');
+        }
+        throw ApiException(statusCode: 400, message: friendlyFirebaseError(e.code));
+      }
+    }
+
     final token = await _storage.getToken();
     if (token != null && token.isNotEmpty) {
       _api.setToken(token);
@@ -215,15 +364,14 @@ class AuthService {
     });
   }
 
-  Future<void> attachVerifiedPhone({required String phone, String? firebaseIdToken, String? otpCode}) async {
+  Future<void> attachVerifiedPhone({required String phone, required String firebaseIdToken}) async {
     final token = await _storage.getToken();
     if (token != null && token.isNotEmpty) {
       _api.setToken(token);
     }
     await _api.patch('/users/me', {
       'phone': phone,
-      if (firebaseIdToken != null) 'firebaseIdToken': firebaseIdToken,
-      if (otpCode != null) 'otpCode': otpCode,
+      'firebaseIdToken': firebaseIdToken,
     });
   }
 
@@ -244,6 +392,14 @@ class AuthService {
   Future<void> signOut() async {
     await _storage.clearToken();
     _api.setToken(null);
+    // Without this the next person to sign up on this device would inherit the
+    // previous Firebase session (and the phone-link path would misfire).
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {}
+    try {
+      await GoogleSignIn().signOut();
+    } catch (_) {}
   }
 
   Future<AppUser> socialSignIn({required String provider, required UserRole role}) async {
@@ -279,5 +435,4 @@ class AuthService {
     final res = await _api.post('/subscriptions/mock-trial', {});
     return res is Map<String, dynamic> ? res : {};
   }
-
 }

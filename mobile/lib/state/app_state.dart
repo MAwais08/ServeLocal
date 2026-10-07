@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import '../models/models.dart';
@@ -35,13 +34,6 @@ class SessionState extends ChangeNotifier {
   bool get isPro => _role == UserRole.pro;
   bool get isSignedIn => _user != null;
 
-  void setRole(UserRole r) {
-    if (_role != r) {
-      _role = r;
-      notifyListeners();
-    }
-  }
-
   Future<bool> tryRestoreSession() async {
     try {
       final user = await _auth.fetchCurrentUser();
@@ -55,17 +47,21 @@ class SessionState extends ChangeNotifier {
     return false;
   }
 
-  Future<void> signIn(String email, String password) async {
+  /// [role] is omitted on the normal single sign-in screen — the backend
+  /// finds the account in whichever table it lives in. It's only passed on
+  /// the chooser's resubmit, after the backend reports [NeedsRoleChoiceException]
+  /// for an email/password pair that matches both a Client and a Worker row.
+  Future<void> signIn(String email, String password, {UserRole? role}) async {
     busy = true;
     errorMessage = null;
     notifyListeners();
     try {
-      _user = await _auth.signIn(email: email, password: password, role: _role);
-      // The backend derives role from which table the account actually lives in
-      // (ignoring the role hint) — sync the toggle to match, otherwise a client
-      // who left the "I'm a pro" toggle on lands signed-in-as-client but with
-      // isPro still true, routing them straight to the worker dashboard.
+      _user = await _auth.signIn(email: email, password: password, role: role);
       _role = _user!.role;
+    } on NeedsRoleChoiceException {
+      rethrow;
+    } on NeedsProfileException {
+      rethrow;
     } on ApiException catch (e) {
       errorMessage = e.message;
       rethrow;
@@ -78,29 +74,43 @@ class SessionState extends ChangeNotifier {
     }
   }
 
-  Future<void> signInWithSocial(String provider) async {
+  /// [role] is omitted from the plain sign-in screen's Google button and
+  /// supplied from the role picker, where it's already known. A brand-new
+  /// Google account with no role throws [NeedsProfileException] — the
+  /// caller must not swallow it, it drives the "pick a role" navigation.
+  Future<void> signInWithSocial(String provider, {UserRole? role}) async {
     busy = true;
     errorMessage = null;
     notifyListeners();
     try {
       if (provider.toLowerCase() == 'google') {
-        try {
-          _user = await _auth.signInWithGoogle(role: _role);
-        } catch (e) {
-          // Only fall back to the mock persona in debug/test builds (this is also
-          // the fallback the widget-test seam in AuthService.signInWithGoogle
-          // relies on) — a release build must surface the real failure instead of
-          // silently "succeeding" as a shared fake account with no backend session.
-          if (!kDebugMode) rethrow;
-          _user = await _auth.socialSignIn(provider: provider, role: _role);
-        }
-      } else if (kDebugMode) {
-        _user = await _auth.socialSignIn(provider: provider, role: _role);
+        _user = await _auth.signInWithGoogle(role: role);
       } else {
         throw ApiException(statusCode: 501, message: "Sign in with Apple isn't available yet");
       }
-      // Same role-sync fix as signIn() above — an existing account found by
-      // email keeps its real role server-side regardless of the toggle.
+      _role = _user!.role;
+    } on NeedsProfileException {
+      rethrow;
+    } on ApiException catch (e) {
+      errorMessage = e.message;
+      rethrow;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      rethrow;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Resumes a [NeedsProfileException] once the role picker has an answer —
+  /// creates the profile for the Firebase user who is still signed in.
+  Future<void> completeProfile({required UserRole role}) async {
+    busy = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      _user = await _auth.completeProfile(role: role);
       _role = _user!.role;
     } on ApiException catch (e) {
       errorMessage = e.message;
@@ -529,11 +539,16 @@ class ClientReviewController extends ChangeNotifier {
   }
 }
 
-/// Signup draft carried across Create Account → Verify → Preferences.
+/// Signup draft carried across Role Picker → Create Account → Verify →
+/// Preferences. [role] is the single source of truth for client-vs-pro
+/// during signup — screens read it here, never from [SessionState]'s toggle
+/// (which no longer exists; role there is only ever set post-authentication,
+/// from the server's response).
 class SignupController extends ChangeNotifier {
   final AuthService _auth = AuthService();
   final SignupDraft draft = SignupDraft();
   bool isCompletingSocialProfile = false;
+  UserRole? role;
 
   void toggleCategory(String label) {
     draft.categories.contains(label) ? draft.categories.remove(label) : draft.categories.add(label);
@@ -542,7 +557,13 @@ class SignupController extends ChangeNotifier {
 
   bool hasCategory(String label) => draft.categories.contains(label);
 
-  Future<AppUser> submit(UserRole role) => _auth.register(draft, role);
+  /// Creates the Client/Worker profile for the Firebase user who just verified
+  /// their phone and email/password.
+  Future<AppUser> submit(UserRole role) => _auth.completeProfile(
+        role: role,
+        fullName: draft.name,
+        location: draft.location,
+      );
 }
 
 /// The in-flight booking draft plus the list of the client's bookings.
