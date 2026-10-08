@@ -1,6 +1,61 @@
 import 'package:flutter/material.dart';
 
+import '../services/api_client.dart';
 import '../theme.dart';
+
+/// Transforms raw exceptions, technical API errors, and backend errors into
+/// clear, user-friendly, and polite messages.
+String formatUserFriendlyError(
+  dynamic error, {
+  String fallback = 'Something went wrong. Please try again.',
+}) {
+  if (error == null) return fallback;
+  String msg = error is ApiException ? error.message : error.toString();
+  msg = msg.replaceAll(RegExp(r'^(ApiException\(\d+\):\s*|Exception:\s*)'), '').trim();
+
+  // If the message is a raw JSON map string or validation object, parse or sanitize
+  if (msg.startsWith('{') && msg.contains(':')) {
+    final match = RegExp(r'"([^"]+)":\s*\[?"([^"\]]+)"\]?').firstMatch(msg);
+    if (match != null) {
+      final field = match.group(1);
+      final issue = match.group(2);
+      msg = '$field: $issue';
+    }
+  }
+
+  // Friendly human mappings
+  final lower = msg.toLowerCase();
+  if (lower.contains('already been booked') || lower.contains('already booked')) {
+    return 'A booking request has already been submitted for this quote.';
+  }
+  if (lower.contains('quote not found')) {
+    return 'This quote is no longer available.';
+  }
+  if (lower.contains('cannot book from a quote with status')) {
+    return 'This quote cannot be booked right now.';
+  }
+  if (lower.contains('you do not have access')) {
+    return 'You do not have permission to book this quote.';
+  }
+  if (lower.contains('cannot accept your own quote')) {
+    return 'You cannot accept your own quote.';
+  }
+  if (lower.contains('unable to connect') ||
+      lower.contains('network error') ||
+      lower.contains('socketexception') ||
+      lower.contains('connection refused') ||
+      lower.contains('failed host lookup')) {
+    return 'Unable to connect to the server. Please check your internet connection.';
+  }
+  if (lower.contains('not authenticated') || lower.contains('jwt')) {
+    return 'Your session has expired. Please sign in again.';
+  }
+
+  if (msg.isEmpty || msg == 'API Error') {
+    return fallback;
+  }
+  return msg;
+}
 
 /// Lightweight confirmation snackbar used for actions that have no dedicated
 /// screen yet (copy, upload, mark-read, etc.).
@@ -9,20 +64,21 @@ void slSnack(
   String message, {
   IconData icon = Icons.check_circle_outline,
 }) {
+  final cleanMessage = formatUserFriendlyError(message);
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
         backgroundColor: SL.navy,
-        duration: const Duration(seconds: 2),
+        duration: const Duration(seconds: 3),
         content: Row(
           children: [
             Icon(icon, size: 18, color: SL.tealLight),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                message,
+                cleanMessage,
                 style: SL.manrope(
                   13,
                   weight: FontWeight.w600,

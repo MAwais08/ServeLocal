@@ -208,6 +208,10 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                             prefixText: '${_country.dialCode}  ',
                             keyboardType: TextInputType.phone,
                             textInputAction: TextInputAction.next,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(10),
+                            ],
                             validator: (v) => Validators.phoneForCountry(v, _country),
                           ),
                           const SizedBox(height: 15),

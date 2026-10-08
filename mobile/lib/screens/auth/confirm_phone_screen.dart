@@ -79,6 +79,10 @@ class _ConfirmPhoneScreenState extends State<ConfirmPhoneScreen> {
                       prefixText: '${_country.dialCode}  ',
                       keyboardType: TextInputType.phone,
                       textInputAction: TextInputAction.done,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(10),
+                      ],
                       validator: (v) => Validators.phoneForCountry(v, _country),
                       onSubmitted: (_) => _continue(),
                     ),

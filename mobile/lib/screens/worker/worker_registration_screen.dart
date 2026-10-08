@@ -342,6 +342,10 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
                   prefixText: '${_country.dialCode}  ',
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(10),
+                  ],
                   validator: (v) => Validators.phoneForCountry(v, _country),
                 ),
                 const SizedBox(height: 12),

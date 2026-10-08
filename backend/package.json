@@ -9,7 +9,8 @@
     "start": "node dist/server.js",
     "test": "jest --runInBand",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev"
+    "prisma:migrate": "prisma migrate dev",
+    "approve-worker": "ts-node scripts/approve_worker.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.19.0",

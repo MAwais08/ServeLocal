@@ -602,9 +602,51 @@ class BookingController extends ChangeNotifier {
           b.status == BookingStatus.proposed)
       .toList();
 
-  List<Booking> get pastBookings => _allBookings
-      .where((b) => b.status == BookingStatus.past || b.status == BookingStatus.declined || b.status == BookingStatus.awaitingClientReview)
-      .toList();
+  List<Booking> get pastBookings {
+    final list = _allBookings
+        .where((b) =>
+            b.status == BookingStatus.past ||
+            b.status == BookingStatus.declined ||
+            b.status == BookingStatus.awaitingClientReview)
+        .toList();
+
+    list.sort((a, b) {
+      // 1. Any booking awaiting review / not yet reviewed strictly prioritized at the top
+      final aNeedsReview = !a.reviewed && a.status != BookingStatus.declined;
+      final bNeedsReview = !b.reviewed && b.status != BookingStatus.declined;
+      if (aNeedsReview && !bNeedsReview) return -1;
+      if (!aNeedsReview && bNeedsReview) return 1;
+
+      // 2. Sort by newest completion / update time first
+      final aUpdated = a.updatedAt ?? a.createdAt;
+      final bUpdated = b.updatedAt ?? b.createdAt;
+      if (aUpdated != null && bUpdated != null) {
+        final cmp = bUpdated.compareTo(aUpdated);
+        if (cmp != 0) return cmp;
+      } else if (aUpdated != null) {
+        return -1;
+      } else if (bUpdated != null) {
+        return 1;
+      }
+
+      // 3. Fallback to newest scheduled appointment date
+      if (a.scheduledAt != null && b.scheduledAt != null) {
+        final cmp = b.scheduledAt!.compareTo(a.scheduledAt!);
+        if (cmp != 0) return cmp;
+      } else if (a.scheduledAt != null) {
+        return -1;
+      } else if (b.scheduledAt != null) {
+        return 1;
+      }
+
+      // 4. Stable fallback: reverse appearance order (most recently added/fetched on top)
+      final aIdx = _allBookings.indexOf(a);
+      final bIdx = _allBookings.indexOf(b);
+      return bIdx.compareTo(aIdx);
+    });
+
+    return list;
+  }
 
   // Backward-compatibility getters and aliases
   List<Booking> get bookings => List.unmodifiable(_allBookings);
@@ -624,6 +666,20 @@ class BookingController extends ChangeNotifier {
   bool isAccepting(String idOrRef) {
     if (idOrRef.isEmpty) return false;
     return _acceptingBookingIds.contains(idOrRef);
+  }
+
+  final Set<String> _bookedQuoteIds = {};
+  bool isQuoteBooked(String quoteId) {
+    if (quoteId.isEmpty) return false;
+    return _bookedQuoteIds.contains(quoteId) ||
+        _allBookings.any((b) => b.quoteId == quoteId);
+  }
+
+  void markQuoteBooked(String quoteId) {
+    if (quoteId.isNotEmpty && !_bookedQuoteIds.contains(quoteId)) {
+      _bookedQuoteIds.add(quoteId);
+      notifyListeners();
+    }
   }
 
   void select(Booking b) {
@@ -765,14 +821,25 @@ class BookingController extends ChangeNotifier {
         clientId: newBooking.clientId,
         clientName: cName,
         clientInitials: _parseInitials(cName),
+        scheduledAt: newBooking.scheduledAt,
+        createdAt: newBooking.createdAt ?? DateTime.now(),
+        updatedAt: newBooking.updatedAt ?? DateTime.now(),
+        quoteId: newBooking.quoteId ?? draft.quoteId,
       );
 
       _allBookings.insert(0, newBooking);
       hasLoadedBookings = true;
       _justSubmitted = true;
+      if (draft.quoteId != null && draft.quoteId!.isNotEmpty) {
+        _bookedQuoteIds.add(draft.quoteId!);
+      }
 
       return newBooking;
     } catch (e) {
+      if (draft.quoteId != null &&
+          (e.toString().contains('already been booked') || e.toString().contains('already booked'))) {
+        _bookedQuoteIds.add(draft.quoteId!);
+      }
       errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
       rethrow;
     } finally {
@@ -814,6 +881,12 @@ class BookingController extends ChangeNotifier {
       clientName: keepClientName,
       clientInitials: keepClientInitials,
       cashReceived: newB.cashReceived ?? oldB.cashReceived,
+      scheduledAt: newB.scheduledAt ?? oldB.scheduledAt,
+      createdAt: newB.createdAt ?? oldB.createdAt,
+      updatedAt: newB.updatedAt ?? oldB.updatedAt ?? DateTime.now(),
+      clientRating: newB.clientRating ?? oldB.clientRating,
+      clientReviewCount: newB.clientReviewCount ?? oldB.clientReviewCount,
+      quoteId: newB.quoteId ?? oldB.quoteId,
     );
     merged.workerRatingOfClient = newB.workerRatingOfClient ?? oldB.workerRatingOfClient;
     merged.workerReviewNote = newB.workerReviewNote ?? oldB.workerReviewNote;
@@ -888,11 +961,13 @@ class BookingController extends ChangeNotifier {
       final idx = _allBookings.indexWhere((b) => b.id == id);
       if (idx != -1) {
         _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
+        _allBookings[idx].updatedAt = DateTime.now();
       }
     } catch (_) {
       final idx = _allBookings.indexWhere((b) => b.id == id);
       if (idx != -1) {
         _allBookings[idx].status = BookingStatus.past;
+        _allBookings[idx].updatedAt = DateTime.now();
       }
     } finally {
       notifyListeners();
@@ -1096,6 +1171,7 @@ class BookingController extends ChangeNotifier {
     b.workerRatingOfClient = rating;
     b.workerReviewNote = note;
     b.workerReviewed = true;
+    b.updatedAt = DateTime.now();
     if (b.status != BookingStatus.past) {
       b.status = b.reviewed ? BookingStatus.past : BookingStatus.awaitingClientReview;
     }
@@ -1115,11 +1191,13 @@ class BookingController extends ChangeNotifier {
       {required int rating, List<String> tags = const [], String? comment}) {
     b.status = BookingStatus.past;
     b.reviewed = true;
+    b.updatedAt = DateTime.now();
 
     final idx = _allBookings.indexWhere((item) => (item.id.isNotEmpty && item.id == b.id) || item.ref == b.ref);
     if (idx != -1) {
       _allBookings[idx].status = BookingStatus.past;
       _allBookings[idx].reviewed = true;
+      _allBookings[idx].updatedAt = DateTime.now();
     }
 
     notifyListeners();
@@ -1812,6 +1890,18 @@ class ChatController extends ChangeNotifier {
     await _chatService.sendImage(id, bytes, filename);
     await refresh();
     return true;
+  }
+
+  void markQuoteBooked(String quoteId) {
+    if (quoteId.isEmpty) return;
+    bool changed = false;
+    for (final item in _items) {
+      if (item.refId == quoteId && !item.hasBooking) {
+        item.hasBooking = true;
+        changed = true;
+      }
+    }
+    if (changed) notifyListeners();
   }
 }
 

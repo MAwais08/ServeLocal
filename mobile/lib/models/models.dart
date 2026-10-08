@@ -238,6 +238,9 @@ enum BookingStatus { pending, confirmed, inProgress, proposed, declined, awaitin
 
 /// Dynamic helper for displaying a client's real average rating (calculated from worker reviews).
 String displayClientRating(Booking b) {
+  if (b.clientRating != null && b.clientRating! > 0) {
+    return '${b.clientRating!.toStringAsFixed(1)} rating';
+  }
   if (b.workerRatingOfClient != null && b.workerRatingOfClient! > 0) {
     return '${b.workerRatingOfClient!.toDouble().toStringAsFixed(1)} rating';
   }
@@ -300,6 +303,11 @@ class Booking {
     this.clientInitials = 'C',
     this.cashReceived,
     this.scheduledAt,
+    this.createdAt,
+    this.updatedAt,
+    this.clientRating,
+    this.clientReviewCount,
+    this.quoteId,
   }) : total = total is String
             ? (total.startsWith(r'$') ? total : '\$$total')
             : '\$${(total as num).toStringAsFixed(0)}';
@@ -324,6 +332,21 @@ class Booking {
         parsedScheduledAt = DateTime.parse(json['scheduledAt'] as String).toLocal();
       } catch (_) {}
     }
+
+    DateTime? parsedCreatedAt;
+    if (json['createdAt'] is String) {
+      try {
+        parsedCreatedAt = DateTime.parse(json['createdAt'] as String).toLocal();
+      } catch (_) {}
+    }
+
+    DateTime? parsedUpdatedAt;
+    if (json['updatedAt'] is String) {
+      try {
+        parsedUpdatedAt = DateTime.parse(json['updatedAt'] as String).toLocal();
+      } catch (_) {}
+    }
+
     final scheduledDate = parsedScheduledAt ?? DateTime.now();
 
     final dateStr = '${scheduledDate.month}/${scheduledDate.day}/${scheduledDate.year}';
@@ -392,6 +415,32 @@ class Booking {
       clientInitials: cInitials,
       cashReceived: json['finalAmount'] != null ? double.tryParse(json['finalAmount'].toString()) : null,
       scheduledAt: parsedScheduledAt,
+      createdAt: parsedCreatedAt,
+      updatedAt: parsedUpdatedAt,
+      clientRating: () {
+        final raw = json['clientRating'] ?? clientObj?['avgRating'] ?? clientObj?['rating'];
+        if (raw != null) {
+          final p = double.tryParse(raw.toString());
+          if (p != null) return p;
+        }
+        final cReviewsReceived = clientObj?['reviewsReceived'] as List<dynamic>?;
+        if (cReviewsReceived != null && cReviewsReceived.isNotEmpty) {
+          double sum = 0;
+          int count = 0;
+          for (final cr in cReviewsReceived) {
+            if (cr is Map<String, dynamic> && cr['rating'] is num) {
+              sum += (cr['rating'] as num).toDouble();
+              count++;
+            }
+          }
+          if (count > 0) return double.parse((sum / count).toStringAsFixed(1));
+        }
+        return null;
+      }(),
+      clientReviewCount: json['clientReviewCount'] as int? ??
+          clientObj?['reviewCount'] as int? ??
+          ((clientObj?['reviewsReceived'] as List<dynamic>?)?.length),
+      quoteId: json['quoteId'] as String?,
     );
     b.proposedDate = pDate;
     b.proposedTime = pTime;
@@ -470,6 +519,11 @@ class Booking {
   String? workerReviewNote;
   double? cashReceived; // what the worker actually logged as collected
   final DateTime? scheduledAt; // when the appointment is scheduled for; null if unknown
+  final DateTime? createdAt;
+  DateTime? updatedAt;
+  double? clientRating;
+  int? clientReviewCount;
+  final String? quoteId;
   final List<Review> parsedReviews = [];
 
   bool get hasProposal => proposedDate.isNotEmpty || proposedTime.isNotEmpty;
@@ -764,8 +818,10 @@ class ChatItem {
     this.refId = '',
     this.quoteStatus,
     this.accepted = false,
+    bool? hasBooking,
+    this.bookingStatus,
     this.imageUrl,
-  });
+  }) : _hasBooking = hasBooking ?? false;
 
   ChatItem.text({required this.fromClient, required this.time, required this.text})
       : kind = ChatItemKind.text,
@@ -776,6 +832,8 @@ class ChatItem {
         refId = '',
         quoteStatus = null,
         accepted = false,
+        _hasBooking = false,
+        bookingStatus = null,
         imageUrl = null;
 
   ChatItem.image({required this.fromClient, required this.time, required this.imageUrl})
@@ -787,7 +845,9 @@ class ChatItem {
         proposedAt = null,
         refId = '',
         quoteStatus = null,
-        accepted = false;
+        accepted = false,
+        _hasBooking = false,
+        bookingStatus = null;
 
   final ChatItemKind kind;
   final bool fromClient;
@@ -804,6 +864,10 @@ class ChatItem {
   final String refId; // quote: the backend Quote id, used to accept/decline via the API
   final String? quoteStatus; // PENDING | ACCEPTED | DECLINED | SUPERSEDED, null for non-quote items
   bool accepted; // true once quoteStatus == ACCEPTED
+  bool? _hasBooking;
+  bool get hasBooking => _hasBooking ?? false;
+  set hasBooking(bool? value) => _hasBooking = value ?? false;
+  final String? bookingStatus; // PENDING | ACCEPTED | etc.
   final String? imageUrl; // shared photo, fetched from the backend (Cloudinary URL)
 
   bool get closed => quoteStatus == 'DECLINED' || quoteStatus == 'SUPERSEDED';

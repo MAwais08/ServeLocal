@@ -95,7 +95,7 @@ class _ChatScreenState extends State<ChatScreen> {
       _scrollToEnd();
     } catch (e) {
       if (!mounted) return;
-      slSnack(context, 'Failed to send: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}',
+      slSnack(context, formatUserFriendlyError(e, fallback: 'Failed to send message.'),
           icon: Icons.error_outline);
     }
   }
@@ -113,6 +113,11 @@ class _ChatScreenState extends State<ChatScreen> {
   /// first) and by the "Continue to booking" recovery affordance shown on a
   /// quote that is already ACCEPTED but never became a booking.
   void _startBookingFrom(ChatItem item) {
+    if (item.hasBooking || context.read<BookingController>().isQuoteBooked(item.refId)) {
+      slSnack(context, 'A booking request has already been submitted for this quote.',
+          icon: Icons.info_outline);
+      return;
+    }
     final session = context.read<SessionState>();
     final booking = context.read<BookingController>();
     final pro = Pro(
@@ -156,7 +161,7 @@ class _ChatScreenState extends State<ChatScreen> {
       _startBookingFrom(item);
     } catch (e) {
       if (!mounted) return;
-      slSnack(context, 'Failed to accept: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}',
+      slSnack(context, formatUserFriendlyError(e, fallback: 'Failed to accept quote.'),
           icon: Icons.error_outline);
     }
   }
@@ -168,7 +173,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (!declined) _snackControllerError('Quote not declined.');
     } catch (e) {
       if (!mounted) return;
-      slSnack(context, 'Failed to decline: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}',
+      slSnack(context, formatUserFriendlyError(e, fallback: 'Failed to decline quote.'),
           icon: Icons.error_outline);
     }
   }
@@ -656,6 +661,7 @@ class _QuoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isBooked = item.hasBooking || context.watch<BookingController>().isQuoteBooked(item.refId);
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -681,7 +687,7 @@ class _QuoteCard extends StatelessWidget {
                   Text('Custom Quote',
                       style: SL.manrope(12, weight: FontWeight.w800, color: SL.tealDeep)),
                   const Spacer(),
-                  if (item.accepted) const Icon(Icons.check_circle_rounded, size: 16, color: SL.green),
+                  if (item.accepted || isBooked) const Icon(Icons.check_circle_rounded, size: 16, color: SL.green),
                 ],
               ),
             ),
@@ -711,6 +717,7 @@ class _QuoteCard extends StatelessWidget {
                     closed: item.closed,
                     mine: mine,
                     viewerIsClient: viewerIsClient,
+                    hasBooking: isBooked,
                     onAccept: onAccept,
                     onDecline: onDecline,
                     onContinue: onContinue,
@@ -768,10 +775,15 @@ Widget _actionRow({
   required bool closed,
   required bool mine,
   required bool viewerIsClient,
+  required bool hasBooking,
   required VoidCallback onAccept,
   required VoidCallback onDecline,
   required VoidCallback onContinue,
 }) {
+  if (hasBooking) {
+    return _quoteNotice('✓ Booking request sent',
+        background: SL.green.withValues(alpha: .08), foreground: SL.green);
+  }
   if (accepted) {
     final banner = _quoteNotice('✓ Accepted',
         background: SL.green.withValues(alpha: .08), foreground: SL.green);
