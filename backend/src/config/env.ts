@@ -10,8 +10,14 @@ function requireEnv(name: string): string {
   return value;
 }
 
+const nodeEnv = process.env.NODE_ENV ?? 'development';
+
 export const env = {
-  nodeEnv: process.env.NODE_ENV ?? 'development',
+  nodeEnv,
+  // Dev-only shortcuts (e.g. POST /subscriptions/mock-trial) are never mounted in production.
+  enableDevShortcuts: nodeEnv !== 'production',
+  // Browser origins allowed to call the API (the admin panel). Mobile apps ignore CORS.
+  corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean),
   port: Number(process.env.PORT ?? 4000),
   databaseUrl: requireEnv('DATABASE_URL'),
   jwtSecret: requireEnv('JWT_SECRET'),
@@ -33,3 +39,22 @@ export const env = {
   smtpPass: process.env.SMTP_PASS ?? '',
   smtpFrom: process.env.SMTP_FROM ?? 'ServLocal Support <noreply@servlocal.com>',
 };
+
+// Refuse to boot a half-configured production server: each of these would
+// otherwise fail later, per request, in a user-visible way.
+if (nodeEnv === 'production') {
+  const required = [
+    'CLOUDINARY_CLOUD_NAME',
+    'CLOUDINARY_API_KEY',
+    'CLOUDINARY_API_SECRET',
+    'STRIPE_SECRET_KEY',
+    'STRIPE_WEBHOOK_SECRET',
+    'STRIPE_PRICE_ID',
+    'FIREBASE_SERVICE_ACCOUNT_KEY',
+    'CORS_ORIGINS',
+  ];
+  const missing = required.filter((name) => !process.env[name]);
+  if (missing.length > 0) {
+    throw new Error(`Missing required production environment variables: ${missing.join(', ')}`);
+  }
+}

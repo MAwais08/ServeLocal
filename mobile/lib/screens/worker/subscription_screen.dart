@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -9,8 +10,8 @@ import '../../theme.dart';
 import '../../widgets/common.dart';
 
 /// X — Worker · My Subscription. All billing state comes from
-/// `/api/subscriptions/*` via [PaymentController]; there is no real card
-/// payment yet (Stripe checkout is A3b).
+/// `/api/subscriptions/*` via [PaymentController]; card changes and payment
+/// happen on Stripe's hosted pages.
 class SubscriptionScreen extends StatefulWidget {
   const SubscriptionScreen({super.key});
 
@@ -75,6 +76,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     }
   }
 
+  Future<void> _openBilling(BuildContext context) async {
+    final controller = context.read<PaymentController>();
+    final ok = await controller.openStripe(portal: true);
+    if (!ok && context.mounted) {
+      slSnack(context, controller.errorMessage ?? 'Could not open billing', icon: Icons.error_outline);
+    }
+  }
+
+  // Debug builds only — the backend does not mount mock-trial in production.
   Future<void> _startTrial(BuildContext context) async {
     final controller = context.read<PaymentController>();
     final ok = await controller.startMockTrial();
@@ -205,7 +215,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                               style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.muted)),
                         ),
                         GestureDetector(
-                          onTap: () => Navigator.pushNamed(context, Routes.updatePayment),
+                          onTap: () => _openBilling(context),
                           child: Text('Update',
                               style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.teal)),
                         ),
@@ -217,13 +227,14 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   const SizedBox(height: 10),
                   _billingHistory(payment),
                   const SizedBox(height: 20),
-                  if (payment.status == SubscriptionStatus.inactive) ...[
-                    SLPrimaryButton('Start 30-day trial', onTap: () => _startTrial(context)),
-                    const SizedBox(height: 8),
-                    Center(
-                      child: Text('Developer shortcut — no card, no charge.',
-                          style: SL.manrope(11.5, color: SL.hint)),
-                    ),
+                  if (payment.status == SubscriptionStatus.inactive ||
+                      payment.status == SubscriptionStatus.canceled) ...[
+                    SLPrimaryButton('Subscribe — \$5/month',
+                        onTap: () => Navigator.pushNamed(context, Routes.workerPlan)),
+                    if (!kReleaseMode) ...[
+                      const SizedBox(height: 8),
+                      SLOutlineButton('Skip payment (debug build only)', onTap: () => _startTrial(context)),
+                    ],
                   ] else if (payment.status == SubscriptionStatus.trialing ||
                       payment.status == SubscriptionStatus.active ||
                       payment.status == SubscriptionStatus.pastDue)

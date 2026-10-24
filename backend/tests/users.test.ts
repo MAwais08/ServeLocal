@@ -391,3 +391,40 @@ describe('POST /api/users/me/password', () => {
     expect(await prisma.worker.findUnique({ where: { email: clientEmail } })).toBeNull();
   });
 });
+
+describe('DELETE /api/users/me', () => {
+  const email = 'delete-me-test@example.com';
+  let userId = '';
+
+  afterEach(async () => {
+    // The row's email is rewritten on deletion, so clean up by id as well.
+    await prisma.client.deleteMany({ where: { OR: [{ email }, { id: userId }] } });
+  });
+
+  it('anonymizes the account, removes personal data and rejects its token afterwards', async () => {
+    const signup = await request(app).post('/api/auth/signup').send({
+      email,
+      password: 'supersecret123',
+      fullName: 'Delete Me',
+      phone: '+15555550191',
+    });
+    const token = signup.body.token;
+    userId = signup.body.user.id;
+    await request(app)
+      .post('/api/addresses')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ kind: 'HOME', label: 'Home', line: '1 Main St, Austin, TX 78701' });
+
+    const response = await request(app).delete('/api/users/me').set('Authorization', `Bearer ${token}`);
+    expect(response.status).toBe(204);
+
+    const row = await prisma.client.findUniqueOrThrow({ where: { id: userId } });
+    expect(row.fullName).toBe('Deleted user');
+    expect(row.email).not.toBe(email);
+    expect(row.phone).toBeNull();
+    expect(await prisma.address.count({ where: { clientId: userId } })).toBe(0);
+
+    const after = await request(app).get('/api/users/me').set('Authorization', `Bearer ${token}`);
+    expect(after.status).toBe(401);
+  }, 60_000);
+});

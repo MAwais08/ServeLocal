@@ -97,8 +97,9 @@ describe('Reschedule Booking Flow', () => {
   });
 
   it('rejects reschedule proposal from non-assigned worker', async () => {
-    const { client, worker } = await setupUsers();
-    const otherToken = signToken({ userId: 'random-worker-id', role: 'WORKER' });
+    // A real account that isn't the booking's worker — a token for a nonexistent
+    // user is now rejected earlier, by requireAuth.
+    const { client, worker, clientToken: otherToken } = await setupUsers();
 
     const booking = await prisma.booking.create({
       data: {

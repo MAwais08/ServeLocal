@@ -2,9 +2,10 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
-import { AuthenticatedRequest } from '../middleware/auth';
-import { uploadBuffer } from '../services/cloudinary.service';
-import { verifyFirebaseIdToken } from '../lib/firebase';
+import { AuthenticatedRequest, forgetAccountStatus } from '../middleware/auth';
+import { uploadBuffer, deletePrivateDocument } from '../services/cloudinary.service';
+import { cancelImmediately } from '../services/stripe.service';
+import { verifyFirebaseIdToken, deleteFirebaseUser } from '../lib/firebase';
 
 export async function getCurrentUser(req: AuthenticatedRequest, res: Response): Promise<void> {
   const userId = req.user?.userId;
@@ -220,4 +221,92 @@ export async function changePassword(req: AuthenticatedRequest, res: Response): 
 
   // No body — never echo a credential (or its hash) back to the caller.
   res.status(200).end();
+}
+
+// External cleanup runs after the DB commit; its failure must not undo the deletion.
+async function bestEffort(what: string, work: () => Promise<unknown>): Promise<void> {
+  try {
+    await work();
+  } catch (error) {
+    console.error(`[deleteCurrentUser] ${what} cleanup failed:`, error);
+  }
+}
+
+// DELETE /api/users/me — in-app account deletion (required by Google Play and
+// the App Store). The row is anonymized instead of dropped: the other party's
+// bookings, reviews and chats must stay readable, and their foreign keys
+// RESTRICT a hard delete. `suspended: true` makes requireAuth reject any token
+// still held for this account.
+export async function deleteCurrentUser(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const anonymized = {
+    fullName: 'Deleted user',
+    email: `deleted-${userId}@deleted.invalid`,
+    phone: null,
+    phoneVerified: false,
+    avatarUrl: null,
+    location: null,
+    firebaseUid: null,
+    passwordHash: '',
+    suspended: true,
+  };
+  const openBookings = { status: { in: ['PENDING' as const, 'ACCEPTED' as const] } };
+
+  if (req.user?.role === 'WORKER') {
+    const worker = await prisma.worker.findUnique({ where: { id: userId } });
+    if (!worker) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+
+    await prisma.$transaction([
+      prisma.booking.updateMany({ where: { workerId: userId, ...openBookings }, data: { status: 'CANCELLED' } }),
+      prisma.jobOffer.updateMany({ where: { workerId: userId, status: 'PENDING' }, data: { status: 'WITHDRAWN' } }),
+      prisma.gig.updateMany({ where: { workerId: userId }, data: { active: false } }),
+      prisma.favourite.deleteMany({ where: { workerId: userId } }),
+      prisma.worker.update({
+        where: { id: userId },
+        data: { ...anonymized, bio: null, govIdUrl: null, insuranceDocUrl: null, vacationMode: true },
+      }),
+    ]);
+
+    await bestEffort('documents', () =>
+      Promise.all([deletePrivateDocument(worker.govIdUrl), deletePrivateDocument(worker.insuranceDocUrl)])
+    );
+    if (worker.stripeSubscriptionId) {
+      const subscriptionId = worker.stripeSubscriptionId;
+      await bestEffort('stripe', () => cancelImmediately(subscriptionId));
+    }
+    if (worker.firebaseUid) {
+      const uid = worker.firebaseUid;
+      await bestEffort('firebase', () => deleteFirebaseUser(uid));
+    }
+  } else {
+    const client = await prisma.client.findUnique({ where: { id: userId } });
+    if (!client) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+
+    await prisma.$transaction([
+      prisma.booking.updateMany({ where: { clientId: userId, ...openBookings }, data: { status: 'CANCELLED' } }),
+      prisma.jobPost.updateMany({ where: { clientId: userId, status: 'ACTIVE' }, data: { status: 'CANCELLED' } }),
+      prisma.address.deleteMany({ where: { clientId: userId } }),
+      prisma.favourite.deleteMany({ where: { clientId: userId } }),
+      prisma.client.update({ where: { id: userId }, data: anonymized }),
+    ]);
+
+    if (client.firebaseUid) {
+      const uid = client.firebaseUid;
+      await bestEffort('firebase', () => deleteFirebaseUser(uid));
+    }
+  }
+
+  forgetAccountStatus(userId);
+  res.status(204).end();
 }

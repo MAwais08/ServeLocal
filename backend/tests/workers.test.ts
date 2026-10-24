@@ -2,6 +2,12 @@ import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
 
+jest.mock('../src/services/cloudinary.service', () => ({
+  uploadPrivateBuffer: jest.fn().mockResolvedValue('cld-private:verification_ids/test-doc.jpg'),
+  signedDocumentUrl: jest.fn((ref: string | null) => ref),
+  uploadBuffer: jest.fn().mockResolvedValue('https://res.cloudinary.com/test/image.jpg'),
+}));
+
 const app = createApp();
 const email = 'worker-test@example.com';
 
@@ -179,6 +185,19 @@ describe('Worker profile endpoints', () => {
   });
 
   describe('Document upload endpoints', () => {
+    // Uploads are worker-only, but the outer beforeEach signs up a client.
+    beforeEach(async () => {
+      await prisma.client.deleteMany({ where: { email } });
+      const workerSignup = await request(app).post('/api/auth/signup').send({
+        email,
+        password: 'supersecret123',
+        fullName: 'Marcus Johnson',
+        phone: '+15555550068',
+        role: 'WORKER',
+      });
+      token = workerSignup.body.token;
+    });
+
     it('uploads government ID document to Cloudinary and updates worker profile', async () => {
       const categoryId = await getPlumbingCategoryId();
       await request(app)
@@ -192,8 +211,12 @@ describe('Worker profile endpoints', () => {
         .attach('idDoc', Buffer.from('mock-id-file'), 'id.jpg');
 
       expect(response.status).toBe(200);
-      expect(response.body.govIdUrl).toBeDefined();
+      expect(response.body.uploaded).toBe(true);
+      // The document is private: no URL goes back to the app.
+      expect(response.body.govIdUrl).toBeUndefined();
       expect(response.body.verificationStatus).toBe('PENDING');
+      const stored = await prisma.worker.findUniqueOrThrow({ where: { email } });
+      expect(stored.govIdUrl).toBe('cld-private:verification_ids/test-doc.jpg');
     });
 
     it('uploads insurance document to Cloudinary and updates worker profile', async () => {
@@ -209,7 +232,8 @@ describe('Worker profile endpoints', () => {
         .attach('insuranceDoc', Buffer.from('mock-insurance-file'), 'insurance.jpg');
 
       expect(response.status).toBe(200);
-      expect(response.body.insuranceDocUrl).toBeDefined();
+      expect(response.body.uploaded).toBe(true);
+      expect(response.body.insuranceDocUrl).toBeUndefined();
       expect(response.body.verificationStatus).toBe('PENDING');
     });
   });

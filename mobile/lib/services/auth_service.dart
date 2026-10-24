@@ -389,6 +389,13 @@ class AuthService {
     return null;
   }
 
+  /// Permanently deletes the signed-in account (`DELETE /users/me`). Errors
+  /// propagate so the caller can report a failed deletion instead of quietly
+  /// signing out with the account still alive.
+  Future<void> deleteAccount() async {
+    await _api.delete('/users/me');
+  }
+
   Future<void> signOut() async {
     await _storage.clearToken();
     _api.setToken(null);
@@ -424,15 +431,6 @@ class AuthService {
       if (serviceArea != null) 'serviceArea': serviceArea,
       'visitFee': visitFee,
     });
-    return res is Map<String, dynamic> ? res : {};
-  }
-
-  Future<Map<String, dynamic>> startMockTrial() async {
-    final token = await _storage.getToken();
-    if (token != null && token.isNotEmpty) {
-      _api.setToken(token);
-    }
-    final res = await _api.post('/subscriptions/mock-trial', {});
     return res is Map<String, dynamic> ? res : {};
   }
 }

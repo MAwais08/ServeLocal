@@ -41,9 +41,26 @@ export async function startCheckout(req: AuthenticatedRequest, res: Response): P
     await prisma.worker.update({ where: { id: userId }, data: { stripeCustomerId: customerId } });
   }
 
-  const checkoutUrl = await stripeService.createCheckoutSession(customerId, userId);
+  const checkoutUrl = await stripeService.createCheckoutSession(customerId, userId, !worker.stripeSubscriptionId);
 
   res.status(200).json({ checkoutUrl });
+}
+
+export async function openBillingPortal(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const worker = await prisma.worker.findUnique({ where: { id: userId }, select: { stripeCustomerId: true } });
+  if (!worker?.stripeCustomerId) {
+    res.status(409).json({ error: 'No billing account yet — start a subscription first' });
+    return;
+  }
+
+  const portalUrl = await stripeService.createPortalSession(worker.stripeCustomerId);
+  res.status(200).json({ portalUrl });
 }
 
 export async function handleWebhook(req: Request, res: Response): Promise<void> {
@@ -75,6 +92,7 @@ export async function handleWebhook(req: Request, res: Response): Promise<void> 
       }
       break;
     }
+    case 'customer.subscription.created':
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted': {
       const subscription = event.data.object as Stripe.Subscription;
@@ -194,6 +212,11 @@ export async function startMockTrial(req: AuthenticatedRequest, res: Response): 
   const userId = req.user?.userId;
   if (!userId) {
     res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  if (req.user?.role !== 'WORKER') {
+    res.status(403).json({ error: 'Only workers have a subscription' });
     return;
   }
 

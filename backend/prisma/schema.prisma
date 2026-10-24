@@ -282,6 +282,8 @@ model Booking {
 
   @@index([clientId])
   @@index([workerId])
+  @@index([workerId, scheduledAt])
+  @@index([status])
   @@map("bookings")
 }
 
@@ -377,7 +379,7 @@ model Message {
   readAt               DateTime?
   createdAt            DateTime            @default(now())
 
-  @@index([conversationId])
+  @@index([conversationId, createdAt])
   @@map("messages")
 }
 

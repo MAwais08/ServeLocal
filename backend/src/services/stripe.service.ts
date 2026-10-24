@@ -10,13 +10,15 @@ export async function createCustomer(email: string, userId: string): Promise<str
   return customer.id;
 }
 
-export async function createCheckoutSession(customerId: string, userId: string): Promise<string> {
+// withTrial: only a worker who has never subscribed gets the free month —
+// otherwise cancelling and re-subscribing would grant a fresh trial each time.
+export async function createCheckoutSession(customerId: string, userId: string, withTrial: boolean): Promise<string> {
   const session = await getClient().checkout.sessions.create({
     mode: 'subscription',
     customer: customerId,
     client_reference_id: userId,
     line_items: [{ price: env.stripePriceId, quantity: 1 }],
-    subscription_data: { trial_period_days: 30 },
+    subscription_data: withTrial ? { trial_period_days: 30 } : undefined,
     success_url: env.stripeSuccessUrl,
     cancel_url: env.stripeCancelUrl,
   });
@@ -28,8 +30,22 @@ export async function createCheckoutSession(customerId: string, userId: string):
   return session.url;
 }
 
+// Stripe-hosted page where the worker changes card or cancels — the app never sees card data.
+export async function createPortalSession(customerId: string): Promise<string> {
+  const session = await getClient().billingPortal.sessions.create({
+    customer: customerId,
+    return_url: env.stripeSuccessUrl,
+  });
+  return session.url;
+}
+
 export function constructWebhookEvent(rawBody: Buffer, signature: string): Stripe.Event {
   return getClient().webhooks.constructEvent(rawBody, signature, env.stripeWebhookSecret);
+}
+
+// Used when an account is deleted: no further billing at all.
+export async function cancelImmediately(subscriptionId: string): Promise<Stripe.Subscription> {
+  return getClient().subscriptions.cancel(subscriptionId);
 }
 
 export async function cancelAtPeriodEnd(subscriptionId: string): Promise<Stripe.Subscription> {

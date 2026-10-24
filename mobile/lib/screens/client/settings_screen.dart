@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../routes.dart';
+import '../../services/api_client.dart';
+import '../../services/auth_service.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
@@ -140,12 +142,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
-    if (ok == true) {
-      if (mounted) context.read<BookingController>().clear();
-      session.signOut();
-      if (!mounted) return;
-      Navigator.pushNamedAndRemoveUntil(context, Routes.splash, (route) => false);
+    if (ok != true || !mounted) return;
+    try {
+      await AuthService().deleteAccount();
+    } on ApiException catch (e) {
+      // The account still exists — say so rather than signing out as if it were gone.
+      if (mounted) slSnack(context, 'Could not delete your account: ${e.message}', icon: Icons.error_outline);
+      return;
     }
+    if (!mounted) return;
+    context.read<BookingController>().clear();
+    session.signOut();
+    Navigator.pushNamedAndRemoveUntil(context, Routes.splash, (route) => false);
   }
 
   Widget _group(List<Widget> children) {

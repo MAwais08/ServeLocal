@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 import { requireAuth } from '../middleware/auth';
 import { asyncHandler } from '../middleware/asyncHandler';
-import { getCurrentUser, uploadAvatar, updateCurrentUser, changePassword } from '../controllers/users.controller';
+import { getCurrentUser, uploadAvatar, updateCurrentUser, changePassword, deleteCurrentUser } from '../controllers/users.controller';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
@@ -25,5 +25,6 @@ export const usersRouter = Router();
 
 usersRouter.get('/me', requireAuth, asyncHandler(getCurrentUser));
 usersRouter.patch('/me', requireAuth, asyncHandler(updateCurrentUser));
+usersRouter.delete('/me', requireAuth, asyncHandler(deleteCurrentUser));
 usersRouter.post('/me/password', requireAuth, asyncHandler(changePassword));
 usersRouter.post('/me/avatar', requireAuth, avatarUploadMiddleware, asyncHandler(uploadAvatar));

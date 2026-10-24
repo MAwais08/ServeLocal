@@ -331,10 +331,10 @@ describe('Worker Gig API Endpoints (/api/gigs)', () => {
         },
       });
 
-      const anotherWorkerToken = generateToken('another-id', 'WORKER');
+      // A real worker who does not own the gig — requireAuth rejects tokens for nonexistent accounts.
       const res = await request(app)
         .patch(`/api/gigs/${created.id}`)
-        .set('Authorization', `Bearer ${anotherWorkerToken}`)
+        .set('Authorization', `Bearer ${unverifiedWorkerToken}`)
         .send({ title: 'Hacked Title' });
 
       expect(res.status).toBe(403);

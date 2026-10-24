@@ -65,7 +65,6 @@ abstract final class Routes {
   static const workerProfile = '/worker/profile';
   static const editPublicProfile = '/worker/edit-profile';
   static const verification = '/worker/verification';
-  static const updatePayment = '/worker/update-payment';
   static const createGig = '/worker/create-gig';
   static const workerGigDetail = '/worker/gig-detail';
 }

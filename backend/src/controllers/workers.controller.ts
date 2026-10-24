@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { SubscriptionStatus } from '@prisma/client';
 import { AuthenticatedRequest } from '../middleware/auth';
-import { uploadBuffer } from '../services/cloudinary.service';
+import { uploadPrivateBuffer } from '../services/cloudinary.service';
 
 export const VISIBLE_SUBSCRIPTION_STATUSES: SubscriptionStatus[] = ['TRIALING', 'ACTIVE'];
 
@@ -494,14 +494,14 @@ export async function uploadGovId(req: AuthenticatedRequest, res: Response): Pro
     return;
   }
 
-  const url = await uploadBuffer(file.buffer, 'verification_ids');
+  const url = await uploadPrivateBuffer(file.buffer, 'verification_ids');
 
   const worker = await prisma.worker.update({
     where: { id: userId },
     data: { govIdUrl: url, verificationStatus: 'PENDING' },
   });
 
-  res.status(200).json({ govIdUrl: worker.govIdUrl, verificationStatus: worker.verificationStatus });
+  res.status(200).json({ uploaded: true, verificationStatus: worker.verificationStatus });
 }
 
 export async function uploadInsurance(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -517,12 +517,12 @@ export async function uploadInsurance(req: AuthenticatedRequest, res: Response):
     return;
   }
 
-  const url = await uploadBuffer(file.buffer, 'verification_insurance');
+  const url = await uploadPrivateBuffer(file.buffer, 'verification_insurance');
 
   const worker = await prisma.worker.update({
     where: { id: userId },
     data: { insuranceDocUrl: url, verificationStatus: 'PENDING' },
   });
 
-  res.status(200).json({ insuranceDocUrl: worker.insuranceDocUrl, verificationStatus: worker.verificationStatus });
+  res.status(200).json({ uploaded: true, verificationStatus: worker.verificationStatus });
 }

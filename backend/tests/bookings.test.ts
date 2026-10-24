@@ -420,6 +420,39 @@ describe('GET /api/bookings/:id', () => {
     expect(response.body.id).toBe(created.body.id);
   });
 
+  it('never exposes private account fields of either party', async () => {
+    const clientToken = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+    const workerToken = signToken({ userId: workerId, role: 'WORKER' });
+
+    const created = await request(app)
+      .post('/api/bookings')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({ workerId, scheduledAt: '2026-08-01T09:00:00.000Z', address: '142 Market St', description: 'Leak' });
+
+    const responses = [
+      created.body,
+      (await request(app).get(`/api/bookings/${created.body.id}`).set('Authorization', `Bearer ${clientToken}`)).body,
+      (await request(app).get('/api/bookings/mine?status=all').set('Authorization', `Bearer ${clientToken}`)).body.bookings[0],
+      (await request(app).get('/api/bookings/worker/mine?status=all').set('Authorization', `Bearer ${workerToken}`)).body.bookings[0],
+    ];
+
+    const forbidden = ['passwordHash', 'firebaseUid', 'email', 'govIdUrl', 'insuranceDocUrl', 'stripeCustomerId', 'stripeSubscriptionId'];
+    for (const body of responses) {
+      for (const party of [body.worker, body.client]) {
+        expect(party).toBeTruthy();
+        for (const key of forbidden) expect(party).not.toHaveProperty(key);
+        // A pending booking does not reveal phone numbers yet.
+        expect(party.phone).toBeNull();
+      }
+    }
+
+    // The client sees their full address; the worker only the area until they accept.
+    expect(responses[1].address).toBe('142 Market St');
+    expect(responses[3].address).not.toContain('142 Market St');
+    // Seven sequential round trips to the remote DB; the global 25s budget is for single-request tests.
+  }, 90_000);
+
   it(
     'rejects a request from a user who is neither the client nor the worker',
     async () => {

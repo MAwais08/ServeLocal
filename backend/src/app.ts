@@ -1,5 +1,7 @@
 import express, { Express, NextFunction, Request, Response } from 'express';
 import cors from 'cors';
+import rateLimit from 'express-rate-limit';
+import { env } from './config/env';
 import { authRouter } from './routes/auth.routes';
 import { usersRouter } from './routes/users.routes';
 import { workersRouter } from './routes/workers.routes';
@@ -22,7 +24,8 @@ import { asyncHandler } from './middleware/asyncHandler';
 export function createApp(): Express {
   const app = express();
 
-  app.use(cors());
+  // Production: only the listed admin origins. Dev/test: open.
+  app.use(cors(env.nodeEnv === 'production' ? { origin: env.corsOrigins } : undefined));
 
   // Stripe requires the raw, unparsed request body to verify the webhook
   // signature -- this route must be registered before express.json() so
@@ -39,6 +42,19 @@ export function createApp(): Express {
     res.status(200).json({ status: 'ok', message: 'ServLocal API is live!' });
   });
 
+  // Where Stripe Checkout / Billing Portal send the worker back (STRIPE_SUCCESS_URL /
+  // STRIPE_CANCEL_URL point here). The app re-reads the subscription when it resumes.
+  app.get('/billing/return', (_req, res) => {
+    res
+      .status(200)
+      .type('html')
+      .send(
+        '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
+          '<title>ServLocal</title><body style="font-family:sans-serif;text-align:center;padding:48px 24px">' +
+          '<h2>All set</h2><p>You can close this page and return to the ServLocal app.</p></body>'
+      );
+  });
+
   app.get('/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });
   });
@@ -47,6 +63,13 @@ export function createApp(): Express {
     res.status(200).json({ status: 'ok' });
   });
 
+  // Brute-force / OTP-spam guard. Off outside production so the test suite's
+  // many signups from one IP are not throttled.
+  // shortcut: per-process counters — fine for one instance, share via Redis when scaling out.
+  if (env.nodeEnv === 'production') {
+    app.set('trust proxy', 1);
+    app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false }));
+  }
   app.use('/api/auth', authRouter);
   app.use('/api/users', usersRouter);
   app.use('/api/workers', workersRouter);

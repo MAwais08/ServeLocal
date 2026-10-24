@@ -11,7 +11,6 @@ import 'package:servlocal/screens/client/categories_screen.dart';
 import 'package:servlocal/screens/client/messages_screen.dart';
 import 'package:servlocal/screens/client/reviews_screen.dart';
 import 'package:servlocal/screens/worker/subscription_screen.dart';
-import 'package:servlocal/screens/worker/update_payment_screen.dart';
 import 'package:servlocal/screens/worker/verification_screen.dart';
 import 'package:servlocal/services/auth_service.dart';
 import 'package:servlocal/services/catalog_service.dart';
@@ -521,17 +520,6 @@ void main() {
       ..setIdDoc(Uint8List.fromList([9]))
       ..setInsuranceDoc(Uint8List.fromList([9]));
     expect(v.canSubmit, isTrue);
-  });
-
-  testWidgets('Update payment screen explains Stripe checkout and collects no card fields',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(const MaterialApp(home: UpdatePaymentScreen()));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Card setup arrives with Stripe checkout'), findsOneWidget);
-    expect(find.text('Save Card'), findsNothing);
-    expect(find.byType(TextFormField), findsNothing);
-    expect(find.byType(TextField), findsNothing);
   });
 
   testWidgets('Each subscription status renders its own badge; PAST_DUE and CANCELED never read as Active',

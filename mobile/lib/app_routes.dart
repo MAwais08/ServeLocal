@@ -52,7 +52,6 @@ import 'screens/worker/incoming_request_screen.dart';
 import 'screens/worker/send_offer_screen.dart';
 import 'screens/worker/services_pricing_screen.dart';
 import 'screens/worker/subscription_screen.dart';
-import 'screens/worker/update_payment_screen.dart';
 import 'screens/worker/verification_screen.dart';
 import 'screens/worker/worker_dashboard_screen.dart';
 import 'screens/worker/worker_gig_details_screen.dart';
@@ -131,7 +130,6 @@ final Map<String, WidgetBuilder> appRoutes = {
   Routes.workerProfile: (_) => const WorkerProfileScreen(),
   Routes.editPublicProfile: (_) => const EditPublicProfileScreen(),
   Routes.verification: (_) => const VerificationScreen(),
-  Routes.updatePayment: (_) => const UpdatePaymentScreen(),
   Routes.createGig: (_) => const CreateGigScreen(),
   Routes.workerGigDetail: (_) => const WorkerGigDetailsScreen(),
 };

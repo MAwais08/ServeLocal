@@ -81,6 +81,21 @@ describe('POST /api/subscriptions/checkout', () => {
     expect(stripeService.createCheckoutSession).toHaveBeenCalledTimes(1);
   });
 
+  it('offers the free trial only to a worker who has never subscribed', async () => {
+    const categoryId = await getPlumbingCategoryId();
+    await request(app)
+      .post('/api/workers/profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ categoryId, trade: 'Master Plumber', visitFee: 75 });
+
+    await request(app).post('/api/subscriptions/checkout').set('Authorization', `Bearer ${token}`);
+    expect(stripeService.createCheckoutSession).toHaveBeenLastCalledWith(expect.any(String), expect.any(String), true);
+
+    await prisma.worker.update({ where: { email }, data: { stripeSubscriptionId: `sub_trial_used_${Date.now()}` } });
+    await request(app).post('/api/subscriptions/checkout').set('Authorization', `Bearer ${token}`);
+    expect(stripeService.createCheckoutSession).toHaveBeenLastCalledWith(expect.any(String), expect.any(String), false);
+  }, 60_000);
+
   it('rejects checkout for a user with no worker profile', async () => {
     const clientSignup = await request(app).post('/api/auth/signup').send({
       email: 'client-checkout-test@example.com',
@@ -612,5 +627,33 @@ describe('POST /api/subscriptions/mock-trial', () => {
     expect(response.status).toBe(200);
     expect(response.body.subscriptionStatus).toBe('TRIALING');
     expect(response.body.currentPeriodEnd).toBeDefined();
+  });
+
+  it('is not mounted when NODE_ENV=production', async () => {
+    const saved = { ...process.env };
+    // Production boot refuses to start without these (see env.ts); dummy values suffice here.
+    Object.assign(process.env, {
+      NODE_ENV: 'production',
+      CLOUDINARY_CLOUD_NAME: 'x',
+      CLOUDINARY_API_KEY: 'x',
+      CLOUDINARY_API_SECRET: 'x',
+      STRIPE_SECRET_KEY: 'x',
+      STRIPE_WEBHOOK_SECRET: 'x',
+      STRIPE_PRICE_ID: 'x',
+      FIREBASE_SERVICE_ACCOUNT_KEY: 'x',
+      CORS_ORIGINS: 'https://admin.example.com',
+    });
+    let prodApp: ReturnType<typeof createApp> | undefined;
+    try {
+      jest.isolateModules(() => {
+        prodApp = require('../src/app').createApp();
+      });
+    } finally {
+      process.env = saved;
+    }
+
+    // Unauthenticated: a mounted route would answer 401, an unmounted one 404.
+    const response = await request(prodApp!).post('/api/subscriptions/mock-trial');
+    expect(response.status).toBe(404);
   });
 });

@@ -1,8 +1,8 @@
 import 'api_client.dart';
 
-/// Worker subscription reads + the two mutations that work without any Stripe
-/// keys configured. `POST /subscriptions/checkout` (real card payment) is
-/// deliberately absent — it belongs to A3b. Shape follows [WorkerService].
+/// Worker subscription reads and mutations. Card details are only ever entered
+/// on Stripe's own hosted pages (checkout / billing portal); the app just opens
+/// the URLs the backend hands back. Shape follows [WorkerService].
 class SubscriptionService {
   final ApiClient _api;
 
@@ -24,6 +24,20 @@ class SubscriptionService {
     return const [];
   }
 
+  /// `POST /api/subscriptions/checkout` → Stripe Checkout URL for the $5/month plan.
+  Future<String> startCheckout() async {
+    final res = await _api.post('/subscriptions/checkout', {});
+    if (res is Map<String, dynamic> && res['checkoutUrl'] is String) return res['checkoutUrl'] as String;
+    throw ApiException(statusCode: 500, message: 'Could not start checkout');
+  }
+
+  /// `POST /api/subscriptions/portal` → Stripe Billing Portal URL (change card, cancel).
+  Future<String> openPortal() async {
+    final res = await _api.post('/subscriptions/portal', {});
+    if (res is Map<String, dynamic> && res['portalUrl'] is String) return res['portalUrl'] as String;
+    throw ApiException(statusCode: 500, message: 'Could not open billing');
+  }
+
   /// `POST /api/subscriptions/cancel`. Succeeds silently, or throws
   /// [ApiException] with status 409 / message `'No active subscription to cancel'`.
   Future<void> cancel() async {
@@ -32,6 +46,7 @@ class SubscriptionService {
 
   /// `POST /api/subscriptions/mock-trial` → `{ subscriptionStatus, currentPeriodEnd }`.
   /// A development shortcut that sets `TRIALING` + 30 days with no payment.
+  /// The backend does not mount this route in production.
   Future<Map<String, dynamic>> startMockTrial() async {
     final res = await _api.post('/subscriptions/mock-trial', {});
     if (res is Map<String, dynamic>) return res;

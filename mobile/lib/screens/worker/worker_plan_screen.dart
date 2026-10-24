@@ -1,18 +1,19 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../routes.dart';
-import '../../services/auth_service.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
-import '../../utils/validators.dart';
 import '../../widgets/common.dart';
-import '../../widgets/sl_text_field.dart';
 import 'worker_landing_screen.dart';
 
-/// 08b — Choose Your Plan / Payment. Validated card fields gate the trial start.
+/// 08b — Choose Your Plan. The worker starts the plan on Stripe's hosted
+/// checkout page in the browser; the app never collects card details. When the
+/// app comes back to the foreground it re-reads the subscription, which the
+/// Stripe webhook has updated, and moves on once it is trialing or active.
 class WorkerPlanScreen extends StatefulWidget {
   const WorkerPlanScreen({super.key});
 
@@ -20,32 +21,63 @@ class WorkerPlanScreen extends StatefulWidget {
   State<WorkerPlanScreen> createState() => _WorkerPlanScreenState();
 }
 
-class _WorkerPlanScreenState extends State<WorkerPlanScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _card = TextEditingController();
-  final _expiry = TextEditingController();
-  final _cvv = TextEditingController();
-  final _name = TextEditingController();
+class _WorkerPlanScreenState extends State<WorkerPlanScreen> with WidgetsBindingObserver {
   bool _busy = false;
+  bool _openedCheckout = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
   void dispose() {
-    _card.dispose();
-    _expiry.dispose();
-    _cvv.dispose();
-    _name.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
-  Future<void> _start() async {
-    if (!_formKey.currentState!.validate()) return;
-    FocusScope.of(context).unfocus();
-    final session = context.read<SessionState>();
-    setState(() => _busy = true);
-    try {
-      await AuthService().startMockTrial();
-    } catch (_) {}
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _openedCheckout) _checkActivated();
+  }
 
+  Future<void> _start() async {
+    final payment = context.read<PaymentController>();
+    setState(() => _busy = true);
+    final ok = await payment.openStripe(portal: false);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _openedCheckout = ok;
+    });
+    if (!ok) slSnack(context, payment.errorMessage ?? 'Could not open checkout', icon: Icons.error_outline);
+  }
+
+  Future<void> _devSkipPayment() async {
+    final payment = context.read<PaymentController>();
+    setState(() => _busy = true);
+    final ok = await payment.startMockTrial();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) {
+      slSnack(context, payment.errorMessage ?? 'Could not start trial', icon: Icons.error_outline);
+      return;
+    }
+    await _checkActivated();
+  }
+
+  Future<void> _checkActivated() async {
+    final payment = context.read<PaymentController>();
+    await payment.load();
+    if (!mounted) return;
+    final live = payment.status == SubscriptionStatus.trialing || payment.status == SubscriptionStatus.active;
+    if (!live) {
+      slSnack(context, 'Payment not confirmed yet — finish checkout, then come back.', icon: Icons.info_outline);
+      return;
+    }
+
+    final session = context.read<SessionState>();
     final user = session.user;
     if (user != null) {
       session.adopt(AppUser(
@@ -58,9 +90,6 @@ class _WorkerPlanScreenState extends State<WorkerPlanScreen> {
         avatarUrl: user.avatarUrl,
       ));
     }
-
-    if (!mounted) return;
-    setState(() => _busy = false);
     Navigator.pushNamed(context, Routes.workerLive);
   }
 
@@ -101,141 +130,71 @@ class _WorkerPlanScreenState extends State<WorkerPlanScreen> {
               ),
             ),
             Expanded(
-              child: Form(
-                key: _formKey,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 26),
-                  children: [
-                    PlanCard(
-                      badge: 'FIRST MONTH FREE',
-                      showPro: true,
-                      features: const [
-                        'Unlimited job bookings',
-                        'Verified profile badge',
-                        'ID & insurance verification',
-                        'Priority search placement',
-                      ],
-                      extra: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-                        decoration: BoxDecoration(color: SL.bgSubtle, borderRadius: BorderRadius.circular(12)),
-                        child: Text.rich(
-                          TextSpan(children: [
-                            const TextSpan(text: 'Commission apps take '),
-                            TextSpan(
-                                text: '15–30% per job',
-                                style: SL.manrope(12, weight: FontWeight.w800, color: SL.redDark)),
-                            const TextSpan(text: '. On ServLocal, \$5/month is all you ever pay.'),
-                          ]),
-                          style: SL.manrope(12, color: SL.body, height: 1.5),
-                        ),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 26),
+                children: [
+                  PlanCard(
+                    badge: 'FIRST MONTH FREE',
+                    showPro: true,
+                    features: const [
+                      'Unlimited job bookings',
+                      'Verified profile badge',
+                      'ID & insurance verification',
+                    ],
+                    extra: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                      decoration: BoxDecoration(color: SL.bgSubtle, borderRadius: BorderRadius.circular(12)),
+                      child: Text.rich(
+                        TextSpan(children: [
+                          const TextSpan(text: 'Commission apps take '),
+                          TextSpan(
+                              text: '15–30% per job',
+                              style: SL.manrope(12, weight: FontWeight.w800, color: SL.redDark)),
+                          const TextSpan(text: '. On ServLocal, \$5/month is all you ever pay.'),
+                        ]),
+                        style: SL.manrope(12, color: SL.body, height: 1.5),
                       ),
                     ),
-                    const SizedBox(height: 20),
-                    Row(
+                  ),
+                  const SizedBox(height: 20),
+                  SLCard(
+                    radius: 20,
+                    padding: const EdgeInsets.all(18),
+                    child: Row(
                       children: [
-                        Expanded(child: Text('Payment details', style: SL.sora(15))),
-                        const Icon(Icons.lock_outline_rounded, size: 13, color: SL.teal),
-                        const SizedBox(width: 5),
-                        Text('Secured by Stripe',
-                            style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.tealDeep)),
+                        const Icon(Icons.lock_outline_rounded, size: 20, color: SL.teal),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            "You'll add your card on Stripe's secure page. "
+                            'ServLocal never sees or stores your card details.',
+                            style: SL.manrope(12.5, color: SL.body, height: 1.5),
+                          ),
+                        ),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 18),
+                  SLPrimaryButton(
+                    _openedCheckout ? 'Reopen checkout' : 'Start My Free Month',
+                    loading: _busy,
+                    onTap: _start,
+                  ),
+                  if (_openedCheckout) ...[
                     const SizedBox(height: 10),
-                    SLCard(
-                      radius: 20,
-                      padding: const EdgeInsets.all(18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SLFieldLabel('Card number'),
-                          SLTextField(
-                            controller: _card,
-                            icon: Icons.credit_card_rounded,
-                            hint: '1234 5678 9012 3456',
-                            keyboardType: TextInputType.number,
-                            fill: Colors.white,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(16),
-                              CardNumberInputFormatter(),
-                            ],
-                            validator: Validators.cardNumber,
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const SLFieldLabel('Expiry'),
-                                    SLTextField(
-                                      controller: _expiry,
-                                      icon: Icons.calendar_today_outlined,
-                                      hint: 'MM / YY',
-                                      keyboardType: TextInputType.number,
-                                      fill: Colors.white,
-                                      inputFormatters: [
-                                        FilteringTextInputFormatter.digitsOnly,
-                                        LengthLimitingTextInputFormatter(4),
-                                        ExpiryDateInputFormatter(),
-                                      ],
-                                      validator: Validators.expiry,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const SLFieldLabel('CVV'),
-                                    SLTextField(
-                                      controller: _cvv,
-                                      icon: Icons.lock_outline_rounded,
-                                      hint: '•••',
-                                      keyboardType: TextInputType.number,
-                                      obscure: true,
-                                      fill: Colors.white,
-                                      inputFormatters: [
-                                        FilteringTextInputFormatter.digitsOnly,
-                                        LengthLimitingTextInputFormatter(4),
-                                      ],
-                                      validator: Validators.cvv,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          const SLFieldLabel('Cardholder name'),
-                          SLTextField(
-                            controller: _name,
-                            icon: Icons.person_outline_rounded,
-                            hint: 'Full name on card',
-                            textCapitalization: TextCapitalization.words,
-                            fill: Colors.white,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.deny(RegExp(r'\d')),
-                            ],
-                            validator: Validators.cardName,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    SLPrimaryButton('Start My Free Month', loading: _busy, onTap: _start),
-                    const SizedBox(height: 12),
-                    Center(
-                      child: Text('No charge today. Billed \$5/month after trial. Cancel anytime.',
-                          style: SL.manrope(11.5, color: SL.hint)),
-                    ),
+                    SLOutlineButton("I've finished checkout", onTap: _busy ? null : _checkActivated),
                   ],
-                ),
+                  if (!kReleaseMode) ...[
+                    const SizedBox(height: 10),
+                    SLOutlineButton('Skip payment (debug build only)', onTap: _busy ? null : _devSkipPayment),
+                  ],
+                  const SizedBox(height: 12),
+                  Center(
+                    child: Text('No charge today. Billed \$5/month after trial. Cancel anytime.',
+                        style: SL.manrope(11.5, color: SL.hint)),
+                  ),
+                ],
               ),
             ),
           ],
@@ -260,4 +219,3 @@ class _ProgressSegment extends StatelessWidget {
     );
   }
 }
-

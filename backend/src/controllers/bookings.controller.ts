@@ -20,6 +20,29 @@ const completeBookingSchema = z.object({
   cashConfirmed: z.boolean(),
 });
 
+// Only what the other party may see — never passwordHash, firebaseUid, email,
+// verification documents or Stripe ids. Phone is stripped in serializeBooking
+// unless the booking is live.
+const bookingInclude = {
+  worker: {
+    select: { id: true, fullName: true, avatarUrl: true, trade: true, location: true, visitFee: true, phone: true },
+  },
+  client: {
+    select: {
+      id: true,
+      fullName: true,
+      avatarUrl: true,
+      location: true,
+      phone: true,
+      reviewsReceived: { select: { rating: true } },
+    },
+  },
+  reviews: true,
+  workerReviews: true,
+} satisfies Prisma.BookingInclude;
+
+const PHONE_VISIBLE_STATUSES: BookingStatus[] = ['ACCEPTED', 'IN_PROGRESS'];
+
 export async function createBooking(req: AuthenticatedRequest, res: Response): Promise<void> {
   const clientId = req.user?.userId;
   if (!clientId) {
@@ -76,10 +99,10 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
           finalAmount: quote.price,
           status: BookingStatus.PENDING,
         },
-        include: { worker: true, client: true },
+        include: bookingInclude,
       });
 
-      res.status(201).json({ ...booking, finalAmount: booking.finalAmount ? booking.finalAmount.toString() : null });
+      res.status(201).json(serializeBooking(booking, clientId));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         res.status(409).json({ error: 'This quote has already been booked' });
@@ -137,36 +160,45 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
       finalAmount: amountVal !== undefined && !isNaN(amountVal) ? amountVal : worker.visitFee,
       status: BookingStatus.PENDING,
     },
-    include: {
-      worker: true,
-      client: true,
-    },
+    include: bookingInclude,
   });
 
-  const responseData = {
-    ...booking,
-    finalAmount: booking.finalAmount ? booking.finalAmount.toString() : null,
-  };
-
-  res.status(201).json(responseData);
+  res.status(201).json(serializeBooking(booking, clientId));
 }
 
-function serializeBooking(b: any) {
+// shortcut: "area" = the address minus its first comma-separated part (the street);
+// replace with structured address fields once addresses are geocoded.
+function areaOnly(address: string): string {
+  const parts = address.split(',').map((p) => p.trim()).filter(Boolean);
+  return parts.length > 1 ? parts.slice(1).join(', ') : 'Shared after you accept';
+}
+
+// viewerId: the requesting user. A worker sees only the area of a booking
+// they haven't accepted yet — the client is promised that in the app.
+function serializeBooking(b: any, viewerId?: string) {
   const clientReviews = b.client?.reviewsReceived ?? [];
   const clientAvgRating = clientReviews.length > 0
     ? Number((clientReviews.reduce((sum: number, r: { rating: number }) => sum + r.rating, 0) / clientReviews.length).toFixed(1))
     : null;
   const clientReviewCount = clientReviews.length;
+  const showPhone = PHONE_VISIBLE_STATUSES.includes(b.status);
+  const hideStreet = b.status === 'PENDING' && viewerId !== undefined && viewerId === b.workerId;
 
   return {
     ...b,
+    address: hideStreet ? areaOnly(b.address) : b.address,
     finalAmount: b.finalAmount != null ? b.finalAmount.toString() : null,
     worker: b.worker
-      ? { ...b.worker, visitFee: b.worker.visitFee != null ? b.worker.visitFee.toString() : null }
+      ? {
+          ...b.worker,
+          phone: showPhone ? b.worker.phone : null,
+          visitFee: b.worker.visitFee != null ? b.worker.visitFee.toString() : null,
+        }
       : null,
     client: b.client
       ? {
           ...b.client,
+          phone: showPhone ? b.client.phone : null,
           avgRating: clientAvgRating,
           reviewCount: clientReviewCount,
         }
@@ -201,22 +233,11 @@ export async function listMyBookings(req: AuthenticatedRequest, res: Response): 
 
   const bookings = await prisma.booking.findMany({
     where: whereClause,
-    include: {
-      worker: true,
-      client: {
-        include: {
-          reviewsReceived: {
-            select: { rating: true },
-          },
-        },
-      },
-      reviews: true,
-      workerReviews: true,
-    },
+    include: bookingInclude,
     orderBy: orderByClause,
   });
 
-  const serialized = bookings.map(serializeBooking);
+  const serialized = bookings.map((b) => serializeBooking(b, clientId));
 
   res.status(200).json({ bookings: serialized });
 }
@@ -250,22 +271,11 @@ export async function listWorkerJobs(req: AuthenticatedRequest, res: Response): 
 
   const bookings = await prisma.booking.findMany({
     where: whereClause,
-    include: {
-      worker: true,
-      client: {
-        include: {
-          reviewsReceived: {
-            select: { rating: true },
-          },
-        },
-      },
-      reviews: true,
-      workerReviews: true,
-    },
+    include: bookingInclude,
     orderBy: orderByClause,
   });
 
-  const serialized = bookings.map(serializeBooking);
+  const serialized = bookings.map((b) => serializeBooking(b, workerId));
 
   res.status(200).json({ bookings: serialized });
 }
@@ -280,18 +290,7 @@ export async function getBooking(req: AuthenticatedRequest, res: Response): Prom
   const { id } = req.params;
   const booking = await prisma.booking.findUnique({
     where: { id },
-    include: {
-      worker: true,
-      client: {
-        include: {
-          reviewsReceived: {
-            select: { rating: true },
-          },
-        },
-      },
-      reviews: true,
-      workerReviews: true,
-    },
+    include: bookingInclude,
   });
 
   if (!booking) {
@@ -304,7 +303,7 @@ export async function getBooking(req: AuthenticatedRequest, res: Response): Prom
     return;
   }
 
-  res.status(200).json(serializeBooking(booking));
+  res.status(200).json(serializeBooking(booking, userId));
 }
 
 export async function cancelBooking(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -335,10 +334,10 @@ export async function cancelBooking(req: AuthenticatedRequest, res: Response): P
   const updated = await prisma.booking.update({
     where: { id },
     data: { status: 'CANCELLED' },
-    include: { worker: true, client: true },
+    include: bookingInclude,
   });
 
-  res.status(200).json(updated);
+  res.status(200).json(serializeBooking(updated, userId));
 }
 
 export async function acceptBooking(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -369,13 +368,9 @@ export async function acceptBooking(req: AuthenticatedRequest, res: Response): P
   const updated = await prisma.booking.update({
     where: { id },
     data: { status: 'ACCEPTED' },
-    include: { worker: true, client: true },
+    include: bookingInclude,
   });
-  const serialized = {
-    ...updated,
-    status: 'CONFIRMED',
-    finalAmount: updated.finalAmount ? updated.finalAmount.toString() : null,
-  };
+  const serialized = { ...serializeBooking(updated, userId), status: 'CONFIRMED' };
 
   res.status(200).json(serialized);
 }
@@ -409,10 +404,10 @@ export async function declineBooking(req: AuthenticatedRequest, res: Response): 
   const updated = await prisma.booking.update({
     where: { id },
     data: { status: 'CANCELLED' },
-    include: { worker: true, client: true },
+    include: bookingInclude,
   });
 
-  res.status(200).json(updated);
+  res.status(200).json(serializeBooking(updated, userId));
 }
 
 export async function completeBooking(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -456,18 +451,7 @@ export async function completeBooking(req: AuthenticatedRequest, res: Response):
   const updated = await prisma.booking.update({
     where: { id },
     data: { status: 'COMPLETED', finalAmount, cashConfirmed },
-    include: {
-      worker: true,
-      client: {
-        include: {
-          reviewsReceived: {
-            select: { rating: true },
-          },
-        },
-      },
-      reviews: true,
-      workerReviews: true,
-    },
+    include: bookingInclude,
   });
 
   const acceptedOffer = await prisma.jobOffer.findFirst({
@@ -486,7 +470,7 @@ export async function completeBooking(req: AuthenticatedRequest, res: Response):
     });
   }
 
-  res.status(200).json(serializeBooking(updated));
+  res.status(200).json(serializeBooking(updated, userId));
 }
 
 const rescheduleSchema = z.object({
@@ -528,10 +512,10 @@ export async function rescheduleBooking(req: AuthenticatedRequest, res: Response
   const updated = await prisma.booking.update({
     where: { id },
     data: { proposedAt: new Date(proposedAt) },
-    include: { worker: true, client: true },
+    include: bookingInclude,
   });
 
-  res.status(200).json(updated);
+  res.status(200).json(serializeBooking(updated, userId));
 }
 
 export async function acceptRescheduleBooking(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -566,10 +550,10 @@ export async function acceptRescheduleBooking(req: AuthenticatedRequest, res: Re
       proposedAt: null,
       status: 'ACCEPTED',
     },
-    include: { worker: true, client: true },
+    include: bookingInclude,
   });
 
-  res.status(200).json(updated);
+  res.status(200).json(serializeBooking(updated, userId));
 }
 
 export async function declineRescheduleBooking(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -602,9 +586,9 @@ export async function declineRescheduleBooking(req: AuthenticatedRequest, res: R
   const updated = await prisma.booking.update({
     where: { id },
     data: { proposedAt: null },
-    include: { worker: true, client: true },
+    include: bookingInclude,
   });
 
-  res.status(200).json(updated);
+  res.status(200).json(serializeBooking(updated, userId));
 }
 

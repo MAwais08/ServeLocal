@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/models.dart';
 import '../services/api_client.dart';
@@ -2067,9 +2068,9 @@ class Invoice {
 }
 
 /// The worker's ServLocal Pro subscription: status, billing period and invoice
-/// history, all from `/api/subscriptions/*`. There is no real card payment yet
-/// (Stripe checkout is A3b); [startMockTrial] is the only way to leave
-/// [SubscriptionStatus.inactive].
+/// history, all from `/api/subscriptions/*`. Payment happens on Stripe's hosted
+/// pages ([openStripe]); the Stripe webhook is what moves the status, so the
+/// screen calls [load] again when the app returns to the foreground.
 class PaymentController extends ChangeNotifier {
   PaymentController({SubscriptionService? service})
       : _service = service ?? SubscriptionService();
@@ -2138,7 +2139,25 @@ class PaymentController extends ChangeNotifier {
     }
   }
 
-  /// Development shortcut: sets `TRIALING` + 30 days server-side, no payment.
+  /// Opens Stripe Checkout (start the plan) or the Billing Portal (change card,
+  /// cancel) in the browser. Returns false and sets [errorMessage] when the
+  /// backend or the browser launch fails.
+  Future<bool> openStripe({required bool portal}) async {
+    errorMessage = null;
+    try {
+      final url = portal ? await _service.openPortal() : await _service.startCheckout();
+      final launched = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      if (!launched) throw Exception('Could not open the browser');
+      return true;
+    } catch (e) {
+      errorMessage = _clean(e);
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Development shortcut (debug builds only): sets `TRIALING` + 30 days
+  /// server-side, no payment. The backend does not mount it in production.
   Future<bool> startMockTrial() async {
     errorMessage = null;
     try {

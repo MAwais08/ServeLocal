@@ -2,7 +2,8 @@ import { Response } from 'express';
 import { z } from 'zod';
 import { Prisma, SubscriptionStatus, VerificationStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
-import { AuthenticatedRequest } from '../middleware/auth';
+import { AuthenticatedRequest, forgetAccountStatus } from '../middleware/auth';
+import { signedDocumentUrl } from '../services/cloudinary.service';
 
 export async function listWorkerVerifications(req: AuthenticatedRequest, res: Response): Promise<void> {
   const statusParam = req.query.status;
@@ -48,8 +49,8 @@ export async function listWorkerVerifications(req: AuthenticatedRequest, res: Re
     userId: w.id,
     trade: w.trade,
     verificationStatus: w.verificationStatus,
-    govIdUrl: w.govIdUrl,
-    insuranceDocUrl: w.insuranceDocUrl,
+    govIdUrl: signedDocumentUrl(w.govIdUrl),
+    insuranceDocUrl: signedDocumentUrl(w.insuranceDocUrl),
     createdAt: w.createdAt,
     user: { fullName: w.fullName, email: w.email },
     category: w.category,
@@ -101,6 +102,7 @@ export async function suspendUser(req: AuthenticatedRequest, res: Response): Pro
       where: { id: userId },
       data: { suspended: true },
     });
+    forgetAccountStatus(userId);
     res.status(200).json({ id: updated.id, email: updated.email, fullName: updated.fullName, role: 'CLIENT', suspended: updated.suspended });
     return;
   }
@@ -111,6 +113,7 @@ export async function suspendUser(req: AuthenticatedRequest, res: Response): Pro
       where: { id: userId },
       data: { suspended: true },
     });
+    forgetAccountStatus(userId);
     res.status(200).json({ id: updated.id, email: updated.email, fullName: updated.fullName, role: 'WORKER', suspended: updated.suspended });
     return;
   }
@@ -127,6 +130,7 @@ export async function unsuspendUser(req: AuthenticatedRequest, res: Response): P
       where: { id: userId },
       data: { suspended: false },
     });
+    forgetAccountStatus(userId);
     res.status(200).json({ id: updated.id, email: updated.email, fullName: updated.fullName, role: 'CLIENT', suspended: updated.suspended });
     return;
   }
@@ -137,6 +141,7 @@ export async function unsuspendUser(req: AuthenticatedRequest, res: Response): P
       where: { id: userId },
       data: { suspended: false },
     });
+    forgetAccountStatus(userId);
     res.status(200).json({ id: updated.id, email: updated.email, fullName: updated.fullName, role: 'WORKER', suspended: updated.suspended });
     return;
   }
