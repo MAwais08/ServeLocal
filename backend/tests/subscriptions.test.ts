@@ -525,7 +525,8 @@ describe('GET /api/subscriptions/invoices', () => {
 
 describe('POST /api/subscriptions/cancel', () => {
   afterEach(async () => {
-    await prisma.client.deleteMany({ where: { email: { contains: 'test' } } });
+    // Only this describe's own fixture — the DB is shared staging, a broad filter wipes real rows.
+    await prisma.client.deleteMany({ where: { email: 'client-cancel-test@example.com' } });
     await prisma.client.deleteMany({ where: { email } });
     await prisma.worker.deleteMany({ where: { email } });
   });

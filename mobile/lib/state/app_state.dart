@@ -131,11 +131,16 @@ class SessionState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Bumped on every sign-out; main.dart keys the per-user controllers on it so
+  /// signing out rebuilds them all empty.
+  int epoch = 0;
+
   Future<void> signOut() async {
     await _auth.signOut();
     _user = null;
     _role = UserRole.client;
     errorMessage = null;
+    epoch++;
     notifyListeners();
   }
 

@@ -44,6 +44,23 @@ class ServLocalApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => SessionState()),
+        // Device-level setting, not per-user: survives logout.
+        ChangeNotifierProvider(create: (_) => PreferencesController()),
+      ],
+      // Signing out bumps the epoch, which rebuilds every per-user controller
+      // (and the navigator) from scratch — no previous user's bookings, chats or
+      // addresses survive on the device, and no in-flight load can repopulate them.
+      child: Selector<SessionState, int>(
+        selector: (_, s) => s.epoch,
+        builder: (context, epoch, child) => KeyedSubtree(key: ValueKey(epoch), child: child!),
+        child: _perUserApp(),
+      ),
+    );
+  }
+
+  Widget _perUserApp() {
+    return MultiProvider(
+      providers: [
         ChangeNotifierProvider(create: (_) => SignupController()),
         ChangeNotifierProvider(create: (_) => BookingController()),
         ChangeNotifierProvider(create: (_) => JobController()),
@@ -51,7 +68,6 @@ class ServLocalApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AddressController()),
         ChangeNotifierProvider(create: (_) => WorkerProfileController()),
         ChangeNotifierProvider(create: (_) => ChatController()),
-        ChangeNotifierProvider(create: (_) => PreferencesController()),
         ChangeNotifierProvider(create: (_) => VerificationController()),
         ChangeNotifierProvider(create: (_) => PaymentController()),
         ChangeNotifierProvider(create: (_) => CalendarController()),
