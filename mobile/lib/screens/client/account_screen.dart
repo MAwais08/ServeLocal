@@ -20,8 +20,8 @@ class AccountScreen extends StatelessWidget {
     final avatarBytes = draft.avatarBytes ?? session.avatarBytes;
     final avatarUrl = session.user?.avatarUrl;
 
-    final name = session.user?.name ?? 'Jenna Torres';
-    final email = session.user?.email ?? 'jenna.torres@email.com';
+    final name = session.user?.name ?? '';
+    final email = session.user?.email ?? '';
     final bookingsCount = context.watch<BookingController>().bookings.length;
     final pastOrdersCount = context.watch<BookingController>().pastBookings.length;
     final favCount = context.watch<CatalogController>().favouritesCount;
@@ -148,27 +148,28 @@ class AccountScreen extends StatelessWidget {
                                 },
                           child: Row(
                             children: [
-                              SLAvatar(b?.pro.initials ?? 'MJ',
+                              SLAvatar(b?.pro.initials ?? '+',
                                   gradient: b?.pro.gradient ?? SL.avatarTeal, size: 44),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(b?.pro.name ?? 'Marcus Johnson',
+                                    Text(b?.pro.name ?? 'No upcoming bookings',
                                         style: SL.manrope(13.5, weight: FontWeight.w800)),
                                     Text(
                                         b == null
-                                            ? 'Sink repair · Tue, May 26 · 9 AM'
+                                            ? 'Tap to find a pro near you'
                                             : '${b.service} · ${b.dateLabel} · ${b.timeLabel}',
                                         style: SL.manrope(12, color: SL.muted),
                                         overflow: TextOverflow.ellipsis),
                                   ],
                                 ),
                               ),
-                              b == null || b.status == BookingStatus.confirmed
-                                  ? const SLStatusBadge.confirmed()
-                                  : const SLStatusBadge.pending(),
+                              if (b != null)
+                                b.status == BookingStatus.confirmed
+                                    ? const SLStatusBadge.confirmed()
+                                    : const SLStatusBadge.pending(),
                             ],
                           ),
                         );

@@ -33,7 +33,7 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
     final controller = context.read<BookingController>();
     final clientName = (session.user?.name.trim().isNotEmpty == true)
         ? session.user!.name
-        : 'Jenna Torres';
+        : 'Client';
     try {
       final newBooking = await controller.submitBooking(
         controller.draft,
@@ -267,13 +267,14 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                                   const Icon(Icons.star_rounded, size: 14, color: SL.amber),
                                   const SizedBox(width: 2),
                                   Text(
-                                    pro.rating,
+                                    pro.reviews.startsWith('0 ') ? 'New' : pro.rating,
                                     style: SL.manrope(12, weight: FontWeight.w800, color: SL.ink),
                                   ),
-                                  Text(
-                                    ' (24)',
-                                    style: SL.manrope(11, color: SL.muted),
-                                  ),
+                                  if (!pro.reviews.startsWith('0 '))
+                                    Text(
+                                      ' (${pro.reviews.split(' ').first})',
+                                      style: SL.manrope(11, color: SL.muted),
+                                    ),
                                 ],
                               ),
                             ],

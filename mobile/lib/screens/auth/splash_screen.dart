@@ -114,7 +114,7 @@ class _SplashScreenState extends State<SplashScreen> {
                       ),
                       const SizedBox(height: 18),
                       Text(
-                        'Join 5,000+ verified professionals',
+                        'Join verified local professionals',
                         style: SL.manrope(12.5, weight: FontWeight.w600, color: Colors.white.withValues(alpha: .85)),
                       ),
                     ],

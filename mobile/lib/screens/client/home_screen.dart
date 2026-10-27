@@ -130,7 +130,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         final userLoc = session?.user?.location;
                         final currentLoc = (userLoc != null && userLoc.isNotEmpty)
                             ? userLoc
-                            : (defaultAddr ?? 'San Francisco, CA');
+                            : (defaultAddr ?? 'Set your location');
                         return GestureDetector(
                           onTap: () {
                             showLocationModalSheet(
@@ -474,7 +474,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _emergencyCard(BuildContext context) {
     return SLCard(
       padding: const EdgeInsets.all(14),
-      onTap: () => Navigator.pushNamed(context, Routes.explore),
+      onTap: () => Navigator.pushNamed(context, Routes.postJob),
       child: Row(
         children: [
           Container(
@@ -489,8 +489,8 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Emergency 24/7', style: SL.manrope(13.5, weight: FontWeight.w800)),
-                Text('Pros on call right now', style: SL.manrope(11.5, color: SL.muted)),
+                Text('Need it urgently?', style: SL.manrope(13.5, weight: FontWeight.w800)),
+                Text('Post an ASAP job and pros send offers', style: SL.manrope(11.5, color: SL.muted)),
               ],
             ),
           ),

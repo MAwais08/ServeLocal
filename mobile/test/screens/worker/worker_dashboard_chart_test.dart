@@ -58,6 +58,7 @@ Widget _harness(BookingController booking) {
       ChangeNotifierProvider<SignupController>(create: (_) => SignupController()),
       ChangeNotifierProvider<ReviewController>(create: (_) => ReviewController()),
       ChangeNotifierProvider<JobController>(create: (_) => JobController()),
+      ChangeNotifierProvider<CalendarController>(create: (_) => CalendarController()),
     ],
     child: const MaterialApp(home: WorkerDashboardScreen()),
   );

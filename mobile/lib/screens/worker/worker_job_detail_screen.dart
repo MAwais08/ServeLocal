@@ -58,14 +58,13 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
     final b = argBooking == null
         ? null
         : bookings.firstWhere((x) => x.id.isNotEmpty && x.id == argBooking.id, orElse: () => argBooking);
-    final clientName = b?.clientName ?? 'Jenna Torres';
-    final clientInitials = b?.clientInitials ?? 'JT';
-    final service = b?.service ?? 'Kitchen sink leak repair';
-    final dateTime = b == null ? 'Tue May 26 · 9:00 AM' : '${b.dateLabel} · ${b.timeLabel}';
-    final address = b?.address ?? '142 Market St';
-    final description = b?.description ??
-        'Leaky pipe under the kitchen sink — dripping constantly. Started yesterday. Needs fix before it warps the cabinet.';
-    final payout = b == null ? r'$170 cash' : '\$${b.total.toStringAsFixed(0)} cash';
+    final clientName = b?.clientName ?? 'Client';
+    final clientInitials = b?.clientInitials ?? 'C';
+    final service = b?.service ?? '—';
+    final dateTime = b == null ? '—' : '${b.dateLabel} · ${b.timeLabel}';
+    final address = b?.address ?? '—';
+    final description = b?.description ?? '';
+    final payout = b == null ? '—' : '\$${b.total.toStringAsFixed(0)} cash';
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,

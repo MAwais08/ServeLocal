@@ -219,7 +219,7 @@ Future<void> _showForm(BuildContext context, {SavedAddress? existing}) async {
                 const SLFieldLabel('Label'),
                 SLTextField(
                   controller: labelCtl,
-                  hint: 'e.g. Home, Mum’s place',
+                  hint: 'e.g. Home, Mom’s place',
                   textCapitalization: TextCapitalization.words,
                   fill: SL.bgSubtle,
                 ),
@@ -282,7 +282,7 @@ Future<void> _showForm(BuildContext context, {SavedAddress? existing}) async {
                 const SizedBox(height: 6),
                 SLTextField(
                   controller: lineCtl,
-                  hint: 'Street, city, postcode',
+                  hint: 'Street, city, ZIP code',
                   maxLines: 2,
                   fill: SL.bgSubtle,
                 ),

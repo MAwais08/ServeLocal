@@ -306,7 +306,7 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
                 SLTextField(
                   controller: _name,
                   icon: Icons.person_outline_rounded,
-                  hint: 'e.g. Marcus Johnson',
+                  hint: 'Full name',
                   textCapitalization: TextCapitalization.words,
                   textInputAction: TextInputAction.next,
                   validator: Validators.name,

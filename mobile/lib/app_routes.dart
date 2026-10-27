@@ -18,7 +18,6 @@ import 'screens/client/booking_details_screen.dart';
 import 'screens/client/booking_proposal_screen.dart';
 import 'screens/client/booking_time_screen.dart';
 import 'screens/client/bookings_screen.dart';
-import 'screens/client/call_screen.dart';
 import 'screens/client/categories_screen.dart';
 import 'screens/client/change_password_screen.dart';
 import 'screens/client/chat_screen.dart';
@@ -110,7 +109,6 @@ final Map<String, WidgetBuilder> appRoutes = {
   Routes.changePassword: (_) => const ChangePasswordScreen(),
   Routes.privacyPolicy: (_) => const PrivacyPolicyScreen(),
   Routes.termsPolicies: (_) => const TermsScreen(),
-  Routes.call: (_) => const CallScreen(),
   // Worker
   Routes.workerLanding: (_) => const WorkerLandingScreen(),
   Routes.workerRegistration: (_) => const WorkerRegistrationScreen(),

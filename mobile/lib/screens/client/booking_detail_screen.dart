@@ -153,16 +153,16 @@ class BookingDetailScreen extends StatelessWidget {
                     clipBehavior: Clip.antiAlias,
                     child: Column(
                       children: [
-                        SLKeyValueRow('Service', booking?.service ?? 'Kitchen sink leak repair'),
+                        SLKeyValueRow('Service', booking?.service ?? '—'),
                         SLKeyValueRow(
                             'Date & time',
                             booking == null
-                                ? 'Tue May 26 · 9:00 AM'
+                                ? '—'
                                 : '${booking.dateLabel} · ${booking.timeLabel}'),
-                        SLKeyValueRow('Address', booking?.address ?? '142 Market St'),
+                        SLKeyValueRow('Address', booking?.address ?? '—'),
                         SLKeyValueRow(
                           'Est. total',
-                          booking == null ? r'~$170 cash' : '~\$${booking.total.toStringAsFixed(0)} cash',
+                          booking == null ? '—' : '~\$${booking.total.toStringAsFixed(0)} cash',
                           valueColor: SL.teal,
                           divider: false,
                         ),
@@ -177,7 +177,7 @@ class BookingDetailScreen extends StatelessWidget {
                       bottom: 10,
                       child: GestureDetector(
                         onTap: () async {
-                          final addr = booking?.address ?? '142 Market St, San Francisco';
+                          final addr = booking?.address ?? '';
                           final q = Uri.encodeComponent(addr);
                           final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$q');
                           if (await canLaunchUrl(uri)) {
@@ -197,7 +197,7 @@ class BookingDetailScreen extends StatelessWidget {
                             children: [
                               const Icon(Icons.location_on_outlined, size: 12, color: SL.teal),
                               const SizedBox(width: 5),
-                              Text(booking?.address ?? '142 Market St, San Francisco',
+                              Text(booking?.address ?? '—',
                                   style: SL.manrope(11, weight: FontWeight.w700)),
                             ],
                           ),

@@ -18,13 +18,12 @@ class WorkerDashboardScreen extends StatefulWidget {
 }
 
 class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
-  bool _available = true;
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      context.read<CalendarController>().ensureLoaded();
       context.read<BookingController>().loadBookings();
       context.read<JobController>().loadJobBoard();
       final id = context.read<SessionState>().user?.id;
@@ -241,8 +240,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     final avatarBytes = draft.avatarBytes ?? sessionState.avatarBytes;
     final avatarUrl = user?.avatarUrl;
 
-    final name = user?.name ?? (draft.name.trim().isEmpty ? 'Marcus Johnson' : draft.name.trim());
-    final initials = user?.initials ?? 'MJ';
+    final name = user?.name ?? (draft.name.trim().isEmpty ? 'Pro' : draft.name.trim());
+    final initials = user?.initials ?? 'P';
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
@@ -293,7 +292,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                           style: SL.sora(17, color: Colors.white, spacing: -.3)),
                       Text.rich(
                         TextSpan(children: [
-                          const TextSpan(text: 'Master Plumber'),
+                          TextSpan(text: (user != null && user.trade.isNotEmpty) ? user.trade : 'Pro'),
                           if (context.watch<ReviewController>().summary.total == 0)
                             const TextSpan(text: ' · New pro')
                           else ...[
@@ -314,8 +313,19 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                     ],
                   ),
                 ),
-                GestureDetector(
-                  onTap: () => setState(() => _available = !_available),
+                Builder(builder: (context) {
+                  final calendar = context.watch<CalendarController>();
+                  final available = !calendar.vacationMode;
+                  return GestureDetector(
+                  onTap: !calendar.hasLoaded
+                      ? null
+                      : () async {
+                          final ok = await calendar.setVacationMode(available);
+                          if (!ok && context.mounted) {
+                            slSnack(context, calendar.errorMessage ?? 'Could not update availability',
+                                icon: Icons.error_outline);
+                          }
+                        },
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
                     decoration: BoxDecoration(
@@ -328,17 +338,18 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                           width: 7,
                           height: 7,
                           decoration: BoxDecoration(
-                            color: _available ? SL.greenDot : SL.faint,
+                            color: available ? SL.greenDot : SL.faint,
                             shape: BoxShape.circle,
                           ),
                         ),
                         const SizedBox(width: 7),
-                        Text(_available ? 'Available' : 'Away',
+                        Text(available ? 'Available' : 'Away',
                             style: SL.manrope(11.5, weight: FontWeight.w800, color: Colors.white)),
                       ],
                     ),
                   ),
-                ),
+                  );
+                }),
               ],
             ),
           ),

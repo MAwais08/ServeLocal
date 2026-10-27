@@ -289,8 +289,8 @@ void main() {
 
     // Step 4 verification
     expect(find.text('Live Marketplace Card Preview'), findsOneWidget);
-    expect(find.text('0 views'), findsOneWidget);
-    expect(find.text('0 bookings'), findsOneWidget);
+    expect(find.text('New'), findsOneWidget);
+    expect(find.text('0 views'), findsNothing);
     expect(find.text('Book Service'), findsOneWidget);
   });
 

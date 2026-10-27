@@ -29,7 +29,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void initState() {
     super.initState();
     final session = context.read<SessionState>();
-    _name = TextEditingController(text: session.user?.name ?? 'Jenna Torres');
+    _name = TextEditingController(text: session.user?.name ?? '');
     _email = TextEditingController(text: session.user?.email ?? 'jenna.torres@email.com');
     _phone = TextEditingController(text: session.user?.phone ?? '+923001234567');
   }
@@ -118,7 +118,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     const SLFieldLabel('Full name'),
                     SLTextField(
                       controller: _name,
-                      hint: 'e.g. Jenna Torres',
+                      hint: 'Full name',
                       textCapitalization: TextCapitalization.words,
                       validator: Validators.name,
                       onChanged: (_) => setState(() {}),

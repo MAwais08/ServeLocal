@@ -85,11 +85,11 @@ class Pro {
       trade: trade,
       rating: ratingStr,
       reviews: '$reviewCount reviews',
-      distance: json['serviceArea'] as String? ?? '2.5 mi',
+      distance: json['serviceArea'] as String? ?? '',
       response: '< 15 min',
       price: '\$$hourlyRate',
       priceLabel: 'visit fee',
-      bio: json['bio'] as String? ?? 'Licensed & verified local pro.',
+      bio: json['bio'] as String? ?? '',
       phone: json['phone'] as String? ?? user['phone'] as String?,
       verificationStatus: json['verificationStatus'] as String?,
     );
@@ -189,6 +189,7 @@ class AppUser {
     this.verificationStatus,
     this.clientProfile,
     this.workerProfile,
+    this.trade = '',
   });
 
   factory AppUser.fromJson(Map<String, dynamic> json) {
@@ -206,6 +207,7 @@ class AppUser {
       verificationStatus: verStatus,
       clientProfile: json['clientProfile'] is Map<String, dynamic> ? json['clientProfile'] as Map<String, dynamic> : null,
       workerProfile: workerProf,
+      trade: json['trade'] as String? ?? workerProf?['trade'] as String? ?? '',
     );
   }
 
@@ -220,6 +222,7 @@ class AppUser {
         if (verificationStatus != null) 'verificationStatus': verificationStatus,
         if (clientProfile != null) 'clientProfile': clientProfile,
         if (workerProfile != null) 'workerProfile': workerProfile,
+        if (trade.isNotEmpty) 'trade': trade,
       };
 
   final String id;
@@ -232,6 +235,7 @@ class AppUser {
   final String? verificationStatus;
   final Map<String, dynamic>? clientProfile;
   final Map<String, dynamic>? workerProfile;
+  final String trade;
 
   String get firstName => name.trim().isEmpty ? 'there' : name.trim().split(RegExp(r'\s+')).first;
   String get initials {
@@ -437,10 +441,10 @@ class Booking {
         trade: workerObj?['trade'] as String? ?? 'General Pro',
         rating: '0.0',
         reviews: '0 reviews',
-        distance: '2.5 mi',
-        response: '< 2 hrs',
+        distance: '',
+        response: '',
         price: '\$${workerObj?['visitFee'] ?? '50'}',
-        bio: 'Licensed Master Professional',
+        bio: '',
         phone: workerObj?['phone'] as String?,
       ),
       service: json['description'] as String? ?? 'Local Service',
@@ -586,7 +590,7 @@ class JobDraft {
   String category = 'Plumbing';
   String title = '';
   String description = '';
-  String location = '142 Market St, San Francisco';
+  String location = '';
   String urgency = 'ASAP';
   String budget = 'Open to quotes';
   final List<Uint8List> photos = [];
@@ -669,7 +673,7 @@ class JobPost {
     final rawLocation = json['location'] as String? ??
         json['areaLabel'] as String? ??
         json['address'] as String? ??
-        'San Francisco, CA';
+        '';
 
     final List<JobOffer> parsedOffers = [];
     if (json['offers'] is List) {
@@ -713,7 +717,7 @@ class JobPost {
       budgetMax: finalMax,
       budgetMode: rawBudgetMode,
       postedTime: json['postedTime'] as String? ?? timeAgo,
-      views: json['views'] as int? ?? 12,
+      views: json['views'] as int? ?? 0,
       offers: offersCount,
       assignedProName: json['assignedProName'] as String?,
       hasOffered: json['hasOffered'] as bool? ?? false,

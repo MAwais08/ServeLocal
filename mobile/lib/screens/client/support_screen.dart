@@ -1,7 +1,12 @@
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
+import '../../models/models.dart';
+import '../../services/api_client.dart';
+import '../../services/dispute_service.dart';
+import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sl_text_field.dart';
@@ -16,6 +21,7 @@ class SupportScreen extends StatefulWidget {
 
 class _SupportScreenState extends State<SupportScreen> {
   static const _issueTypes = ['No-show', 'Quality', 'Overcharge', 'Other'];
+  static const _issueCodes = ['NO_SHOW', 'QUALITY', 'OVERCHARGE', 'OTHER'];
   static const _faqs = [
     (
       'How does cash payment work?',
@@ -23,11 +29,11 @@ class _SupportScreenState extends State<SupportScreen> {
     ),
     (
       "What if a worker doesn't show up?",
-      'Report it from this screen — no-shows are penalised and you get priority rebooking with another verified pro.'
+      'Report it from this screen and our team will review it. You can book another verified pro in the meantime.'
     ),
     (
       'Can I cancel a booking for free?',
-      'Yes — cancellation is free up to 2 hours before the appointment start time.'
+      'Yes. You can cancel a pending or confirmed booking from its details screen. ServLocal never charges you for it.'
     ),
     (
       'Are workers background checked?',
@@ -37,6 +43,8 @@ class _SupportScreenState extends State<SupportScreen> {
 
   int _issueType = 0;
   int _openFaq = 0;
+  Booking? _booking;
+  bool _busy = false;
   final _desc = TextEditingController();
 
   @override
@@ -45,14 +53,62 @@ class _SupportScreenState extends State<SupportScreen> {
     super.dispose();
   }
 
-  void _submitReport() {
-    if (_desc.text.trim().isEmpty) {
-      slSnack(context, 'Please describe what happened', icon: Icons.info_outline);
+  Future<void> _pickBooking() async {
+    final bookings = context.read<BookingController>().bookings;
+    if (bookings.isEmpty) {
+      slSnack(context, 'You have no bookings to report yet', icon: Icons.info_outline);
       return;
     }
+    final picked = await showModalBottomSheet<Booking>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final b in bookings)
+              ListTile(
+                title: Text(b.pro.name, style: SL.manrope(13.5, weight: FontWeight.w800)),
+                subtitle: Text('${b.service} · ${b.dateLabel}'),
+                onTap: () => Navigator.pop(ctx, b),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && mounted) setState(() => _booking = picked);
+  }
+
+  Future<void> _submitReport() async {
+    final booking = _booking;
+    if (booking == null || booking.id.isEmpty) {
+      slSnack(context, 'Select the booking this is about', icon: Icons.info_outline);
+      return;
+    }
+    if (_desc.text.trim().length < 10) {
+      slSnack(context, 'Please describe what happened (at least 10 characters)', icon: Icons.info_outline);
+      return;
+    }
+    if (_busy) return;
     FocusScope.of(context).unfocus();
-    _desc.clear();
-    slSnack(context, 'Report sent — we\'ll reply within 2 hours');
+    setState(() => _busy = true);
+    try {
+      await DisputeService().report(
+        bookingId: booking.id,
+        issueType: _issueCodes[_issueType],
+        description: _desc.text.trim(),
+      );
+      if (!mounted) return;
+      _desc.clear();
+      setState(() => _booking = null);
+      slSnack(context, 'Report sent. Our team will review it.');
+    } on ApiException catch (e) {
+      if (mounted) slSnack(context, e.message, icon: Icons.error_outline);
+    } catch (_) {
+      if (mounted) slSnack(context, 'Could not send the report. Check your connection.', icon: Icons.error_outline);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -92,27 +148,35 @@ class _SupportScreenState extends State<SupportScreen> {
                       children: [
                         Text('Report a problem', style: SL.sora(14.5)),
                         const SizedBox(height: 2),
-                        Text('This goes straight to our support team',
+                        Text('Our team reviews every report',
                             style: SL.manrope(12, color: SL.hint)),
                         const SizedBox(height: 13),
                         const SLFieldLabel('Select booking'),
-                        Container(
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: SL.bgSubtle,
-                            border: Border.all(color: SL.border),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text('Marcus Johnson · May 26',
-                                    style: SL.manrope(13, weight: FontWeight.w700)),
-                              ),
-                              const Icon(Icons.keyboard_arrow_down_rounded,
-                                  size: 18, color: SL.hint),
-                            ],
+                        GestureDetector(
+                          onTap: _pickBooking,
+                          child: Container(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: SL.bgSubtle,
+                              border: Border.all(color: SL.border),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                      _booking == null
+                                          ? 'Choose a booking'
+                                          : '${_booking!.pro.name} · ${_booking!.dateLabel}',
+                                      style: SL.manrope(13,
+                                          weight: FontWeight.w700,
+                                          color: _booking == null ? SL.hint : SL.ink)),
+                                ),
+                                const Icon(Icons.keyboard_arrow_down_rounded,
+                                    size: 18, color: SL.hint),
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(height: 13),
@@ -162,7 +226,7 @@ class _SupportScreenState extends State<SupportScreen> {
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                                 color: SL.teal, borderRadius: BorderRadius.circular(12)),
-                            child: Text('Submit Report', style: SL.sora(13.5, color: Colors.white)),
+                            child: Text(_busy ? 'Sending…' : 'Submit Report', style: SL.sora(13.5, color: Colors.white)),
                           ),
                         ),
                       ],
@@ -252,7 +316,7 @@ class _SupportScreenState extends State<SupportScreen> {
                             children: [
                               Text('support@servlocal.com',
                                   style: SL.manrope(13.5, weight: FontWeight.w800)),
-                              Text('Typically replies within 2 hours',
+                              Text('Email us any time',
                                   style: SL.manrope(11.5, color: SL.muted)),
                             ],
                           ),

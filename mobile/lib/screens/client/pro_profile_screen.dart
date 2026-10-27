@@ -60,7 +60,7 @@ class ProProfileScreen extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(pro.name, style: SL.sora(19, spacing: -.3)),
-                                    Text('${pro.trade} · San Francisco',
+                                    Text(pro.distance.isEmpty ? pro.trade : '${pro.trade} · ${pro.distance}',
                                         style: SL.manrope(12.5, color: SL.muted)),
                                   ],
                                 ),

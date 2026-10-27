@@ -135,17 +135,17 @@ class BookingConfirmedScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    SLKeyValueRow('Service', booking?.service ?? 'Sink leak repair'),
+                    SLKeyValueRow('Service', booking?.service ?? '—'),
                     SLKeyValueRow(
                         'Date & time',
                         booking == null
-                            ? 'Tue May 26 · 9:00 AM'
+                            ? '—'
                             : '${booking.dateLabel} · ${booking.timeLabel}'),
-                    SLKeyValueRow('Address', booking?.address ?? '142 Market St'),
+                    SLKeyValueRow('Address', booking?.address ?? '—'),
                     SLKeyValueRow(
                       'Est. total',
                       booking == null
-                          ? r'~$170 cash'
+                          ? '—'
                           : '~${booking.total.startsWith(r'$') ? booking.total : '\$${booking.total}'} cash',
                       valueColor: SL.teal,
                       divider: false,

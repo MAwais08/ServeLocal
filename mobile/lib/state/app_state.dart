@@ -185,9 +185,8 @@ class SessionState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Fall back to the design's persona when reached via deep-link (no sign-in).
-  String get greetingName => _user?.firstName ?? 'Jenna';
-  String get clientInitials => _user?.initials ?? 'JT';
+  String get greetingName => _user?.firstName ?? 'there';
+  String get clientInitials => _user?.initials ?? 'U';
 }
 
 /// One server-defined category group ("Home Repair", …) with its categories,
@@ -774,10 +773,8 @@ class BookingController extends ChangeNotifier {
     try {
       final workerId = draft.pro?.id ?? '';
       if (workerId.isEmpty) {
-        // Every Pro in MockData is constructed without an id, so pro.id is ''.
-        // POSTing that earns a 400 from the API; fail here instead with a
-        // message the booking screens can show. Screens still reading MockData
-        // must be wired to live worker search before this path can succeed.
+        // A Pro without an id can't be booked; POSTing it earns a 400 from the
+        // API, so fail here with a message the booking screens can show.
         throw Exception('This professional is not available for booking yet.');
       }
       final now = DateTime.now();
@@ -1730,10 +1727,8 @@ class AddressController extends ChangeNotifier {
 
 /// The worker's editable public profile (headline + bio) shown to clients.
 class WorkerProfileController extends ChangeNotifier {
-  String headline = 'Master Plumber';
-  String bio =
-      '10+ years fixing pipes across the Bay Area. Emergency repairs, remodels and water-heater installs. '
-      'Licensed & fully insured — every job guaranteed.';
+  String headline = '';
+  String bio = '';
   Uint8List? avatarBytes;
 
   void update({required String headline, required String bio}) {

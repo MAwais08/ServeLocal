@@ -1016,17 +1016,9 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    const Icon(Icons.visibility_outlined, size: 13, color: SL.muted),
-                    const SizedBox(width: 4),
-                    Text('0 views', style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w700)),
-                    const SizedBox(width: 10),
-                    const Icon(Icons.event_available_outlined, size: 13, color: SL.muted),
-                    const SizedBox(width: 4),
-                    Text('0 bookings', style: SL.manrope(11.5, color: SL.muted, weight: FontWeight.w700)),
-                    const SizedBox(width: 10),
                     const Icon(Icons.star_rounded, size: 13, color: SL.amber),
                     const SizedBox(width: 3),
-                    Text('5.0 (0)', style: SL.manrope(11.5, color: SL.ink, weight: FontWeight.w700)),
+                    Text('New', style: SL.manrope(11.5, color: SL.ink, weight: FontWeight.w700)),
                   ],
                 ),
               ],

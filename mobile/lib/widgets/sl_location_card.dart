@@ -234,8 +234,8 @@ class _LocationModalSheetState extends State<_LocationModalSheet> {
   bool _fetchingGps = false;
 
   static const _popularCities = [
-    'San Francisco, CA',
     'New York, NY',
+    'Houston, TX',
     'Austin, TX',
     'Chicago, IL',
     'Los Angeles, CA',

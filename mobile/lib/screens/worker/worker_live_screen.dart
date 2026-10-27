@@ -20,7 +20,7 @@ class WorkerLiveScreen extends StatelessWidget {
     final avatarBytes = draft.avatarBytes ?? sessionState.avatarBytes;
     final avatarUrl = sessionState.user?.avatarUrl;
 
-    final name = draft.name.trim().isEmpty ? 'Marcus Johnson' : draft.name.trim();
+    final name = sessionState.user?.name ?? (draft.name.trim().isEmpty ? 'Pro' : draft.name.trim());
     final user = AppUser(name: name, email: draft.email);
     final firstName = user.firstName;
     final handle = name.toLowerCase().replaceAll(RegExp(r'[^a-z ]'), '').split(RegExp(r'\s+'));
@@ -149,7 +149,7 @@ class WorkerLiveScreen extends StatelessWidget {
                   // Mini Stat Badges Row
                   Row(
                     children: const [
-                      _MiniStat('Verified', 'badge earned', color: SL.teal, icon: Icons.verified_rounded),
+                      _MiniStat('Under review', 'ID check in progress', icon: Icons.hourglass_top_rounded),
                       SizedBox(width: 8),
                       _MiniStat('Searchable', 'in your area', icon: Icons.travel_explore_rounded),
                       SizedBox(width: 8),

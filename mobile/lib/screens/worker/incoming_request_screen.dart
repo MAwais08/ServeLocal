@@ -64,7 +64,7 @@ class IncomingRequestScreen extends StatelessWidget {
                         children: [
                           Text(count > 1 ? 'New booking requests' : 'New booking request',
                               style: SL.sora(19, color: Colors.white, spacing: -.3)),
-                          Text('Respond within 2 hours to stay ranked',
+                          Text('Accept or decline below',
                               style: SL.manrope(12, color: Colors.white.withValues(alpha: .8))),
                         ],
                       ),
@@ -75,11 +75,7 @@ class IncomingRequestScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      const _HeaderCell('2:00', 'hrs to respond'),
-                      const SizedBox(width: 8),
                       _HeaderCell('\$${b.total.toStringAsFixed(0)}', 'est. earnings'),
-                      const SizedBox(width: 8),
-                      const _HeaderCell('1.2 mi', 'away'),
                     ],
                   ),
                 ],
@@ -122,7 +118,6 @@ class IncomingRequestScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SLBadge('Verified', color: SL.tealDeep, icon: Icons.check_rounded, fontSize: 11),
             ],
           ),
         ),

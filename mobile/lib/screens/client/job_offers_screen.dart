@@ -85,7 +85,6 @@ class _JobOffersScreenState extends State<JobOffersScreen> {
   Widget build(BuildContext context) {
     final job = context.watch<JobController>().current;
     final title = job?.title ?? 'My job post';
-    final views = job?.views ?? 0;
     final offersToDisplay = job?.offersList ?? <JobOffer>[];
     final offerCount = offersToDisplay.length;
 
@@ -134,8 +133,6 @@ class _JobOffersScreenState extends State<JobOffersScreen> {
               ),
               bottom: Row(
                 children: [
-                  _HeaderStat(value: '$views', label: ' viewed'),
-                  const SizedBox(width: 8),
                   _HeaderStat(value: '$offerCount', label: ' offers'),
                   const SizedBox(width: 8),
                   _HeaderStat(value: '', label: job?.urgency ?? 'ASAP'),

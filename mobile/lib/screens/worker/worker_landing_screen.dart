@@ -80,7 +80,7 @@ class WorkerLandingScreen extends StatelessWidget {
                             'Unlimited job bookings',
                             'Verified worker profile badge',
                             'In-app messaging & scheduling',
-                            'Priority support from ServLocal',
+                            'Email support from ServLocal',
                           ],
                           extra: _ComparisonPill(),
                         ),

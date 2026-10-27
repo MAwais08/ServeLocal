@@ -172,7 +172,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                           SLTextField(
                             controller: _name,
                             icon: Icons.person_outline_rounded,
-                            hint: 'e.g. Jenna Torres',
+                            hint: 'Full name',
                             textCapitalization: TextCapitalization.words,
                             textInputAction: TextInputAction.next,
                             validator: Validators.name,

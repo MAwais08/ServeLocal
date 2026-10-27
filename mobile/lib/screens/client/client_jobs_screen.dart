@@ -186,7 +186,7 @@ class _JobPostsListState extends State<JobPostsList> {
                       children: [
                         Text('Activity', style: SL.manrope(11, color: SL.muted)),
                         const SizedBox(height: 2),
-                        Text('${job.views} views · ${job.offers} offers',
+                        Text('${job.offers} offers',
                             style: SL.sora(13.5, weight: FontWeight.w700)),
                       ],
                     ),
@@ -460,7 +460,7 @@ class JobCard extends StatelessWidget {
                 if (job.status != JobStatus.completed && job.status != JobStatus.cancelled) ...[
                   const Spacer(),
                   Flexible(
-                      child: Text('${job.views} views · ${job.offers} offers',
+                      child: Text('${job.offers} offers',
                           style: SL.manrope(11.5, color: SL.muted), overflow: TextOverflow.ellipsis)),
                 ],
               ],

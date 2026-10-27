@@ -392,7 +392,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           controller: _addressCtl,
           focusNode: _addressFocusNode,
           icon: Icons.location_on_outlined,
-          hint: 'Enter service address (e.g. 142 Market St, SF)',
+          hint: 'Enter service address (street, city, ZIP)',
           hasError: _addressError,
           onChanged: (_) {
             if (_addressError) setState(() => _addressError = false);

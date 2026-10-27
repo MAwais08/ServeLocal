@@ -76,6 +76,6 @@ class LocationService {
         }
       }
     } catch (_) {}
-    return 'San Francisco, CA';
+    return '';
   }
 }

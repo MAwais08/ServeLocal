@@ -29,8 +29,8 @@ class _EditPublicProfileScreenState extends State<EditPublicProfileScreen> {
     super.initState();
     final session = context.read<SessionState>();
     final profile = context.read<WorkerProfileController>();
-    _name = TextEditingController(text: session.user?.name ?? 'Marcus Johnson');
-    _headline = TextEditingController(text: profile.headline);
+    _name = TextEditingController(text: session.user?.name ?? '');
+    _headline = TextEditingController(text: profile.headline.isNotEmpty ? profile.headline : (session.user?.trade ?? ''));
     _bio = TextEditingController(text: profile.bio);
   }
 
@@ -45,7 +45,7 @@ class _EditPublicProfileScreenState extends State<EditPublicProfileScreen> {
   void _save() {
     if (!_formKey.currentState!.validate()) return;
     final session = context.read<SessionState>();
-    session.updateProfile(name: _name.text.trim(), email: session.user?.email ?? 'pro@servlocal.com');
+    session.updateProfile(name: _name.text.trim(), email: session.user?.email ?? '');
     context
         .read<WorkerProfileController>()
         .update(headline: _headline.text.trim(), bio: _bio.text.trim());
@@ -58,7 +58,7 @@ class _EditPublicProfileScreenState extends State<EditPublicProfileScreen> {
   Widget build(BuildContext context) {
     final profile = context.watch<WorkerProfileController>();
     final initials = _name.text.trim().isEmpty
-        ? 'MJ'
+        ? 'P'
         : _name.text.trim().split(RegExp(r'\s+')).map((w) => w[0]).take(2).join().toUpperCase();
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -122,7 +122,7 @@ class _EditPublicProfileScreenState extends State<EditPublicProfileScreen> {
                     const SLFieldLabel('Display name'),
                     SLTextField(
                       controller: _name,
-                      hint: 'e.g. Marcus Johnson',
+                      hint: 'Full name',
                       textCapitalization: TextCapitalization.words,
                       validator: Validators.name,
                     ),
@@ -130,7 +130,7 @@ class _EditPublicProfileScreenState extends State<EditPublicProfileScreen> {
                     const SLFieldLabel('Professional headline'),
                     SLTextField(
                       controller: _headline,
-                      hint: 'e.g. Master Plumber',
+                      hint: 'e.g. Licensed Electrician',
                       textCapitalization: TextCapitalization.words,
                       validator: (v) => Validators.required(v, 'Headline'),
                     ),

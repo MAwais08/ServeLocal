@@ -44,7 +44,6 @@ abstract final class Routes {
   static const changePassword = '/change-password';
   static const privacyPolicy = '/privacy-policy';
   static const termsPolicies = '/terms-policies';
-  static const call = '/call';
 
   // Worker
   static const workerLanding = '/worker/landing';

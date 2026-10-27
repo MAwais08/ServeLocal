@@ -283,7 +283,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   final userLoc = session?.user?.location;
                   final currentLoc = (userLoc != null && userLoc.isNotEmpty)
                       ? userLoc
-                      : (defaultAddr ?? 'San Francisco, CA');
+                      : (defaultAddr ?? 'Set your location');
                   return Padding(
                     padding: const EdgeInsets.only(right: 22),
                     child: GestureDetector(
@@ -875,7 +875,7 @@ class _GigCard extends StatelessWidget {
     trade: gig.category,
     rating: _gigRatingStr(gig),
     reviews: '${gig.reviewCount} reviews',
-    distance: '2.5 mi',
+    distance: '',
     response: gig.turnaround,
     price: gig.price,
     bio: gig.workerBio,
@@ -1467,7 +1467,7 @@ if (gig.whatsIncluded.isNotEmpty) ...[
                               trade: gig.category,
                               rating: _gigRatingStr(gig),
                               reviews: '${gig.reviewCount} reviews',
-                              distance: '2.5 mi',
+                              distance: '',
                               response: gig.turnaround,
                               price: gig.price,
                               bio: gig.workerBio,
@@ -1563,7 +1563,7 @@ if (gig.whatsIncluded.isNotEmpty) ...[
                         trade: gig.category,
                         rating: _gigRatingStr(gig),
                         reviews: '${gig.reviewCount} reviews',
-                        distance: '2.5 mi',
+                        distance: '',
                         response: gig.turnaround,
                         price: gig.price,
                         bio: gig.workerBio,
