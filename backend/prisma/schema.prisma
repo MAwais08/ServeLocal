@@ -284,6 +284,7 @@ model Booking {
 
   reviews       Review[]
   workerReviews WorkerReview[]
+  disputes      Dispute[]
 
   @@index([clientId])
   @@index([workerId])
@@ -529,4 +530,106 @@ model DeviceToken {
 
   @@index([userId])
   @@map("device_tokens")
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  MODERATOR
+}
+
+// Back-office operators. Separate from Client/Worker; signs in with password + TOTP.
+model Admin {
+  id             String    @id @default(uuid())
+  email          String    @unique
+  passwordHash   String
+  totpSecret     String
+  role           AdminRole @default(MODERATOR)
+  active         Boolean   @default(true)
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  lastLoginAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  auditLogs AuditLog[]
+
+  @@map("admins")
+}
+
+// Who did what to which record. Feeds the dashboard's recent activity.
+model AuditLog {
+  id         String   @id @default(uuid())
+  adminId    String?
+  action     String
+  targetType String?
+  targetId   String?
+  meta       Json?
+  createdAt  DateTime @default(now())
+
+  admin Admin? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+enum DisputeIssue {
+  NO_SHOW
+  QUALITY
+  OVERCHARGE
+  COMMUNICATION
+  DAMAGE
+  LATE
+  REFUND
+  OTHER
+}
+
+enum DisputePriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum DisputeStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+}
+
+// A complaint about a booking. reporterId/clientId/workerId are Client or Worker ids (no FK: two tables).
+model Dispute {
+  id              String          @id @default(uuid())
+  number          Int             @unique @default(autoincrement())
+  bookingId       String
+  booking         Booking         @relation(fields: [bookingId], references: [id])
+  reporterId      String
+  clientId        String
+  workerId        String
+  issueType       DisputeIssue
+  description     String
+  priority        DisputePriority @default(MEDIUM)
+  status          DisputeStatus   @default(OPEN)
+  assignedAdminId String?
+  resolutionNote  String?
+  resolvedAt      DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  notes DisputeNote[]
+
+  @@index([status, createdAt])
+  @@index([reporterId])
+  @@index([bookingId])
+  @@map("disputes")
+}
+
+// Internal admin notes; never shown to the parties.
+model DisputeNote {
+  id        String   @id @default(uuid())
+  disputeId String
+  dispute   Dispute  @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  adminId   String
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([disputeId])
+  @@map("dispute_notes")
 }

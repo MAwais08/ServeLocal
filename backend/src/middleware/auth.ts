@@ -16,6 +16,8 @@ const accountCache = new Map<string, { active: boolean; checkedAt: number }>();
 async function isAccountActive(user: TokenPayload): Promise<boolean> {
   // Admin access is verified separately by requireAdminAuth.
   if (user.role === 'ADMIN') return true;
+  // Anything else (e.g. an admin login step token, which has no role) is not a session.
+  if (user.role !== 'WORKER' && user.role !== 'CLIENT') return false;
 
   const key = `${user.role}:${user.userId}`;
   const cached = accountCache.get(key);

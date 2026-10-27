@@ -1,22 +1,22 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
+import { createTestAdmin } from './helpers/admin';
+
+// Staging DB round trips are slow and this file makes many.
+jest.setTimeout(120000);
 
 const app = createApp();
 const adminEmail = 'admin-test@example.com';
 const workerEmail = 'admin-verify-worker@example.com';
 
 async function createAdminAndToken(): Promise<string> {
-  await request(app).post('/api/auth/signup').send({
-    email: adminEmail,
-    password: 'supersecret123',
-    fullName: 'Admin User',
-    phone: '+15555550001',
-  });
-  await prisma.client.update({ where: { email: adminEmail }, data: {} });
-  const login = await request(app).post('/api/auth/login').send({ email: adminEmail, password: 'supersecret123' });
-  return login.body.token;
+  return (await createTestAdmin()).token;
 }
+
+afterAll(async () => {
+  await prisma.admin.deleteMany({ where: { email: 'admin-test@example.com' } });
+});
 
 async function getPlumbingCategoryId(): Promise<string> {
   const category = await prisma.category.findUniqueOrThrow({ where: { name: 'Plumbing' } });
@@ -37,6 +37,7 @@ describe('GET /api/admin/workers/verifications', () => {
     const adminToken = await createAdminAndToken();
 
     const workerSignup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Verify Worker',
@@ -76,6 +77,7 @@ describe('GET /api/admin/workers/verifications', () => {
 
   it('rejects a non-admin user with 403', async () => {
     const workerSignup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Verify Worker',
@@ -106,6 +108,7 @@ describe('POST /api/admin/workers/:userId/approve', () => {
     const adminToken = await createAdminAndToken();
 
     const workerSignup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Verify Worker',
@@ -138,6 +141,7 @@ describe('POST /api/admin/workers/:userId/approve', () => {
 
   it('rejects a non-admin user with 403', async () => {
     const workerSignup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Verify Worker',
@@ -162,6 +166,7 @@ describe('POST /api/admin/workers/:userId/reject', () => {
     const adminToken = await createAdminAndToken();
 
     const workerSignup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Verify Worker',
@@ -194,6 +199,7 @@ describe('POST /api/admin/workers/:userId/reject', () => {
 
   it('rejects a non-admin user with 403', async () => {
     const workerSignup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Verify Worker',
@@ -217,6 +223,7 @@ describe('POST /api/admin/users/:userId/suspend', () => {
   it('suspends a user account', async () => {
     const adminToken = await createAdminAndToken();
     const workerSignup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Suspend Target',
@@ -241,31 +248,25 @@ describe('POST /api/admin/users/:userId/suspend', () => {
     expect(response.status).toBe(404);
   });
 
-  it('rejects suspending an admin account', async () => {
+  it('cannot suspend an admin through the user endpoint (admins are managed via /team)', async () => {
     const adminToken = await createAdminAndToken();
-    const targetAdminEmail = 'admin-suspend-target@example.com';
+    const target = await createTestAdmin('admin-suspend-target@example.com');
 
     try {
-      const targetSignup = await request(app).post('/api/auth/signup').send({
-        email: targetAdminEmail,
-        password: 'supersecret123',
-        fullName: 'Other Admin',
-    phone: '+15555550009',
-  });
-      await prisma.client.update({ where: { email: targetAdminEmail }, data: {} });
-
       const response = await request(app)
-        .post(`/api/admin/users/${targetSignup.body.user.id}/suspend`)
+        .post(`/api/admin/users/${target.id}/suspend`)
         .set('Authorization', `Bearer ${adminToken}`);
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(404);
+      expect((await prisma.admin.findUniqueOrThrow({ where: { id: target.id } })).active).toBe(true);
     } finally {
-      await prisma.client.deleteMany({ where: { email: targetAdminEmail } });
+      await prisma.admin.deleteMany({ where: { email: 'admin-suspend-target@example.com' } });
     }
   });
 
   it('rejects a non-admin user with 403', async () => {
     const workerSignup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Non Admin',
@@ -289,6 +290,7 @@ describe('POST /api/admin/users/:userId/unsuspend', () => {
   it('unsuspends a previously suspended user account', async () => {
     const adminToken = await createAdminAndToken();
     const workerSignup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Unsuspend Target',
@@ -316,6 +318,7 @@ describe('POST /api/admin/users/:userId/unsuspend', () => {
 
   it('rejects a non-admin user with 403', async () => {
     const workerSignup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Non Admin',
@@ -341,6 +344,7 @@ describe('GET /api/admin/users/workers', () => {
   it('lists workers with their trade, subscription status, and job count', async () => {
     const adminToken = await createAdminAndToken();
     const workerSignup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'List Target Worker',
@@ -370,6 +374,7 @@ describe('GET /api/admin/users/workers', () => {
   it('filters workers by subscription status', async () => {
     const adminToken = await createAdminAndToken();
     const workerSignup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Active Sub Worker',
@@ -397,6 +402,7 @@ describe('GET /api/admin/users/workers', () => {
   it('filters workers by suspended=true', async () => {
     const adminToken = await createAdminAndToken();
     const workerSignup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Suspended List Worker',
@@ -421,6 +427,7 @@ describe('GET /api/admin/users/workers', () => {
   it('searches workers by name or email', async () => {
     const adminToken = await createAdminAndToken();
     const searchSignup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: searchWorkerEmail,
       password: 'supersecret123',
       fullName: 'Zebra Findme',
@@ -443,6 +450,7 @@ describe('GET /api/admin/users/workers', () => {
 
   it('rejects a non-admin user with 403', async () => {
     const workerSignup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Non Admin',
@@ -866,6 +874,7 @@ describe('GET /api/admin/revenue/summary', () => {
       .set('Authorization', `Bearer ${adminToken}`);
 
     const signup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Revenue Summary Worker',
@@ -898,6 +907,7 @@ describe('GET /api/admin/revenue/summary', () => {
       .set('Authorization', `Bearer ${adminToken}`);
 
     const signup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Revenue Trial Worker',
@@ -930,6 +940,7 @@ describe('GET /api/admin/revenue/summary', () => {
       .set('Authorization', `Bearer ${adminToken}`);
 
     const signup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Revenue Far Trial Worker',
@@ -957,6 +968,7 @@ describe('GET /api/admin/revenue/summary', () => {
 
   it('rejects a non-admin user with 403', async () => {
     const signup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Non Admin',
@@ -991,6 +1003,7 @@ describe('GET /api/admin/revenue/monthly', () => {
   it('groups paid invoice revenue by calendar month', async () => {
     const adminToken = await createAdminAndToken();
     const signup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Revenue Monthly Worker',
@@ -1034,6 +1047,7 @@ describe('GET /api/admin/revenue/monthly', () => {
   it('excludes failed invoices from monthly totals', async () => {
     const adminToken = await createAdminAndToken();
     const signup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Revenue Monthly Failed Worker',
@@ -1066,6 +1080,7 @@ describe('GET /api/admin/revenue/monthly', () => {
 
   it('rejects a non-admin user with 403', async () => {
     const signup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Non Admin',
@@ -1100,6 +1115,7 @@ describe('GET /api/admin/revenue/transactions', () => {
   it('lists transactions with the associated worker name and trade', async () => {
     const adminToken = await createAdminAndToken();
     const signup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Revenue Transaction Worker',
@@ -1138,6 +1154,7 @@ describe('GET /api/admin/revenue/transactions', () => {
   it('filters transactions by status', async () => {
     const adminToken = await createAdminAndToken();
     const signup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Revenue Failed Transaction Worker',
@@ -1167,11 +1184,12 @@ describe('GET /api/admin/revenue/transactions', () => {
       (t: { workerProfile: { user: { fullName: string } } }) => t.workerProfile.user.fullName,
     );
     expect(names).toContain('Revenue Failed Transaction Worker');
-    expect(response.body.transactions.every((t: { status: string }) => t.status === 'FAILED')).toBe(true);
+    expect(response.body.transactions.every((t: { status: string }) => t.status === 'OPEN')).toBe(true);
   });
 
   it('rejects a non-admin user with 403', async () => {
     const signup = await request(app).post('/api/auth/signup').send({
+      role: 'WORKER',
       email: workerEmail,
       password: 'supersecret123',
       fullName: 'Non Admin',

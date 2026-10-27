@@ -11,6 +11,7 @@ import { favouritesRouter } from './routes/favourites.routes';
 import { subscriptionsRouter } from './routes/subscriptions.routes';
 import { handleWebhook } from './controllers/subscriptions.controller';
 import { adminRouter } from './routes/admin.routes';
+import { disputesRouter } from './routes/disputes.routes';
 import { chatRouter } from './routes/chat.routes';
 import { jobPostsRouter } from './routes/jobPosts.routes';
 import { offersRouter } from './routes/offers.routes';
@@ -81,6 +82,7 @@ export function createApp(): Express {
   app.use('/api/favourites', favouritesRouter);
   app.use('/api/subscriptions', subscriptionsRouter);
   app.use('/api/admin', adminRouter);
+  app.use('/api/disputes', disputesRouter);
   app.use('/api/conversations', chatRouter);
   app.use('/api/job-posts', jobPostsRouter);
   app.use('/api/offers', offersRouter);

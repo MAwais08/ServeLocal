@@ -2,7 +2,10 @@ import { Response } from 'express';
 import { z } from 'zod';
 import { Prisma, SubscriptionStatus, VerificationStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
-import { AuthenticatedRequest, forgetAccountStatus } from '../middleware/auth';
+import { forgetAccountStatus } from '../middleware/auth';
+import { AdminRequest as AuthenticatedRequest } from '../middleware/adminAuth';
+import { audit } from '../services/audit.service';
+import { notify } from '../services/notifications.service';
 import { signedDocumentUrl } from '../services/cloudinary.service';
 
 export async function listWorkerVerifications(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -72,6 +75,8 @@ export async function approveWorkerVerification(req: AuthenticatedRequest, res: 
     where: { id: userId },
     data: { verificationStatus: 'APPROVED' },
   });
+  await audit(req.admin?.id, 'worker.approved', 'worker', userId);
+  void notify(userId, { type: 'verification_approved', title: "You're verified", body: 'Your profile is approved. You can now take jobs.' });
 
   res.status(200).json(updated);
 }
@@ -89,6 +94,13 @@ export async function rejectWorkerVerification(req: AuthenticatedRequest, res: R
     where: { id: userId },
     data: { verificationStatus: 'REJECTED' },
   });
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 500) : '';
+  await audit(req.admin?.id, 'worker.rejected', 'worker', userId, reason ? { reason } : undefined);
+  void notify(userId, {
+    type: 'verification_rejected',
+    title: 'Verification needs attention',
+    body: reason || 'Your documents were not accepted. Please upload clearer copies.',
+  });
 
   res.status(200).json(updated);
 }
@@ -103,6 +115,7 @@ export async function suspendUser(req: AuthenticatedRequest, res: Response): Pro
       data: { suspended: true },
     });
     forgetAccountStatus(userId);
+    await audit(req.admin?.id, 'user.suspended', 'client', userId, req.body?.reason ? { reason: String(req.body.reason).slice(0, 500) } : undefined);
     res.status(200).json({ id: updated.id, email: updated.email, fullName: updated.fullName, role: 'CLIENT', suspended: updated.suspended });
     return;
   }
@@ -114,6 +127,7 @@ export async function suspendUser(req: AuthenticatedRequest, res: Response): Pro
       data: { suspended: true },
     });
     forgetAccountStatus(userId);
+    await audit(req.admin?.id, 'user.suspended', 'worker', userId, req.body?.reason ? { reason: String(req.body.reason).slice(0, 500) } : undefined);
     res.status(200).json({ id: updated.id, email: updated.email, fullName: updated.fullName, role: 'WORKER', suspended: updated.suspended });
     return;
   }
@@ -131,6 +145,7 @@ export async function unsuspendUser(req: AuthenticatedRequest, res: Response): P
       data: { suspended: false },
     });
     forgetAccountStatus(userId);
+    await audit(req.admin?.id, 'user.unsuspended', 'client', userId, req.body?.reason ? { reason: String(req.body.reason).slice(0, 500) } : undefined);
     res.status(200).json({ id: updated.id, email: updated.email, fullName: updated.fullName, role: 'CLIENT', suspended: updated.suspended });
     return;
   }
@@ -142,6 +157,7 @@ export async function unsuspendUser(req: AuthenticatedRequest, res: Response): P
       data: { suspended: false },
     });
     forgetAccountStatus(userId);
+    await audit(req.admin?.id, 'user.unsuspended', 'worker', userId, req.body?.reason ? { reason: String(req.body.reason).slice(0, 500) } : undefined);
     res.status(200).json({ id: updated.id, email: updated.email, fullName: updated.fullName, role: 'WORKER', suspended: updated.suspended });
     return;
   }
