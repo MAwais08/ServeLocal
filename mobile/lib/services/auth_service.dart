@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb, debugPrint;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../models/models.dart';
 import 'api_client.dart';
@@ -53,7 +54,7 @@ class AuthService {
     User? firebaseUser;
     try {
       final cred = await FirebaseAuth.instance
-          .signInWithEmailAndPassword(email: email.trim(), password: password);
+          .signInWithEmailAndPassword(email: email.trim().toLowerCase(), password: password);
       firebaseUser = cred.user;
     } on FirebaseAuthException catch (e) {
       if (!_credentialMissCodes.contains(e.code)) {
@@ -66,7 +67,7 @@ class AuthService {
     if (firebaseUser != null) return _loginWithFirebaseUser(firebaseUser);
 
     final res = await _api.post('/auth/login', {
-      'email': email.trim(),
+      'email': email.trim().toLowerCase(),
       'password': password,
       if (role != null) 'role': role == UserRole.pro ? 'WORKER' : 'CLIENT',
     });
@@ -425,8 +426,14 @@ class AuthService {
     if (token != null && token.isNotEmpty) {
       _api.setToken(token);
     }
+    // The zone this worker's working hours are read in; the server falls back to US Central without it.
+    String? timeZone;
+    try {
+      timeZone = (await FlutterTimezone.getLocalTimezone()).identifier;
+    } catch (_) {}
     final res = await _api.post('/workers/profile', {
       'trade': trade,
+      if (timeZone != null) 'timeZone': timeZone,
       if (categoryId != null) 'categoryId': categoryId,
       if (serviceArea != null) 'serviceArea': serviceArea,
       'visitFee': visitFee,

@@ -673,8 +673,8 @@ class SLStatusBadge extends StatelessWidget {
     : label = 'New time',
       color = SL.tealDeep,
       background = const Color(0x1A0097A7);
-  const SLStatusBadge.declined({super.key})
-    : label = 'Declined',
+  const SLStatusBadge.declined({super.key, String? customLabel})
+    : label = customLabel ?? 'Declined',
       color = SL.redDark,
       background = SL.redBg;
   const SLStatusBadge.expired({super.key})
@@ -916,14 +916,19 @@ class SLKeyValueRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(
+          SizedBox(
+            width: 100,
             child: Text(k, style: SL.manrope(12.5, color: SL.hint)),
           ),
-          Text(
-            v,
-            style: emphasize
-                ? SL.sora(15, weight: FontWeight.w800, color: valueColor)
-                : SL.manrope(13, weight: FontWeight.w700, color: valueColor),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              v,
+              textAlign: TextAlign.right,
+              style: emphasize
+                  ? SL.sora(15, weight: FontWeight.w800, color: valueColor)
+                  : SL.manrope(13, weight: FontWeight.w700, color: valueColor),
+            ),
           ),
         ],
       ),

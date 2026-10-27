@@ -5,7 +5,43 @@ import 'package:servlocal/state/app_state.dart';
 import 'package:servlocal/theme.dart';
 
 class FakeBookingService extends BookingService {
-  List<Booking> mockBookingsToReturn = [];
+  @override
+  Future<Booking> completeBooking(String bookingId, double finalAmount) async {
+    return Booking(
+      id: bookingId,
+      ref: 'BK-#$bookingId',
+      pro: Pro(
+        id: 'p1',
+        name: 'Pro',
+        initials: 'P',
+        gradient: SL.avatarTeal,
+        trade: 'Plumber',
+        rating: '5.0',
+        reviews: '10',
+        distance: '1 mi',
+        response: '1 hr',
+        price: r'$75',
+        bio: 'Bio',
+      ),
+      service: 'Service',
+      dateLabel: 'Today',
+      timeLabel: '10:00 AM',
+      address: '123 Main St',
+      total: finalAmount.toString(),
+      status: BookingStatus.awaitingClientReview,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> submitWorkerReview(
+    String bookingId, {
+    required int rating,
+    List<String> tags = const [],
+    String? comment,
+  }) async {
+    return {'id': 'wr-1', 'bookingId': bookingId, 'rating': rating};
+  }
+List<Booking> mockBookingsToReturn = [];
   Booking? mockCreatedBooking;
   Booking? mockCancelledBooking;
   String? lastWorkerId;
@@ -13,6 +49,37 @@ class FakeBookingService extends BookingService {
   String? lastAddress;
   String? lastDescription;
   String? lastCancelId;
+  @override
+  Future<Booking> startBooking(String bookingId) async {
+    return Booking(
+      id: bookingId,
+      ref: 'BK-#$bookingId',
+      pro: Pro(
+        id: 'p1',
+        name: 'Pro',
+        initials: 'P',
+        gradient: SL.avatarTeal,
+        trade: 'Plumber',
+        rating: '5.0',
+        reviews: '10',
+        distance: '1 mi',
+        response: '1 hr',
+        price: r'$75',
+        bio: 'Bio',
+      ),
+      service: 'Service',
+      dateLabel: 'Today',
+      timeLabel: '10:00 AM',
+      address: '123 Main St',
+      total: 100,
+      status: BookingStatus.inProgress,
+    );
+  }
+
+  @override
+  Future<WorkerAvailability> getWorkerAvailability(String workerId, String dateYmd) async {
+    return const WorkerAvailability(slots: ['09:00', '10:00', '14:00']);
+  }
   bool shouldThrowOnFetch = false;
 
   @override
@@ -30,6 +97,10 @@ class FakeBookingService extends BookingService {
     required String address,
     required String description,
     double? finalAmount,
+    String? gigId,
+    String? issueType,
+    String? accessNotes,
+    String? timeZone,
     String? photoUrl,
     String? quoteId,
   }) async {
@@ -334,7 +405,7 @@ void main() {
 
     final pro = Pro(id: 'pro-1', name: 'Pro One', initials: 'PO', gradient: SL.avatarTeal, trade: 'Electrician', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B');
     final created = await controller.submitBooking(
-      BookingDraft(pro: pro)..description = 'Fix light switch',
+      BookingDraft(pro: pro)..description = 'Fix light switch'..address = '123 Test St',
       clientName: 'Jenna Torres',
     );
 
@@ -354,6 +425,7 @@ void main() {
     await controller.submitBooking(BookingDraft(pro: pro)
       ..dateLabel = '8/15/2026 at 2:30 PM'
       ..timeLabel = ''
+      ..address = '123 Test St'
       ..selectedDateTime = proposed);
 
     expect(fakeService.lastScheduledAt, proposed.toUtc().toIso8601String());
@@ -379,7 +451,7 @@ void main() {
     expect(booking.status, BookingStatus.declined);
   });
 
-  test('BookingController.workerComplete records worker fields and moves to awaitingClientReview', () {
+  test('BookingController.workerComplete records worker fields and moves to awaitingClientReview', () async {
     final controller = BookingController(initialBookings: []);
     final pro = Pro(id: 'w1', name: 'Pro', initials: 'P', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B');
     final booking = Booking(
@@ -394,7 +466,7 @@ void main() {
       status: BookingStatus.confirmed,
     );
 
-    controller.workerComplete(booking, cashReceived: 150, rating: 4, note: 'Great client');
+    await controller.workerComplete(booking, cashReceived: 150, rating: 4, note: 'Great client');
 
     expect(booking.status, BookingStatus.awaitingClientReview);
     expect(booking.cashReceived, 150);

@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -224,7 +225,14 @@ class _SupportScreenState extends State<SupportScreen> {
                   const SizedBox(height: 16),
                   SLCard(
                     padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-                    onTap: () => slSnack(context, 'Opening support@servlocal.com…', icon: Icons.mail_outline_rounded),
+                    onTap: () async {
+                      final uri = Uri.parse('mailto:support@servlocal.com');
+                      if (await canLaunchUrl(uri)) {
+                        await launchUrl(uri);
+                      } else {
+                        if (context.mounted) slSnack(context, 'Could not open email client', icon: Icons.error_outline);
+                      }
+                    },
                     child: Row(
                       children: [
                         Container(

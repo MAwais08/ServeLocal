@@ -127,10 +127,10 @@ class ApiClient {
     }
   }
 
-  Future<dynamic> delete(String path) async {
+  Future<dynamic> delete(String path, {Map<String, dynamic>? body}) async {
     final url = Uri.parse('$baseUrl$path');
     try {
-      final response = await http.delete(url, headers: _headers);
+      final response = await http.delete(url, headers: _headers, body: body == null ? null : jsonEncode(body));
       return _handleResponse(response);
     } on SocketException {
       throw ApiException(statusCode: 0, message: 'Unable to connect to server. Please check network connection.');

@@ -2,6 +2,10 @@ import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
 import { signToken } from '../src/utils/jwt';
+import { validSlot } from './helpers/slot';
+
+// Staging DB round trips can take ~1s; fixtures make many.
+jest.setTimeout(120000);
 
 const app = createApp();
 const clientEmail = 'booking-client@example.com';
@@ -62,6 +66,7 @@ async function createWorkerUserId(): Promise<string> {
     .set('Authorization', `Bearer ${workerToken}`)
     .send({ categoryId: category.id, trade: 'Master Plumber', visitFee: 75 });
 
+  await prisma.worker.updateMany({ where: { email: workerEmail }, data: { subscriptionStatus: 'ACTIVE' } });
   worker = await prisma.worker.findUnique({ where: { email: workerEmail } });
   return worker ? worker.id : (signupRes.body?.user?.id || '');
 }
@@ -87,6 +92,7 @@ async function createOtherWorkerUserId(): Promise<string> {
     .set('Authorization', `Bearer ${workerToken}`)
     .send({ categoryId: category.id, trade: 'Journeyman Plumber', visitFee: 60 });
 
+  await prisma.worker.updateMany({ where: { email: otherWorkerEmail }, data: { subscriptionStatus: 'ACTIVE' } });
   worker = await prisma.worker.findUnique({ where: { email: otherWorkerEmail } });
   return worker ? worker.id : (signupRes.body?.user?.id || '');
 }
@@ -124,7 +130,7 @@ describe('POST /api/bookings', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         workerId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St, San Francisco',
         description: 'Kitchen sink is leaking',
       });
@@ -142,7 +148,7 @@ describe('POST /api/bookings', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         workerId: '00000000-0000-0000-0000-000000000000',
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St, San Francisco',
         description: 'Kitchen sink is leaking',
       });
@@ -174,7 +180,7 @@ describe('POST /api/bookings', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         workerId: 'Marcus Johnson',
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St, San Francisco',
         description: 'Kitchen sink is leaking',
       });
@@ -194,7 +200,7 @@ describe('POST /api/bookings', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           workerId,
-          scheduledAt: '2026-08-01T09:00:00.000Z',
+          scheduledAt: validSlot(),
           address: '142 Market St, San Francisco',
           description: 'Kitchen sink is leaking',
         });
@@ -214,7 +220,7 @@ describe('POST /api/bookings', () => {
       .set('Authorization', `Bearer ${workerToken}`)
       .send({
         workerId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St, San Francisco',
         description: 'Kitchen sink is leaking',
       });
@@ -232,7 +238,7 @@ describe('POST /api/bookings', () => {
       .send({
         workerId,
         gigId: '00000000-0000-0000-0000-000000000000',
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St, San Francisco',
         description: 'Kitchen sink is leaking',
       });
@@ -252,7 +258,7 @@ describe('POST /api/bookings', () => {
       .send({
         workerId,
         gigId: otherWorkerGigId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St, San Francisco',
         description: 'Kitchen sink is leaking',
       });
@@ -302,7 +308,7 @@ describe('POST /api/bookings (from a quote)', () => {
       .set('Authorization', `Bearer ${clientToken}`)
       .send({
         quoteId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St, San Francisco',
         description: 'Kitchen sink is leaking',
       });
@@ -331,7 +337,7 @@ describe('POST /api/bookings (from a quote)', () => {
       .set('Authorization', `Bearer ${clientToken}`)
       .send({
         quoteId: quoteRes.body.id,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St, San Francisco',
         description: 'Kitchen sink is leaking',
       });
@@ -343,7 +349,7 @@ describe('POST /api/bookings (from a quote)', () => {
     const { clientToken, quoteId } = await acceptedQuoteFixture();
     const payload = {
       quoteId,
-      scheduledAt: '2026-08-01T09:00:00.000Z',
+      scheduledAt: validSlot(),
       address: '142 Market St, San Francisco',
       description: 'Kitchen sink is leaking',
     };
@@ -371,7 +377,7 @@ describe('GET /api/bookings/mine', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           workerId,
-          scheduledAt: '2026-08-01T09:00:00.000Z',
+          scheduledAt: validSlot(),
           address: '142 Market St',
           description: 'Leak',
         });
@@ -407,7 +413,7 @@ describe('GET /api/bookings/:id', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         workerId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St',
         description: 'Leak',
       });
@@ -428,7 +434,7 @@ describe('GET /api/bookings/:id', () => {
     const created = await request(app)
       .post('/api/bookings')
       .set('Authorization', `Bearer ${clientToken}`)
-      .send({ workerId, scheduledAt: '2026-08-01T09:00:00.000Z', address: '142 Market St', description: 'Leak' });
+      .send({ workerId, scheduledAt: validSlot(), address: '142 Market St', description: 'Leak' });
 
     const responses = [
       created.body,
@@ -464,7 +470,7 @@ describe('GET /api/bookings/:id', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           workerId,
-          scheduledAt: '2026-08-01T09:00:00.000Z',
+          scheduledAt: validSlot(),
           address: '142 Market St',
           description: 'Leak',
         });
@@ -502,7 +508,7 @@ describe('POST /api/bookings/:id/cancel', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         workerId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St',
         description: 'Leak',
       });
@@ -526,7 +532,7 @@ describe('POST /api/bookings/:id/cancel', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           workerId,
-          scheduledAt: '2026-08-01T09:00:00.000Z',
+          scheduledAt: validSlot(),
           address: '142 Market St',
           description: 'Leak',
         });
@@ -560,7 +566,7 @@ describe('POST /api/bookings/:id/cancel', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({
           workerId,
-          scheduledAt: '2026-08-01T09:00:00.000Z',
+          scheduledAt: validSlot(),
           address: '142 Market St',
           description: 'Leak',
         });
@@ -600,7 +606,7 @@ describe('GET /api/bookings/worker/mine', () => {
         .set('Authorization', `Bearer ${clientToken}`)
         .send({
           workerId,
-          scheduledAt: '2026-08-01T09:00:00.000Z',
+          scheduledAt: validSlot(),
           address: '142 Market St',
           description: 'Leak',
         });
@@ -637,7 +643,7 @@ describe('GET /api/bookings/worker/mine', () => {
       .set('Authorization', `Bearer ${clientToken}`)
       .send({
         workerId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St',
         description: 'Leak',
       });
@@ -676,7 +682,7 @@ describe('POST /api/bookings/:id/accept', () => {
       .set('Authorization', `Bearer ${clientToken}`)
       .send({
         workerId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St',
         description: 'Leak',
       });
@@ -698,7 +704,7 @@ describe('POST /api/bookings/:id/accept', () => {
       .set('Authorization', `Bearer ${clientToken}`)
       .send({
         workerId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St',
         description: 'Leak',
       });
@@ -720,7 +726,7 @@ describe('POST /api/bookings/:id/accept', () => {
       .set('Authorization', `Bearer ${clientToken}`)
       .send({
         workerId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St',
         description: 'Leak',
       });
@@ -752,7 +758,7 @@ describe('POST /api/bookings/:id/decline', () => {
       .set('Authorization', `Bearer ${clientToken}`)
       .send({
         workerId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St',
         description: 'Leak',
       });
@@ -774,7 +780,7 @@ describe('POST /api/bookings/:id/decline', () => {
       .set('Authorization', `Bearer ${clientToken}`)
       .send({
         workerId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St',
         description: 'Leak',
       });
@@ -796,7 +802,7 @@ describe('POST /api/bookings/:id/decline', () => {
       .set('Authorization', `Bearer ${clientToken}`)
       .send({
         workerId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St',
         description: 'Leak',
       });
@@ -828,7 +834,7 @@ describe('POST /api/bookings/:id/complete', () => {
       .set('Authorization', `Bearer ${clientToken}`)
       .send({
         workerId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St',
         description: 'Leak',
       });
@@ -886,7 +892,7 @@ describe('POST /api/bookings/:id/complete', () => {
       .set('Authorization', `Bearer ${clientToken}`)
       .send({
         workerId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St',
         description: 'Leak',
       });
@@ -916,7 +922,7 @@ describe('POST /api/bookings/:id/decline-reschedule', () => {
     await cleanupTestBookings();
   });
 
-  const ORIGINAL_SCHEDULED_AT = '2026-08-01T09:00:00.000Z';
+  const ORIGINAL_SCHEDULED_AT = validSlot();
 
   async function createBookingWithProposal(): Promise<{
     bookingId: string;
@@ -940,7 +946,7 @@ describe('POST /api/bookings/:id/decline-reschedule', () => {
     await request(app)
       .post(`/api/bookings/${created.body.id}/reschedule`)
       .set('Authorization', `Bearer ${workerToken}`)
-      .send({ proposedAt: '2026-08-05T14:30:00.000Z' });
+      .send({ proposedAt: validSlot() });
 
     return { bookingId: created.body.id, clientToken, workerToken };
   }

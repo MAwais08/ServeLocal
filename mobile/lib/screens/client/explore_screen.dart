@@ -274,35 +274,53 @@ class _ExploreScreenState extends State<ExploreScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 22),
-                  child: GestureDetector(
-                    onTap: () => showLocationModalSheet(
-                      context,
-                      initialLocation: 'San Francisco, CA',
-                      onSelected: (_) {},
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.location_on_outlined,
-                          size: 14,
-                          color: Color(0xFFB9C9CD),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'San Francisco, CA',
-                          style: SL.manrope(
-                            12,
-                            weight: FontWeight.w700,
-                            color: const Color(0xFFB9C9CD),
+                Builder(builder: (context) {
+                  final session = Provider.of<SessionState?>(context);
+                  final addressCtrl = Provider.of<AddressController?>(context);
+                  final addresses = addressCtrl?.addresses ?? const <SavedAddress>[];
+                  final defaultAddr = addresses.where((a) => a.isDefault).firstOrNull?.line
+                      ?? (addresses.isNotEmpty ? addresses.first.line : null);
+                  final userLoc = session?.user?.location;
+                  final currentLoc = (userLoc != null && userLoc.isNotEmpty)
+                      ? userLoc
+                      : (defaultAddr ?? 'San Francisco, CA');
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 22),
+                    child: GestureDetector(
+                      onTap: () => showLocationModalSheet(
+                        context,
+                        initialLocation: currentLoc,
+                        onSelected: (loc) {
+                          final s = Provider.of<SessionState?>(context, listen: false);
+                          s?.updateLocation(loc);
+                        },
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.location_on_outlined,
+                            size: 14,
+                            color: Color(0xFFB9C9CD),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              currentLoc,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: SL.manrope(
+                                12,
+                                weight: FontWeight.w700,
+                                color: const Color(0xFFB9C9CD),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                }),
                 const SizedBox(height: 10),
                 Padding(
                   padding: const EdgeInsets.only(right: 22),
@@ -1094,7 +1112,8 @@ class _GigCard extends StatelessWidget {
                 final bookingCtl = context.read<BookingController>();
                 bookingCtl.startFor(pro);
                 bookingCtl.update((d) {
-                  d.issueType = '';
+                  d.gigId = gig.id;
+                  d.issueType = gig.title;
                   d.description = '';
                   final priceVal = double.tryParse(
                     gig.price.replaceAll(RegExp(r'[^\d.]'), ''),
@@ -1282,6 +1301,7 @@ void showGigDetailSheet(BuildContext context, ServiceGig gig) {
                   style: SL.manrope(13.5, color: SL.body, height: 1.55),
                 ),
                 const SizedBox(height: 20),
+if (gig.whatsIncluded.isNotEmpty) ...[
                 const SLSectionLabel('What\'s Included in this Service'),
                 const SizedBox(height: 12),
                 Container(
@@ -1324,6 +1344,7 @@ void showGigDetailSheet(BuildContext context, ServiceGig gig) {
                   ),
                 ),
                 const SizedBox(height: 22),
+],
                 const SLSectionLabel('About the Service Professional'),
                 const SizedBox(height: 12),
                 SLCard(
@@ -1549,7 +1570,8 @@ void showGigDetailSheet(BuildContext context, ServiceGig gig) {
                       ),
                     );
                     bookingCtl.update((d) {
-                      d.issueType = '';
+                      d.gigId = gig.id;
+                      d.issueType = gig.title;
                       d.description = '';
                       final priceVal = double.tryParse(
                         gig.price.replaceAll(RegExp(r'[^\d.]'), ''),

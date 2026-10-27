@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma';
 import { SubscriptionStatus } from '@prisma/client';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { uploadPrivateBuffer } from '../services/cloudinary.service';
+import { calculateWorkerAvailability, isValidTimeZone } from '../services/booking-validation.service';
 
 export const VISIBLE_SUBSCRIPTION_STATUSES: SubscriptionStatus[] = ['TRIALING', 'ACTIVE'];
 
@@ -13,6 +14,7 @@ const createWorkerProfileSchema = z.object({
   bio: z.string().optional(),
   serviceArea: z.string().optional(),
   visitFee: z.number().positive().optional().default(50),
+  timeZone: z.string().refine(isValidTimeZone, 'Unknown time zone').optional(),
 });
 
 export async function createWorkerProfile(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -28,7 +30,7 @@ export async function createWorkerProfile(req: AuthenticatedRequest, res: Respon
     return;
   }
 
-  let { categoryId, trade, bio, serviceArea, visitFee } = parseResult.data;
+  let { categoryId, trade, bio, serviceArea, visitFee, timeZone } = parseResult.data;
 
   if (!categoryId) {
     const matchedCategory = await prisma.category.findFirst({
@@ -68,6 +70,7 @@ export async function createWorkerProfile(req: AuthenticatedRequest, res: Respon
       bio,
       serviceArea,
       visitFee,
+      ...(timeZone ? { timeZone } : {}),
     },
   });
 
@@ -250,7 +253,7 @@ export async function removeBlockedDate(req: AuthenticatedRequest, res: Response
   res.status(200).json({ dates: rows.map((r) => r.date.toISOString().slice(0, 10)) });
 }
 
-const DEFAULT_WORKING_HOURS = [
+export const DEFAULT_WORKING_HOURS = [
   { weekday: 1, isOpen: true, startTime: '09:00', endTime: '18:00' },
   { weekday: 2, isOpen: true, startTime: '09:00', endTime: '18:00' },
   { weekday: 3, isOpen: true, startTime: '09:00', endTime: '18:00' },
@@ -525,4 +528,23 @@ export async function uploadInsurance(req: AuthenticatedRequest, res: Response):
   });
 
   res.status(200).json({ uploaded: true, verificationStatus: worker.verificationStatus });
+}
+
+
+export async function getWorkerAvailability(req: Request, res: Response): Promise<void> {
+  const { id } = req.params;
+  const date = typeof req.query.date === 'string' ? req.query.date.trim() : undefined;
+
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    res.status(400).json({ error: 'date query parameter is required in YYYY-MM-DD format' });
+    return;
+  }
+
+  const result = await calculateWorkerAvailability(id, date);
+  if (!result.available && result.reason === 'Worker not found or unavailable') {
+    res.status(404).json({ error: result.reason });
+    return;
+  }
+
+  res.status(200).json(result);
 }

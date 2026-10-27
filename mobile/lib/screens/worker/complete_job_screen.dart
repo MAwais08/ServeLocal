@@ -23,9 +23,10 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
   static const _chips = ['On time', 'Paid promptly', 'Clear description', 'Easy to work with'];
   final _amount = TextEditingController();
   final _note = TextEditingController();
-  bool _cashReceived = true;
-  int _stars = 5;
-  final Set<int> _selectedChips = {0, 1, 3};
+  bool _cashReceived = false;
+  int _stars = 0;
+  final Set<int> _selectedChips = {};
+  bool _submitting = false;
   bool _initialized = false;
   Booking? _booking;
 
@@ -74,7 +75,7 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
 
   int get _total => int.tryParse(_amount.text) ?? 0;
 
-  void _complete() {
+  Future<void> _complete() async {
     if (!_cashReceived) {
       slSnack(context, 'Confirm you received cash first', icon: Icons.info_outline);
       return;
@@ -83,19 +84,33 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
       slSnack(context, 'Please rate your client', icon: Icons.star_border_rounded);
       return;
     }
+    if (_submitting) return;
+    setState(() => _submitting = true);
     FocusScope.of(context).unfocus();
     final booking = _booking;
     if (booking != null) {
       final selectedTags = _selectedChips.map((i) => _chips[i]).toList();
-      context.read<BookingController>().workerComplete(
-            booking,
-            cashReceived: _total.toDouble(),
-            rating: _stars,
-            note: _note.text.trim(),
-            tags: selectedTags,
-          );
+      try {
+        await context.read<BookingController>().workerComplete(
+              booking,
+              cashReceived: _total.toDouble(),
+              rating: _stars,
+              note: _note.text.trim(),
+              tags: selectedTags,
+            );
+        if (mounted) {
+          context.read<EarningsController>().reload();
+          Navigator.pushNamed(context, Routes.earnings);
+        }
+      } catch (e) {
+        if (mounted) {
+          final msg = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+          slSnack(context, 'Failed to complete job: $msg', icon: Icons.error_outline);
+        }
+      } finally {
+        if (mounted) setState(() => _submitting = false);
+      }
     }
-    Navigator.pushNamed(context, Routes.earnings);
   }
 
   @override

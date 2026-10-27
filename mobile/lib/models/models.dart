@@ -5,15 +5,36 @@ import 'package:flutter/material.dart';
 import '../data/mock_data.dart';
 import '../theme.dart';
 
+String formatBookingTimeInZone(String baseTime, String? timeZone) {
+  if (timeZone == null || timeZone.isEmpty) return baseTime;
+  final tzLower = timeZone.toLowerCase();
+  String? abbr;
+  if (tzLower.contains('new_york') || tzLower.contains('eastern')) {
+    abbr = 'ET';
+  } else if (tzLower.contains('chicago') || tzLower.contains('central')) {
+    abbr = 'CT';
+  } else if (tzLower.contains('denver') || tzLower.contains('mountain')) {
+    abbr = 'MT';
+  } else if (tzLower.contains('los_angeles') || tzLower.contains('pacific')) {
+    abbr = 'PT';
+  } else if (tzLower.contains('anchorage') || tzLower.contains('alaska')) {
+    abbr = 'AKT';
+  } else if (tzLower.contains('honolulu') || tzLower.contains('hawaii')) {
+    abbr = 'HT';
+  }
+  return abbr != null ? '$baseTime $abbr' : baseTime;
+}
+
 enum UserRole { client, pro }
 
 /// A service category (browse tiles). `icon` is resolved from the API's icon
 /// string by `categoryIcon(...)` before this is built.
 class ServiceCategory {
-  const ServiceCategory(this.label, this.icon, {this.pros = 0});
+  const ServiceCategory(this.label, this.icon, {this.pros = 0, this.id});
   final String label;
   final IconData icon;
   final int pros;
+  final String? id;
 }
 
 /// A worker as shown to clients (search results, favourites, profile header).
@@ -258,6 +279,8 @@ class BookingDraft {
   String timeLabel = '';
   String address = '';
   String? quoteId;
+  String? gigId;
+  String? timeZone;
 
   String issueType = '';
   String description = '';
@@ -308,6 +331,12 @@ class Booking {
     this.clientRating,
     this.clientReviewCount,
     this.quoteId,
+    this.gigId,
+    this.issueType,
+    this.accessNotes,
+    this.timeZone,
+    this.cancelledBy,
+    this.photoUrl,
   }) : total = total is String
             ? (total.startsWith(r'$') ? total : '\$$total')
             : '\$${(total as num).toStringAsFixed(0)}';
@@ -349,11 +378,22 @@ class Booking {
 
     final scheduledDate = parsedScheduledAt ?? DateTime.now();
 
-    final dateStr = '${scheduledDate.month}/${scheduledDate.day}/${scheduledDate.year}';
-    final hour = scheduledDate.hour > 12 ? scheduledDate.hour - 12 : (scheduledDate.hour == 0 ? 12 : scheduledDate.hour);
-    final period = scheduledDate.hour >= 12 ? 'PM' : 'AM';
-    final minuteStr = scheduledDate.minute.toString().padLeft(2, '0');
-    final timeStr = '$hour:$minuteStr $period';
+    // Show the booking on the worker's clock (the server sends that zone's UTC offset),
+    // not the phone's: a 2 PM Central job reads 2 PM everywhere. No offset = phone time.
+    final zoneOffset = (json['zoneOffsetMinutes'] as num?)?.toInt();
+    final shown = (zoneOffset != null && parsedScheduledAt != null)
+        ? parsedScheduledAt.toUtc().add(Duration(minutes: zoneOffset))
+        : scheduledDate;
+    final zoneName = zoneOffset == null
+        ? null
+        : (json['timeZone'] as String? ?? (json['worker'] as Map?)?['timeZone'] as String? ?? 'America/Chicago');
+
+    final dateStr = '${shown.month}/${shown.day}/${shown.year}';
+    final hour = shown.hour > 12 ? shown.hour - 12 : (shown.hour == 0 ? 12 : shown.hour);
+    final period = shown.hour >= 12 ? 'PM' : 'AM';
+    final minuteStr = shown.minute.toString().padLeft(2, '0');
+    final rawTimeStr = '$hour:$minuteStr $period';
+    final timeStr = formatBookingTimeInZone(rawTimeStr, zoneName);
 
     // Parse finalAmount robustly: Prisma Decimal may arrive as "100", "100.00",
     // int 100, or double 100.0. Fall back to workerVisitFee only when the
@@ -441,6 +481,12 @@ class Booking {
           clientObj?['reviewCount'] as int? ??
           ((clientObj?['reviewsReceived'] as List<dynamic>?)?.length),
       quoteId: json['quoteId'] as String?,
+      gigId: json['gigId'] as String?,
+      issueType: json['issueType'] as String?,
+      accessNotes: json['accessNotes'] as String?,
+      timeZone: json['timeZone'] as String?,
+      cancelledBy: json['cancelledBy'] as String?,
+      photoUrl: json['photoUrl'] as String?,
     );
     b.proposedDate = pDate;
     b.proposedTime = pTime;
@@ -524,6 +570,12 @@ class Booking {
   double? clientRating;
   int? clientReviewCount;
   final String? quoteId;
+  final String? gigId;
+  final String? issueType;
+  final String? accessNotes;
+  final String? timeZone;
+  final String? cancelledBy;
+  final String? photoUrl;
   final List<Review> parsedReviews = [];
 
   bool get hasProposal => proposedDate.isNotEmpty || proposedTime.isNotEmpty;
@@ -764,11 +816,7 @@ class ServiceGig {
               .where((s) => s.trim().isNotEmpty)
               .isNotEmpty
           ? (json['whatsIncluded'] as List).cast<String>().where((s) => s.trim().isNotEmpty).toList()
-          : const [
-              'Complete diagnostic & inspection',
-              'Standard labor & fittings included',
-              '90-Day Workmanship Guarantee',
-            ],
+          : const <String>[],
       isActive: json['active'] as bool? ?? true,
       workerName: workerObj?['fullName'] as String? ?? 'Service Worker',
       workerAvatar: _initials(workerObj?['fullName'] as String? ?? 'SW'),

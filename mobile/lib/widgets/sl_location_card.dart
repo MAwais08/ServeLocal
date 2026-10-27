@@ -126,7 +126,10 @@ class _SLLocationCardState extends State<SLLocationCard> {
           ),
           const SizedBox(height: 14),
           // Interactive Location Surface Tile
-          Container(
+          GestureDetector(
+            onTap: _openLocationModal,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: SL.bgSubtle,
@@ -209,6 +212,7 @@ class _SLLocationCardState extends State<SLLocationCard> {
               ],
             ),
           ),
+          ),
         ],
       ),
     );
@@ -230,11 +234,11 @@ class _LocationModalSheetState extends State<_LocationModalSheet> {
   bool _fetchingGps = false;
 
   static const _popularCities = [
-    'Lahore, Pakistan',
-    'Karachi, Pakistan',
-    'Islamabad, Pakistan',
     'San Francisco, CA',
     'New York, NY',
+    'Austin, TX',
+    'Chicago, IL',
+    'Los Angeles, CA',
     'Dallas, TX',
   ];
 

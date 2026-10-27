@@ -46,7 +46,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<EarningsController>().ensureLoaded();
+      if (mounted) context.read<EarningsController>().reload();
     });
   }
 

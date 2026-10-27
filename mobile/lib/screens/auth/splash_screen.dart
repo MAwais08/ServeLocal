@@ -43,75 +43,83 @@ class _SplashScreenState extends State<SplashScreen> {
         body: Container(
           decoration: const BoxDecoration(gradient: SL.splashGradient),
           child: SafeArea(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(28, 0, 28, 26),
-              child: Column(
-                children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        // Polished Glass Hero Logo Container
-                        Container(
-                          width: 92,
-                          height: 92,
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: .12),
-                            border: Border.all(color: Colors.white.withValues(alpha: .25), width: 1.5),
-                          ),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: .18),
-                              shape: BoxShape.circle,
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x35000000),
-                                  blurRadius: 20,
-                                  offset: Offset(0, 8),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: MediaQuery.sizeOf(context).height - MediaQuery.paddingOf(context).vertical - 26,
+                ),
+                child: IntrinsicHeight(
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            // Polished Glass Hero Logo Container
+                            Container(
+                              width: 92,
+                              height: 92,
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white.withValues(alpha: .12),
+                                border: Border.all(color: Colors.white.withValues(alpha: .25), width: 1.5),
+                              ),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: .18),
+                                  shape: BoxShape.circle,
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x35000000),
+                                      blurRadius: 20,
+                                      offset: Offset(0, 8),
+                                    ),
+                                  ],
                                 ),
+                                child: const Icon(Icons.home_work_rounded, size: 44, color: Colors.white),
+                              ),
+                            ),
+                            const SizedBox(height: 22),
+                            Text(
+                              'ServLocal',
+                              style: SL.sora(36, weight: FontWeight.w800, color: Colors.white, spacing: -.8),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Local services. Zero commission.',
+                              style: SL.manrope(15, weight: FontWeight.w600, color: Colors.white.withValues(alpha: .9)),
+                            ),
+                            const SizedBox(height: 28),
+                            // Glass Feature Badges
+                            const Wrap(
+                              alignment: WrapAlignment.center,
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: [
+                                _GlassChip(icon: Icons.shield_outlined, label: 'Verified pros'),
+                                _GlassChip(icon: Icons.account_balance_wallet_outlined, label: 'Cash direct'),
+                                _GlassChip(icon: Icons.verified_user_outlined, label: 'Zero fees'),
                               ],
                             ),
-                            child: const Icon(Icons.home_work_rounded, size: 44, color: Colors.white),
-                          ),
-                        ),
-                        const SizedBox(height: 22),
-                        Text(
-                          'ServLocal',
-                          style: SL.sora(36, weight: FontWeight.w800, color: Colors.white, spacing: -.8),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Local services. Zero commission.',
-                          style: SL.manrope(15, weight: FontWeight.w600, color: Colors.white.withValues(alpha: .9)),
-                        ),
-                        const SizedBox(height: 28),
-                        // Glass Feature Badges
-                        const Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: [
-                            _GlassChip(icon: Icons.shield_outlined, label: 'Verified pros'),
-                            _GlassChip(icon: Icons.account_balance_wallet_outlined, label: 'Cash direct'),
-                            _GlassChip(icon: Icons.verified_user_outlined, label: 'Zero fees'),
                           ],
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 24),
+                      _SplashButton(
+                        label: 'Get Started',
+                        filled: true,
+                        onTap: () => Navigator.pushNamed(context, Routes.signIn),
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        'Join 5,000+ verified professionals',
+                        style: SL.manrope(12.5, weight: FontWeight.w600, color: Colors.white.withValues(alpha: .85)),
+                      ),
+                    ],
                   ),
-                  _SplashButton(
-                    label: 'Get Started',
-                    filled: true,
-                    onTap: () => Navigator.pushNamed(context, Routes.signIn),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    'Join 5,000+ verified professionals',
-                    style: SL.manrope(12.5, weight: FontWeight.w600, color: Colors.white.withValues(alpha: .85)),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

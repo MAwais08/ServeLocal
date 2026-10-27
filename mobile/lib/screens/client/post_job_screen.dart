@@ -25,14 +25,11 @@ class _PostJobScreenState extends State<PostJobScreen> {
   static const _budgets = ['Open to quotes', 'Set budget'];
 
   final _formKey = GlobalKey<FormState>();
-  final _title = TextEditingController(text: 'Kitchen sink is leaking');
-  final _description = TextEditingController(
-    text:
-        'Leaky pipe under the kitchen sink — dripping constantly into the cabinet. Started yesterday. Need it fixed ASAP.',
-  );
-  final _location = TextEditingController(text: '142 Market St, San Francisco');
-  final _budgetMin = TextEditingController(text: '100');
-  final _budgetMax = TextEditingController(text: '200');
+  final _title = TextEditingController();
+  final _description = TextEditingController();
+  final _location = TextEditingController();
+  final _budgetMin = TextEditingController();
+  final _budgetMax = TextEditingController();
   int _category = 0;
   int _when = 0;
   int _budget = 0;

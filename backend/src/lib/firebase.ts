@@ -27,6 +27,25 @@ export interface VerifiedFirebaseToken {
   sign_in_provider?: string;
 }
 
+// Sends one push to many devices; returns the tokens FCM says are dead so the caller can drop them.
+// Needs FIREBASE_SERVICE_ACCOUNT_KEY.
+export async function sendPush(
+  tokens: string[],
+  title: string,
+  body: string,
+  data: Record<string, string> = {}
+): Promise<string[]> {
+  const res = await admin.messaging().sendEachForMulticast({ tokens, notification: { title, body }, data });
+  const dead: string[] = [];
+  res.responses.forEach((r, i) => {
+    const code = r.error?.code;
+    if (code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token') {
+      dead.push(tokens[i]);
+    }
+  });
+  return dead;
+}
+
 // Needs FIREBASE_SERVICE_ACCOUNT_KEY; without it the Admin SDK can only verify tokens.
 export async function deleteFirebaseUser(uid: string): Promise<void> {
   await admin.auth().deleteUser(uid);

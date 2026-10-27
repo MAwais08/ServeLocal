@@ -157,7 +157,8 @@ class ProProfileScreen extends StatelessWidget {
                                             final bookingCtl = context.read<BookingController>();
                                             bookingCtl.startFor(pro);
                                             bookingCtl.update((d) {
-                                              d.issueType = '';
+                                              d.gigId = gigs[i].id;
+                                              d.issueType = gigs[i].title;
                                               d.description = '';
                                               final priceVal = double.tryParse(gigs[i].price.replaceAll(RegExp(r'[^\d.]'), ''));
                                               if (priceVal != null && priceVal > 0) {

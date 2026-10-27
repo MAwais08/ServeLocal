@@ -1,6 +1,19 @@
 import '../models/models.dart';
 import 'api_client.dart';
 
+String formatMessageTime(String? isoString) {
+  if (isoString == null || isoString.isEmpty) return 'Just now';
+  try {
+    final dt = DateTime.parse(isoString).toLocal();
+    final h = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+    final m = dt.minute.toString().padLeft(2, '0');
+    final period = dt.hour >= 12 ? 'PM' : 'AM';
+    return '$h:$m $period';
+  } catch (_) {
+    return 'Just now';
+  }
+}
+
 class ChatService {
   final ApiClient _api;
 
@@ -47,7 +60,7 @@ class ChatService {
     final senderId = map['senderId'] as String? ?? '';
     final fromClient = senderId == currentUserId ? !isPro : isPro;
     final createdAt = map['createdAt'] as String? ?? '';
-    final timeStr = createdAt.length >= 16 ? createdAt.substring(11, 16) : 'Just now';
+    final timeStr = formatMessageTime(createdAt);
 
     final quote = map['quote'] as Map<String, dynamic>?;
     if (quote != null) {

@@ -383,7 +383,7 @@ class _MyBookingsListState extends State<MyBookingsList> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                _statusBadge(b.status),
+                _statusBadge(b),
               ],
             ),
             const SizedBox(height: 12),
@@ -691,16 +691,24 @@ class _MyBookingsListState extends State<MyBookingsList> {
     );
   }
 
-  Widget _statusBadge(BookingStatus s) => switch (s) {
-        BookingStatus.confirmed => const SLStatusBadge.confirmed(),
-        BookingStatus.inProgress => const SLStatusBadge.inProgress(),
-        BookingStatus.pending => const SLStatusBadge.requested(),
-        BookingStatus.proposed => const SLStatusBadge.proposed(),
-        BookingStatus.declined => const SLStatusBadge.declined(),
-        BookingStatus.awaitingClientReview => const SLStatusBadge.confirmed(),
-        BookingStatus.past => const SLStatusBadge.confirmed(),
-        BookingStatus.expired => const SLStatusBadge.expired(),
-      };
+  Widget _statusBadge(Booking b) {
+    if (b.status == BookingStatus.declined) {
+      final label = b.cancelledBy == 'CLIENT'
+          ? 'Cancelled by you'
+          : (b.cancelledBy == 'WORKER' ? 'Declined by pro' : 'Declined');
+      return SLStatusBadge.declined(customLabel: label);
+    }
+    return switch (b.status) {
+      BookingStatus.confirmed => const SLStatusBadge.confirmed(),
+      BookingStatus.inProgress => const SLStatusBadge.inProgress(),
+      BookingStatus.pending => const SLStatusBadge.requested(),
+      BookingStatus.proposed => const SLStatusBadge.proposed(),
+      BookingStatus.declined => const SLStatusBadge.declined(),
+      BookingStatus.awaitingClientReview => const SLStatusBadge.confirmed(),
+      BookingStatus.past => const SLStatusBadge.confirmed(),
+      BookingStatus.expired => const SLStatusBadge.expired(),
+    };
+  }
 
   Widget _cardBtn(String label,
       {required bool filled, bool danger = false, required VoidCallback onTap}) {
@@ -762,7 +770,7 @@ class _MyBookingsListState extends State<MyBookingsList> {
           if (b.status == BookingStatus.declined)
             Row(
               children: [
-                _statusBadge(b.status),
+                _statusBadge(b),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text('This booking was cancelled',

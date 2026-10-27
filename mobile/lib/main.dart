@@ -75,6 +75,7 @@ class ServLocalApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => GigController()),
         ChangeNotifierProvider(create: (_) => ReviewController()),
         ChangeNotifierProvider(create: (_) => ClientReviewController()),
+        ChangeNotifierProvider(create: (_) => NotificationController()),
       ],
       child: Builder(
         builder: (context) {
@@ -120,7 +121,9 @@ class ServLocalApp extends StatelessWidget {
                   ),
                 );
               }
-              return BookingAcceptanceWatcher(navigatorKey: _rootNavigatorKey, child: content);
+              return _PushBootstrap(
+                child: BookingAcceptanceWatcher(navigatorKey: _rootNavigatorKey, child: content),
+              );
             },
           );
         },
@@ -215,4 +218,31 @@ class _BookingAcceptanceWatcherState extends State<BookingAcceptanceWatcher> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// Registers the phone for push (and loads the feed) each time a user signs in.
+/// Sign-out rebuilds this widget with the per-user controllers, so it re-arms.
+class _PushBootstrap extends StatefulWidget {
+  const _PushBootstrap({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_PushBootstrap> createState() => _PushBootstrapState();
+}
+
+class _PushBootstrapState extends State<_PushBootstrap> {
+  String? _startedFor;
+
+  @override
+  Widget build(BuildContext context) {
+    final userId = context.select<SessionState, String?>((s) => s.user?.id);
+    if (userId != null && userId != _startedFor) {
+      _startedFor = userId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.read<NotificationController>().startPush();
+      });
+    }
+    return widget.child;
+  }
 }

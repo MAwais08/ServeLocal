@@ -176,6 +176,7 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
                       const SizedBox(height: 20),
 
                       // What's Included Checklist
+if (gig.whatsIncluded.isNotEmpty) ...[
                       const SLSectionLabel('What\'s Included in this Service'),
                       const SizedBox(height: 10),
                       Container(
@@ -209,6 +210,7 @@ class _WorkerGigDetailsScreenState extends State<WorkerGigDetailsScreen> {
                       ),
                       const SizedBox(height: 24),
 
+],
                       // DATE RANGE FILTER FOR STATS & EARNINGS
                       Row(
                         children: [

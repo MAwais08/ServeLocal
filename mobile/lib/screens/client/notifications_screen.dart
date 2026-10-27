@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
-import '../../data/mock_data.dart';
+import '../../services/notification_service.dart';
+import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 
-/// K — Notifications. "Mark all read" clears the unread highlighting.
+/// Notifications — the signed-in user's real feed (`GET /notifications`).
+/// Shared by the client Account tab and the worker Profile tab.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -14,10 +17,17 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  bool _allRead = false;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<NotificationController>().load();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.watch<NotificationController>();
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -26,53 +36,81 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             SLHeader(
               title: 'Notifications',
               trailing: GestureDetector(
-                onTap: _allRead
-                    ? null
-                    : () {
-                        setState(() => _allRead = true);
-                        slSnack(context, 'All notifications marked as read');
-                      },
-                child: Text(_allRead ? 'All read' : 'Mark all read',
+                onTap: c.unreadCount == 0 ? null : c.markAllRead,
+                child: Text(c.unreadCount == 0 ? 'All read' : 'Mark all read',
                     style: SL.manrope(12,
                         weight: FontWeight.w800, color: Colors.white.withValues(alpha: .85))),
               ),
             ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 16, 22, 26),
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(SL.rCardLg),
-                      boxShadow: SL.cardShadow,
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < MockData.notifications.length; i++)
-                          _NotifRow(
-                            item: MockData.notifications[i],
-                            unread: !_allRead && MockData.notifications[i].unread,
-                            divider: i != MockData.notifications.length - 1,
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            Expanded(child: _body(c)),
           ],
         ),
       ),
     );
   }
+
+  Widget _body(NotificationController c) {
+    if (c.isLoading && c.items.isEmpty) return const Center(child: CircularProgressIndicator());
+    if (c.errorMessage != null && c.items.isEmpty) {
+      return SLEmptyState(
+        icon: Icons.error_outline_rounded,
+        title: 'Could not load notifications',
+        subtitle: c.errorMessage!,
+        action: SLOutlineButton('Try again', onTap: c.load),
+      );
+    }
+    if (c.items.isEmpty) {
+      return const SLEmptyState(
+        icon: Icons.notifications_none_rounded,
+        title: 'Nothing yet',
+        subtitle: 'Booking updates and messages will show up here.',
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: c.load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(22, 16, 22, 26),
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(SL.rCardLg),
+              boxShadow: SL.cardShadow,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var i = 0; i < c.items.length; i++)
+                  _NotifRow(item: c.items[i], divider: i != c.items.length - 1),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+IconData _iconFor(String type) {
+  if (type == 'new_message') return Icons.chat_bubble_outline_rounded;
+  if (type.endsWith('declined') || type.endsWith('cancelled')) return Icons.event_busy_outlined;
+  if (type.endsWith('accepted') || type == 'booking_completed') return Icons.check_circle_outline_rounded;
+  if (type.startsWith('booking')) return Icons.event_note_outlined;
+  return Icons.notifications_none_rounded;
+}
+
+String _ago(DateTime t) {
+  final d = DateTime.now().difference(t);
+  if (d.inMinutes < 1) return 'now';
+  if (d.inHours < 1) return '${d.inMinutes}m ago';
+  if (d.inDays < 1) return '${d.inHours}h ago';
+  if (d.inDays < 7) return '${d.inDays}d ago';
+  return '${t.month}/${t.day}/${t.year}';
 }
 
 class _NotifRow extends StatelessWidget {
-  const _NotifRow({required this.item, required this.unread, required this.divider});
-  final NotificationItem item;
-  final bool unread;
+  const _NotifRow({required this.item, required this.divider});
+  final AppNotification item;
   final bool divider;
 
   @override
@@ -80,7 +118,7 @@ class _NotifRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
       decoration: BoxDecoration(
-        color: unread ? const Color(0x0A0097A7) : Colors.transparent,
+        color: item.read ? Colors.transparent : const Color(0x0A0097A7),
         border: divider ? const Border(bottom: BorderSide(color: SL.divider)) : null,
       ),
       child: Row(
@@ -89,8 +127,11 @@ class _NotifRow extends StatelessWidget {
           Container(
             width: 38,
             height: 38,
-            decoration: BoxDecoration(color: item.tint, borderRadius: BorderRadius.circular(11)),
-            child: Icon(item.icon, size: 17, color: item.iconColor),
+            decoration: BoxDecoration(
+              color: SL.teal.withValues(alpha: .1),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(_iconFor(item.type), size: 17, color: SL.teal),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -105,16 +146,11 @@ class _NotifRow extends StatelessWidget {
                           style: SL.manrope(13, weight: FontWeight.w800, height: 1.4)),
                     ),
                     const SizedBox(width: 8),
-                    Text(item.when, style: SL.manrope(10.5, color: SL.hint)),
+                    Text(_ago(item.createdAt), style: SL.manrope(10.5, color: SL.hint)),
                   ],
                 ),
                 const SizedBox(height: 3),
                 Text(item.body, style: SL.manrope(12, color: SL.muted, height: 1.45)),
-                if (item.action != null) ...[
-                  const SizedBox(height: 5),
-                  Text(item.action!,
-                      style: SL.manrope(12, weight: FontWeight.w700, color: SL.teal)),
-                ],
               ],
             ),
           ),

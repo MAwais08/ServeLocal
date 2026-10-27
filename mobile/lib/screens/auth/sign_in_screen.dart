@@ -53,7 +53,7 @@ class _SignInScreenState extends State<SignInScreen> {
     FocusScope.of(context).unfocus();
     setState(() => _needsRoleChoice = false);
     try {
-      await session.signIn(_email.text.trim(), _password.text);
+      await session.signIn(_email.text.trim().toLowerCase(), _password.text);
     } on NeedsRoleChoiceException {
       if (mounted) setState(() => _needsRoleChoice = true);
       return;
@@ -75,7 +75,7 @@ class _SignInScreenState extends State<SignInScreen> {
   Future<void> _chooseRole(UserRole role) async {
     final session = context.read<SessionState>();
     try {
-      await session.signIn(_email.text.trim(), _password.text, role: role);
+      await session.signIn(_email.text.trim().toLowerCase(), _password.text, role: role);
     } catch (_) {
       if (mounted) setState(() {});
       return;

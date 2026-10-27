@@ -171,6 +171,7 @@ Future<void> _showForm(BuildContext context, {SavedAddress? existing}) async {
   final lineCtl = TextEditingController(text: existing?.line ?? '');
   var kind = existing?.kind ?? AddressKind.home;
   var locating = false;
+  var isSaving = false;
 
   await showModalBottomSheet<void>(
     context: context,
@@ -288,13 +289,16 @@ Future<void> _showForm(BuildContext context, {SavedAddress? existing}) async {
                 const SizedBox(height: 18),
                 SLPrimaryButton(
                   existing == null ? 'Save Address' : 'Update Address',
+                  loading: isSaving,
                   onTap: () async {
+                    if (isSaving) return;
                     final label = labelCtl.text.trim();
                     final line = lineCtl.text.trim();
                     if (label.isEmpty || line.isEmpty) {
                       slSnack(ctx, 'Add a label and address', icon: Icons.info_outline);
                       return;
                     }
+                    setSheet(() => isSaving = true);
                     final ok = existing == null
                         ? await controller.add(SavedAddress(kind: kind, label: label, line: line))
                         : await controller.edit(existing, kind: kind, label: label, line: line);
@@ -304,6 +308,7 @@ Future<void> _showForm(BuildContext context, {SavedAddress? existing}) async {
                       if (!context.mounted) return;
                       slSnack(context, existing == null ? 'Address saved' : 'Address updated');
                     } else {
+                      setSheet(() => isSaving = false);
                       slSnack(ctx, controller.errorMessage ?? 'Could not save address',
                           icon: Icons.error_outline);
                     }

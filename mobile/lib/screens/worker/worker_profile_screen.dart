@@ -185,10 +185,10 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                       ),
                       const SizedBox(height: 18),
                       GestureDetector(
-                        onTap: () {
+                        onTap: () async {
                           context.read<BookingController>().clear();
-                          context.read<SessionState>().signOut();
-                          Navigator.pushNamedAndRemoveUntil(context, Routes.splash, (route) => false);
+                          await context.read<SessionState>().signOut();
+                          if (context.mounted) Navigator.pushNamedAndRemoveUntil(context, Routes.splash, (route) => false);
                         },
                         child: Text('Log out',
                             style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.red)),
@@ -245,3 +245,4 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
     );
   }
 }
+

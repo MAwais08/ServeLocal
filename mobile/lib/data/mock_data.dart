@@ -1,28 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme.dart';
-
-class NotificationItem {
-  const NotificationItem({
-    required this.icon,
-    required this.tint,
-    required this.iconColor,
-    required this.title,
-    required this.body,
-    required this.when,
-    this.unread = false,
-    this.action,
-  });
-
-  final IconData icon;
-  final Color tint;
-  final Color iconColor;
-  final String title;
-  final String body;
-  final String when;
-  final bool unread;
-  final String? action;
-}
 
 class EarningTx {
   const EarningTx(this.icon, this.title, this.meta, this.amount);
@@ -48,61 +25,6 @@ class Review {
 }
 
 abstract final class MockData {
-  static const notifications = [
-    NotificationItem(
-      icon: Icons.check_circle_outline,
-      tint: Color(0x1A22C55E),
-      iconColor: SL.green,
-      title: 'Booking confirmed with Marcus Johnson',
-      body: 'May 26 · 9:00 AM · Kitchen sink repair',
-      when: '2 min',
-      unread: true,
-    ),
-    NotificationItem(
-      icon: Icons.chat_bubble_outline,
-      tint: Color(0x170097A7),
-      iconColor: SL.teal,
-      title: 'New message from Marcus',
-      body: '"Perfect — here\'s a booking confirmation…"',
-      when: '10 min',
-      unread: true,
-    ),
-    NotificationItem(
-      icon: Icons.star_border_rounded,
-      tint: Color(0x26F5B942),
-      iconColor: Color(0xFFB78319),
-      title: 'How was your job with Marcus?',
-      body: 'Leave a review to help other clients',
-      when: '1 hr',
-      unread: true,
-      action: 'Leave review →',
-    ),
-    NotificationItem(
-      icon: Icons.verified_user_outlined,
-      tint: Color(0x170097A7),
-      iconColor: SL.teal,
-      title: 'Your ID has been verified',
-      body: 'Your account now shows a Verified badge',
-      when: 'Yesterday',
-    ),
-    NotificationItem(
-      icon: Icons.payments_outlined,
-      tint: Color(0x1A22C55E),
-      iconColor: SL.green,
-      title: r'Amara quoted you $65 for cleaning',
-      body: 'Tap to view the custom quote',
-      when: '2 days',
-    ),
-    NotificationItem(
-      icon: Icons.celebration_outlined,
-      tint: Color(0x1F7C5CD6),
-      iconColor: Color(0xFF7C5CD6),
-      title: 'Welcome to ServLocal, Jenna!',
-      body: "You're all set. Start finding local pros.",
-      when: '3 days',
-    ),
-  ];
-
   static const earningTxs = [
     EarningTx(Icons.plumbing_outlined, 'Sink leak repair · Jenna T.', 'Fri May 26 · Cash', r'+$170'),
     EarningTx(Icons.bolt_outlined, 'Panel inspection · Robert K.', 'Thu May 25 · Cash', r'+$120'),

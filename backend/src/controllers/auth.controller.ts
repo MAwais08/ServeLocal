@@ -206,7 +206,8 @@ export async function login(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const { email, password, role: requestedRole } = parseResult.data;
+  const { email: rawEmail, password, role: requestedRole } = parseResult.data;
+  const email = rawEmail.toLowerCase().trim();
   const isWorkerRequested = (requestedRole === 'WORKER' || requestedRole === 'pro');
   const isClientRequested = (requestedRole === 'CLIENT' || requestedRole === 'client');
 

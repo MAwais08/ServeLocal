@@ -1,3 +1,4 @@
+import 'package:add_2_calendar/add_2_calendar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -165,7 +166,21 @@ class BookingConfirmedScreen extends StatelessWidget {
               const SizedBox(height: 12),
               SLCard(
                 padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-                onTap: () => slSnack(context, 'Added to your calendar', icon: Icons.event_available_outlined),
+                onTap: () {
+                  final b = booking;
+                  if (b == null) return;
+                  final start = b.scheduledAt ?? DateTime.now().add(const Duration(days: 1));
+                  final end = start.add(const Duration(hours: 1));
+                  final event = Event(
+                    title: '${b.service} - ServLocal',
+                    description: b.description.isNotEmpty ? b.description : 'ServLocal service booking',
+                    location: b.address,
+                    startDate: start,
+                    endDate: end,
+                    allDay: false,
+                  );
+                  Add2Calendar.addEvent2Cal(event);
+                },
                 child: Row(
                   children: [
                     const Icon(Icons.calendar_today_outlined, size: 18, color: SL.label),

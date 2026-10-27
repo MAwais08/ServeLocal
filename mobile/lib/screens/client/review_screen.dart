@@ -20,8 +20,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
   static const _chips = ['On time', 'Professional', 'Clean work', 'Good value', 'Would rehire'];
   static const _labels = ['Poor', 'Fair', 'Good', 'Very good', 'Great job!'];
   final _review = TextEditingController();
-  int _stars = 5;
-  final Set<int> _selectedChips = {0, 1};
+  int _stars = 0;
+  final Set<int> _selectedChips = {};
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -35,25 +36,38 @@ class _ReviewScreenState extends State<ReviewScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (_stars == 0) {
       slSnack(context, 'Please pick a star rating', icon: Icons.star_border_rounded);
       return;
     }
+    if (_submitting) return;
+    setState(() => _submitting = true);
     final controller = context.read<BookingController>();
     final booking = controller.active;
     if (booking != null) {
       final selectedTags = _selectedChips.map((i) => _chips[i]).toList();
-      controller.submitClientReview(
-        booking,
-        rating: _stars,
-        tags: selectedTags,
-        comment: _review.text.trim(),
-      );
+      try {
+        await controller.submitClientReview(
+          booking,
+          rating: _stars,
+          tags: selectedTags,
+          comment: _review.text.trim(),
+        );
+        if (mounted) {
+          FocusScope.of(context).unfocus();
+          slSnack(context, 'Thanks! Review submitted');
+          Navigator.maybePop(context);
+        }
+      } catch (e) {
+        if (mounted) {
+          final msg = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+          slSnack(context, 'Failed to submit review: $msg. Please retry.', icon: Icons.error_outline);
+        }
+      } finally {
+        if (mounted) setState(() => _submitting = false);
+      }
     }
-    FocusScope.of(context).unfocus();
-    slSnack(context, 'Thanks! Review submitted');
-    Navigator.maybePop(context);
   }
 
   @override
@@ -261,7 +275,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   const SizedBox(height: 20),
 
                   // Submit CTA
-                  SLPrimaryButton('Submit Review', onTap: _submit),
+                  SLPrimaryButton('Submit Review', onTap: _submit, loading: _submitting),
                   const SizedBox(height: 12),
                   Center(
                     child: Text('Your review helps other clients make confident choices',

@@ -32,7 +32,7 @@ class FakeApiClient extends ApiClient {
   }
 
   @override
-  Future<dynamic> delete(String path) async {
+  Future<dynamic> delete(String path, {Map<String, dynamic>? body}) async {
     pathsCalled.add(path);
     return responses[path];
   }

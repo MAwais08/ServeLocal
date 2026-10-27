@@ -19,6 +19,7 @@ import { gigsRouter } from './routes/gigs.routes';
 import { clientsRouter } from './routes/clients.routes';
 import { addressesRouter } from './routes/addresses.routes';
 import { quotesRouter } from './routes/quotes.routes';
+import { notificationsRouter, devicesRouter } from './routes/notifications.routes';
 import { asyncHandler } from './middleware/asyncHandler';
 
 export function createApp(): Express {
@@ -86,6 +87,8 @@ export function createApp(): Express {
   app.use('/api/appointments', appointmentsRouter);
   app.use('/api/gigs', gigsRouter);
   app.use('/api/quotes', quotesRouter);
+  app.use('/api/notifications', notificationsRouter);
+  app.use('/api/devices', devicesRouter);
 
   // Terminal error handler -- must be registered last, with all four
   // parameters, so Express recognizes it as error-handling middleware.

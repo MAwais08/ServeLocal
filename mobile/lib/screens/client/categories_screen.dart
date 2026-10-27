@@ -149,8 +149,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                     ),
                     const SizedBox(width: 13),
                     Expanded(
-                      child: Text(cats[i].label,
-                          style: SL.manrope(14, weight: FontWeight.w700)),
+                      child: Text(
+                        cats[i].label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: SL.manrope(14, weight: FontWeight.w700),
+                      ),
                     ),
                     if (cats[i].pros > 0) ...[
                       Container(

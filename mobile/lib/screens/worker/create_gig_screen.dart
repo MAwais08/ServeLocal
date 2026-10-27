@@ -109,11 +109,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
         _priceCtl.text = args.price.replaceAll(RegExp(r'[^0-9]'), '');
         _descCtl.text = args.description;
       } else {
-        _points = [
-          'Complete diagnostic & inspection',
-          'Standard labor & fittings included',
-          '90-Day Workmanship Guarantee',
-        ];
+        _points = [];
       }
       _initialized = true;
     }

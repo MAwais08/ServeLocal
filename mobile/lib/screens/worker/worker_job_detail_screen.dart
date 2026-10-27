@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/models.dart';
 import '../../routes.dart';
@@ -11,17 +11,49 @@ import '../../widgets/common.dart';
 
 /// L — Worker · Job Detail. Reads the real Booking passed from
 /// worker_jobs_screen.dart; falls back to placeholder content when opened
-/// without one (e.g. from the dashboard's still-mock "Today's jobs" flavor card).
-class WorkerJobDetailScreen extends StatelessWidget {
+/// without one.
+class WorkerJobDetailScreen extends StatefulWidget {
   const WorkerJobDetailScreen({super.key});
+
+  @override
+  State<WorkerJobDetailScreen> createState() => _WorkerJobDetailScreenState();
+}
+
+class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
+  bool _starting = false;
+
+  Future<void> _makeCall(String? phone, BookingStatus? status) async {
+    if (status != BookingStatus.confirmed && status != BookingStatus.inProgress) {
+      slSnack(context, 'Calling is available once booking is accepted', icon: Icons.info_outline);
+      return;
+    }
+    if (phone == null || phone.trim().isEmpty) {
+      slSnack(context, 'No phone number available', icon: Icons.phone_disabled_outlined);
+      return;
+    }
+    final uri = Uri.parse('tel:${phone.trim()}');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    } else {
+      if (mounted) slSnack(context, 'Could not open phone dialer', icon: Icons.error_outline);
+    }
+  }
+
+  Future<void> _getDirections(String address) async {
+    if (address.trim().isEmpty) return;
+    final q = Uri.encodeComponent(address.trim());
+    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$q');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      if (mounted) slSnack(context, 'Could not open maps', icon: Icons.error_outline);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final args = ModalRoute.of(context)?.settings.arguments;
     final argBooking = args is Booking ? args : null;
-    // Re-derive from the live controller (rather than trusting the frozen nav
-    // argument) so status changes made on this screen — e.g. startJob — are
-    // reflected immediately instead of requiring a fresh navigation.
     final bookings = context.watch<BookingController>().bookings;
     final b = argBooking == null
         ? null
@@ -111,14 +143,17 @@ class WorkerJobDetailScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            border: Border.all(color: SL.border, width: 1.4),
-                            borderRadius: BorderRadius.circular(12),
+                        GestureDetector(
+                          onTap: () => _makeCall(b?.pro.phone, b?.status),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              border: Border.all(color: SL.border, width: 1.4),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(Icons.call_outlined, size: 17, color: SL.label),
                           ),
-                          child: const Icon(Icons.call_outlined, size: 17, color: SL.label),
                         ),
                       ],
                     ),
@@ -129,20 +164,23 @@ class WorkerJobDetailScreen extends StatelessWidget {
                     child: Positioned(
                       right: 10,
                       bottom: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: SL.teal,
-                          borderRadius: BorderRadius.circular(99),
-                          boxShadow: SL.ctaShadow,
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.near_me_outlined, size: 12, color: Colors.white),
-                            const SizedBox(width: 5),
-                            Text('Get Directions',
-                                style: SL.manrope(11, weight: FontWeight.w700, color: Colors.white)),
-                          ],
+                      child: GestureDetector(
+                        onTap: () => _getDirections(address),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: SL.teal,
+                            borderRadius: BorderRadius.circular(99),
+                            boxShadow: SL.ctaShadow,
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.near_me_outlined, size: 12, color: Colors.white),
+                              const SizedBox(width: 5),
+                              Text('Get Directions',
+                                  style: SL.manrope(11, weight: FontWeight.w700, color: Colors.white)),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -184,10 +222,24 @@ class WorkerJobDetailScreen extends StatelessWidget {
                     (b?.status == BookingStatus.inProgress)
                         ? 'Complete Job & Log Earnings →'
                         : 'Start Job →',
-                    onTap: () {
+                    loading: _starting,
+                    onTap: () async {
                       if (b != null && b.status != BookingStatus.inProgress) {
-                        context.read<BookingController>().startJob(b);
-                        slSnack(context, 'Job started! Mark complete when done.');
+                        if (_starting) return;
+                        setState(() => _starting = true);
+                        try {
+                          await context.read<BookingController>().startJob(b);
+                          if (context.mounted) {
+                            slSnack(context, 'Job started! Mark complete when done.');
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            final msg = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+                            slSnack(context, msg, icon: Icons.error_outline);
+                          }
+                        } finally {
+                          if (mounted) setState(() => _starting = false);
+                        }
                       } else {
                         Navigator.pushNamed(context, Routes.completeJob, arguments: b);
                       }

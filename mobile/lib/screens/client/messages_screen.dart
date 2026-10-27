@@ -250,8 +250,15 @@ class _ThreadRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () =>
-          Navigator.pushNamed(context, Routes.chat, arguments: {'otherUserId': thread.otherUserId}),
+      onTap: () => Navigator.pushNamed(
+        context,
+        Routes.chat,
+        arguments: {
+          'otherUserId': thread.otherUserId,
+          'partnerName': thread.name,
+          'partnerTrade': thread.trade,
+        },
+      ),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
         decoration: BoxDecoration(

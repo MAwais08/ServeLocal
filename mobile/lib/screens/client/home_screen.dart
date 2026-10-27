@@ -40,16 +40,24 @@ class _HomeScreenState extends State<HomeScreen> {
             ListView(
               padding: const EdgeInsets.only(bottom: 130),
               children: [
-                _header(context),
-                Transform.translate(
-                  offset: const Offset(0, -24),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 22),
-                    child: _searchBar(context),
-                  ),
+                Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.bottomCenter,
+                  children: [
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 24),
+                      child: _header(context),
+                    ),
+                    Positioned(
+                      bottom: 0,
+                      left: 22,
+                      right: 22,
+                      child: _searchBar(context),
+                    ),
+                  ],
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 0, 22, 0),
+                  padding: const EdgeInsets.fromLTRB(22, 18, 22, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -105,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: CustomPaint(
           painter: const SLDottedTexturePainter(),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 16, 22, 52),
+            padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 16, 22, 36),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -113,32 +121,46 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      GestureDetector(
-                        onTap: () {
-                          showLocationModalSheet(
-                            context,
-                            initialLocation: 'San Francisco, 94105',
-                            onSelected: (loc) {},
-                          );
-                        },
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.location_on_outlined, size: 14, color: Colors.white),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                'San Francisco, 94105',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: SL.manrope(12.5, color: Colors.white.withValues(alpha: .9), weight: FontWeight.w600),
+                      Builder(builder: (context) {
+                        final session = Provider.of<SessionState?>(context);
+                        final addressCtrl = Provider.of<AddressController?>(context);
+                        final addresses = addressCtrl?.addresses ?? const <SavedAddress>[];
+                        final defaultAddr = addresses.where((a) => a.isDefault).firstOrNull?.line
+                            ?? (addresses.isNotEmpty ? addresses.first.line : null);
+                        final userLoc = session?.user?.location;
+                        final currentLoc = (userLoc != null && userLoc.isNotEmpty)
+                            ? userLoc
+                            : (defaultAddr ?? 'San Francisco, CA');
+                        return GestureDetector(
+                          onTap: () {
+                            showLocationModalSheet(
+                              context,
+                              initialLocation: currentLoc,
+                              onSelected: (loc) {
+                                final s = Provider.of<SessionState?>(context, listen: false);
+                              s?.updateLocation(loc);
+                              },
+                            );
+                          },
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.location_on_outlined, size: 14, color: Colors.white),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  currentLoc,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: SL.manrope(12.5, color: Colors.white.withValues(alpha: .9), weight: FontWeight.w600),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Colors.white70),
-                          ],
-                        ),
-                      ),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Colors.white70),
+                            ],
+                          ),
+                        );
+                      }),
                       const SizedBox(height: 8),
                       Text('Hi ${context.watch<SessionState>().greetingName},\nwhat needs fixing?',
                           style: SL.sora(21, color: Colors.white, spacing: -.4, height: 1.25)),
@@ -158,19 +180,20 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         child: const Icon(Icons.notifications_none_rounded, size: 20, color: Colors.white),
                       ),
-                      Positioned(
-                        top: 9,
-                        right: 11,
-                        child: Container(
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: SL.yellow,
-                            border: Border.all(color: SL.teal, width: 1.5),
+                      if (context.watch<NotificationController>().unreadCount > 0)
+                        Positioned(
+                          top: 9,
+                          right: 11,
+                          child: Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: SL.yellow,
+                              border: Border.all(color: SL.teal, width: 1.5),
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -226,7 +249,11 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         for (final cat in cats)
           GestureDetector(
-            onTap: () => Navigator.pushNamed(context, Routes.explore),
+            onTap: () => Navigator.pushNamed(
+              context,
+              Routes.explore,
+              arguments: {'categoryId': (cat.id ?? cat.label), 'category': cat.label},
+            ),
             child: Container(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -238,8 +265,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Icon(cat.icon, size: 22, color: SL.teal),
                   const SizedBox(height: 8),
-                  Text(cat.label,
-                      style: SL.manrope(11, weight: FontWeight.w700, color: SL.label)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      cat.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: SL.manrope(11, weight: FontWeight.w700, color: SL.label),
+                    ),
+                  ),
                 ],
               ),
             ),

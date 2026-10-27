@@ -1,6 +1,16 @@
 import '../models/models.dart';
 import 'api_client.dart';
 
+/// Open slots for one day, as the worker's clock reads them ("HH:mm"), plus the
+/// worker's zone and its UTC offset that day — enough to turn a slot into an
+/// exact instant on a phone in any zone.
+class WorkerAvailability {
+  const WorkerAvailability({required this.slots, this.timeZone, this.utcOffsetMinutes});
+  final List<String> slots;
+  final String? timeZone;
+  final int? utcOffsetMinutes;
+}
+
 class BookingService {
   final ApiClient _api;
 
@@ -12,6 +22,10 @@ class BookingService {
     required String address,
     required String description,
     double? finalAmount,
+    String? gigId,
+    String? issueType,
+    String? accessNotes,
+    String? timeZone,
     String? photoUrl,
     String? quoteId,
   }) async {
@@ -21,10 +35,39 @@ class BookingService {
       'address': address,
       'description': description,
       if (finalAmount != null) 'finalAmount': finalAmount,
+      if (gigId != null && gigId.isNotEmpty) 'gigId': gigId,
+      if (issueType != null && issueType.isNotEmpty) 'issueType': issueType,
+      if (accessNotes != null && accessNotes.isNotEmpty) 'accessNotes': accessNotes,
+      if (timeZone != null && timeZone.isNotEmpty) 'timeZone': timeZone,
       if (photoUrl != null && photoUrl.isNotEmpty) 'photoUrl': photoUrl,
       if (quoteId != null && quoteId.isNotEmpty) 'quoteId': quoteId,
     });
     return Booking.fromJson(res as Map<String, dynamic>);
+  }
+
+  Future<String> uploadBookingPhoto(List<int> bytes, String filename) async {
+    final res = await _api.postMultipart('/bookings/photos', 'file', bytes, filename);
+    if (res is Map<String, dynamic> && res['photoUrl'] is String) {
+      return res['photoUrl'] as String;
+    }
+    throw ApiException(statusCode: 500, message: 'Failed to upload booking photo');
+  }
+
+  Future<Booking> startBooking(String bookingId) async {
+    final res = await _api.post('/bookings/$bookingId/start', {});
+    return Booking.fromJson(res as Map<String, dynamic>);
+  }
+
+  Future<WorkerAvailability> getWorkerAvailability(String workerId, String dateYmd) async {
+    final res = await _api.get('/workers/$workerId/availability?date=$dateYmd');
+    if (res is Map<String, dynamic> && res['slots'] is List) {
+      return WorkerAvailability(
+        slots: (res['slots'] as List).map((s) => s.toString()).toList(),
+        timeZone: res['timeZone'] as String?,
+        utcOffsetMinutes: (res['utcOffsetMinutes'] as num?)?.toInt(),
+      );
+    }
+    return const WorkerAvailability(slots: []);
   }
 
   Future<List<Booking>> fetchBookings() async {

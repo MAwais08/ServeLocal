@@ -16,6 +16,7 @@ import {
   listWorkingHours,
   setWorkingHours,
   getEarnings,
+  getWorkerAvailability,
 } from '../controllers/workers.controller';
 import { listWorkerReviews, listWorkerReviewSummary } from '../controllers/reviews.controller';
 
@@ -46,6 +47,7 @@ const docUploadMiddleware = (req: Request, res: Response, next: NextFunction) =>
 export const workersRouter = Router();
 
 workersRouter.get('/search', asyncHandler(searchWorkers));
+workersRouter.get('/:id/availability', asyncHandler(getWorkerAvailability));
 workersRouter.post('/profile', requireAuth, asyncHandler(createWorkerProfile));
 workersRouter.post('/me/id', requireAuth, docUploadMiddleware, asyncHandler(uploadGovId));
 workersRouter.post('/me/insurance', requireAuth, docUploadMiddleware, asyncHandler(uploadInsurance));

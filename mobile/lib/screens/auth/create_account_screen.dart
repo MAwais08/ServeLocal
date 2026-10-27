@@ -28,7 +28,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   final _email = TextEditingController();
   final _phone = TextEditingController();
   final _password = TextEditingController();
-  bool _agree = true;
+  bool _agree = false;
   bool _busy = false;
   String? _errorMessage;
   CountryCode _country = CountryCode.us;

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:servlocal/models/models.dart';
 import 'package:servlocal/screens/client/review_screen.dart';
+import 'package:servlocal/services/booking_service.dart';
 import 'package:servlocal/state/app_state.dart';
 import 'package:servlocal/theme.dart';
 
@@ -23,6 +24,18 @@ Pro _marcus() => const Pro(
       bio: '10+ years fixing pipes across the Bay Area.',
     );
 
+class _FakeBookingService extends BookingService {
+  @override
+  Future<Map<String, dynamic>> submitReview(
+    String bookingId, {
+    required int rating,
+    List<String> tags = const [],
+    String? comment,
+  }) async {
+    return {'id': 'rev-1', 'bookingId': bookingId, 'rating': rating};
+  }
+}
+
 void main() {
   testWidgets('ReviewScreen renders header, rating surface, chips, and submits review', (tester) async {
     tester.view.physicalSize = const Size(800, 1400);
@@ -30,7 +43,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     final session = SessionState();
-    final bookingCtl = BookingController();
+    final bookingCtl = BookingController(bookingService: _FakeBookingService());
     final booking = Booking(
       id: 'bk-102',
       ref: '#SL-102',
@@ -65,6 +78,11 @@ void main() {
     expect(find.text('Receipt & Review'), findsOneWidget);
     expect(find.text('Marcus Johnson'), findsOneWidget);
     expect(find.text('How was your experience with Marcus?'), findsOneWidget);
+    expect(find.text('Tap stars to rate'), findsOneWidget);
+
+    // Tap 5 stars
+    await tester.tap(find.byIcon(Icons.star_rounded).last);
+    await tester.pumpAndSettle();
     expect(find.text('Great job!'), findsOneWidget);
     expect(find.text('What stood out most?'), findsOneWidget);
     expect(find.text('Write a Review'), findsOneWidget);

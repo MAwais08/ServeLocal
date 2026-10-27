@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { uploadBuffer } from '../services/cloudinary.service';
+import { notify } from '../services/notifications.service';
 
 const startConversationSchema = z.object({
   otherUserId: z.string().uuid(),
@@ -217,6 +218,7 @@ export async function sendMessage(req: AuthenticatedRequest, res: Response): Pro
     data: { conversationId: id, senderId: userId, content: parseResult.data.content },
   });
 
+  void notifyNewMessage(conversation, userId, parseResult.data.content);
   res.status(201).json(message);
 }
 
@@ -280,5 +282,26 @@ export async function sendImageMessage(req: AuthenticatedRequest, res: Response)
     data: { conversationId: id, senderId: userId, imageUrl },
   });
 
+  void notifyNewMessage(conversation, userId, 'Sent you a photo');
   res.status(201).json(message);
+}
+
+// Runs after the response is sent; a failed lookup or push must never fail the message itself.
+function notifyNewMessage(
+  conversation: { id: string; participantOneId: string; participantTwoId: string },
+  senderId: string,
+  preview: string
+): Promise<void> {
+  const recipientId = conversation.participantOneId === senderId ? conversation.participantTwoId : conversation.participantOneId;
+  return (async () => {
+    const sender =
+      (await prisma.client.findUnique({ where: { id: senderId }, select: { fullName: true } })) ??
+      (await prisma.worker.findUnique({ where: { id: senderId }, select: { fullName: true } }));
+    await notify(recipientId, {
+      type: 'new_message',
+      title: sender?.fullName ?? 'New message',
+      body: preview.length > 120 ? `${preview.slice(0, 117)}...` : preview,
+      data: { conversationId: conversation.id },
+    });
+  })().catch((error) => console.warn('[notifyNewMessage]', error));
 }

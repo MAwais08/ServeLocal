@@ -1,3 +1,5 @@
+import 'package:flutter_timezone/flutter_timezone.dart';
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -8,6 +10,7 @@ import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../services/gig_service.dart';
 import '../services/mock_services.dart' hide AuthService;
+import '../services/notification_service.dart';
 import '../services/quote_service.dart';
 import '../services/review_service.dart';
 import '../services/subscription_service.dart';
@@ -136,6 +139,8 @@ class SessionState extends ChangeNotifier {
   int epoch = 0;
 
   Future<void> signOut() async {
+    // Needs the session token, so it must run before _auth.signOut() clears it.
+    await NotificationService().unregisterThisDevice();
     await _auth.signOut();
     _user = null;
     _role = UserRole.client;
@@ -262,7 +267,7 @@ class CatalogController extends ChangeNotifier {
         final cats = rawCats.whereType<Map<String, dynamic>>().map((c) {
           final name = (c['name'] as String?) ?? '';
           final count = (c['activeWorkerCount'] as num?)?.toInt() ?? 0;
-          return ServiceCategory(name, categoryIcon(name, c['icon'] as String?), pros: count);
+          return ServiceCategory(name, categoryIcon(name, c['icon'] as String?), pros: count, id: (c['id'] as String?) ?? name);
         }).toList();
         return CategoryGroup((g['group'] as String?) ?? '', cats);
       }).toList();
@@ -735,12 +740,30 @@ class BookingController extends ChangeNotifier {
     }
   }
 
+  Future<WorkerAvailability> getWorkerAvailability(String workerId, String dateYmd) async {
+    return await _bookingService.getWorkerAvailability(workerId, dateYmd);
+  }
+
   void reset() {
     _allBookings = [];
     hasLoadedBookings = false;
     isLoading = false;
     errorMessage = null;
     notifyListeners();
+  }
+
+  int _getUsTzOffsetHours(String timeZone, DateTime date) {
+    final tzLower = timeZone.toLowerCase();
+    final isDst = (date.month > 3 && date.month < 11) ||
+        (date.month == 3 && date.day >= 8) ||
+        (date.month == 11 && date.day < 8);
+    if (tzLower.contains('new_york') || tzLower.contains('eastern')) return isDst ? -4 : -5;
+    if (tzLower.contains('chicago') || tzLower.contains('central')) return isDst ? -5 : -6;
+    if (tzLower.contains('denver') || tzLower.contains('mountain')) return isDst ? -6 : -7;
+    if (tzLower.contains('los_angeles') || tzLower.contains('pacific')) return isDst ? -7 : -8;
+    if (tzLower.contains('anchorage') || tzLower.contains('alaska')) return isDst ? -8 : -9;
+    if (tzLower.contains('honolulu') || tzLower.contains('hawaii')) return -10;
+    return isDst ? -5 : -6;
   }
 
   Future<Booking> submitBooking(BookingDraft draft, {String? clientName}) async {
@@ -785,21 +808,86 @@ class BookingController extends ChangeNotifier {
           if (timeLower.contains('pm') && hour < 12) hour += 12;
           if (timeLower.contains('am') && hour == 12) hour = 0;
         }
-        scheduledDate = DateTime(now.year, now.month, now.day + addDays, hour, minute);
+
+        final months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+        final mIdx = months.indexWhere((m) => datePart.toLowerCase().contains(m));
+        final dayMatch = RegExp(r'(\d{1,2}),?\s*(\d{4})?').firstMatch(datePart);
+        if (mIdx != -1 && dayMatch != null) {
+          final m = mIdx + 1;
+          final d = int.parse(dayMatch.group(1)!);
+          final y = dayMatch.group(2) != null ? int.parse(dayMatch.group(2)!) : now.year;
+          scheduledDate = DateTime(y, m, d, hour, minute);
+        } else {
+          scheduledDate = DateTime(now.year, now.month, now.day + addDays, hour, minute);
+        }
       }
 
-      final scheduledAtIso = scheduledDate.toUtc().toIso8601String();
+      String? tz = draft.timeZone;
+      DateTime scheduledUtc;
+      if (draft.selectedDateTime != null) {
+        // Already an exact instant (the time screen builds it from the worker's zone offset).
+        scheduledUtc = draft.selectedDateTime!.toUtc();
+      } else if (tz != null && tz.isNotEmpty) {
+        if (!tz.toLowerCase().startsWith('america/') && !tz.toLowerCase().startsWith('us/')) {
+          tz = 'America/Chicago';
+        }
+        draft.timeZone = tz;
+        final offsetHours = _getUsTzOffsetHours(tz, scheduledDate);
+        scheduledUtc = DateTime.utc(
+          scheduledDate.year,
+          scheduledDate.month,
+          scheduledDate.day,
+          scheduledDate.hour,
+          scheduledDate.minute,
+        ).subtract(Duration(hours: offsetHours));
+      } else if (draft.selectedDateTime != null) {
+        scheduledUtc = draft.selectedDateTime!.toUtc();
+      } else {
+        try {
+          final tzInfo = await FlutterTimezone.getLocalTimezone();
+          tz = tzInfo.identifier;
+        } catch (_) {
+          tz = 'America/Chicago';
+        }
+        if (!tz.toLowerCase().startsWith('america/') && !tz.toLowerCase().startsWith('us/')) {
+          tz = 'America/Chicago';
+        }
+        draft.timeZone = tz;
+        final offsetHours = _getUsTzOffsetHours(tz, scheduledDate);
+        scheduledUtc = DateTime.utc(
+          scheduledDate.year,
+          scheduledDate.month,
+          scheduledDate.day,
+          scheduledDate.hour,
+          scheduledDate.minute,
+        ).subtract(Duration(hours: offsetHours));
+      }
+      final scheduledAtIso = scheduledUtc.toIso8601String();
 
+      if (draft.address.trim().isEmpty) {
+        throw Exception('An address is required to book a service.');
+      }
+      String? uploadedPhotoUrl;
+      if (draft.photos.isNotEmpty) {
+        try {
+          uploadedPhotoUrl = await _bookingService.uploadBookingPhoto(draft.photos.first, 'booking_photo.jpg');
+        } catch (_) {}
+      }
 
       // ALWAYS create real booking in DB — never generate fake local bookings
       Booking newBooking = await _bookingService.createBooking(
         workerId: workerId,
         scheduledAt: scheduledAtIso,
-        address: draft.address.isNotEmpty ? draft.address : '123 Main St, San Francisco',
+        address: draft.address.trim(),
         description: draft.description.isNotEmpty
             ? draft.description
             : (draft.issueType.isNotEmpty ? draft.issueType : 'General Repair Service'),
         finalAmount: draft.total,
+        gigId: draft.gigId,
+        issueType: draft.issueType,
+        accessNotes: draft.accessNotes,
+        timeZone: tz,
+        photoUrl: uploadedPhotoUrl,
         quoteId: draft.quoteId,
       );
 
@@ -831,6 +919,12 @@ class BookingController extends ChangeNotifier {
         createdAt: newBooking.createdAt ?? DateTime.now(),
         updatedAt: newBooking.updatedAt ?? DateTime.now(),
         quoteId: newBooking.quoteId ?? draft.quoteId,
+        gigId: newBooking.gigId ?? draft.gigId,
+        issueType: newBooking.issueType ?? (draft.issueType.isNotEmpty ? draft.issueType : null),
+        accessNotes: newBooking.accessNotes ?? (draft.accessNotes.isNotEmpty ? draft.accessNotes : null),
+        timeZone: newBooking.timeZone ?? tz,
+        cancelledBy: newBooking.cancelledBy,
+        photoUrl: newBooking.photoUrl ?? uploadedPhotoUrl,
       );
 
       _allBookings.insert(0, newBooking);
@@ -893,6 +987,12 @@ class BookingController extends ChangeNotifier {
       clientRating: newB.clientRating ?? oldB.clientRating,
       clientReviewCount: newB.clientReviewCount ?? oldB.clientReviewCount,
       quoteId: newB.quoteId ?? oldB.quoteId,
+      gigId: newB.gigId ?? oldB.gigId,
+      issueType: newB.issueType ?? oldB.issueType,
+      accessNotes: newB.accessNotes ?? oldB.accessNotes,
+      timeZone: newB.timeZone ?? oldB.timeZone,
+      cancelledBy: newB.cancelledBy ?? oldB.cancelledBy,
+      photoUrl: newB.photoUrl ?? oldB.photoUrl,
     );
     merged.workerRatingOfClient = newB.workerRatingOfClient ?? oldB.workerRatingOfClient;
     merged.workerReviewNote = newB.workerReviewNote ?? oldB.workerReviewNote;
@@ -1166,13 +1266,31 @@ class BookingController extends ChangeNotifier {
     return '$h:$m ${d.hour < 12 ? 'AM' : 'PM'}';
   }
 
-  void startJob(Booking b) {
-    b.status = BookingStatus.inProgress;
-    notifyListeners();
+  Future<void> startJob(Booking b) async {
+    if (b.id.isNotEmpty) {
+      final updated = await _bookingService.startBooking(b.id);
+      final idx = _allBookings.indexWhere((item) => item.id == b.id);
+      if (idx != -1) {
+        _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
+      } else {
+        b.status = BookingStatus.inProgress;
+      }
+      notifyListeners();
+    } else {
+      b.status = BookingStatus.inProgress;
+      notifyListeners();
+    }
   }
 
-  void workerComplete(Booking b,
-      {required double cashReceived, required int rating, required String note, List<String> tags = const []}) {
+  Future<void> workerComplete(Booking b,
+      {required double cashReceived, required int rating, required String note, List<String> tags = const []}) async {
+    final amt = cashReceived > 0 ? cashReceived : (double.tryParse(b.total.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 75);
+    if (b.id.isNotEmpty) {
+      await completeBookingApi(b.id, amt);
+      try {
+        await _bookingService.submitWorkerReview(b.id, rating: rating, tags: tags, comment: note);
+      } catch (_) {}
+    }
     b.cashReceived = cashReceived;
     b.workerRatingOfClient = rating;
     b.workerReviewNote = note;
@@ -1182,19 +1300,12 @@ class BookingController extends ChangeNotifier {
       b.status = b.reviewed ? BookingStatus.past : BookingStatus.awaitingClientReview;
     }
     notifyListeners();
-    if (b.id.isNotEmpty) {
-      final amt = cashReceived > 0 ? cashReceived : (double.tryParse(b.total.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 75);
-      // First mark booking COMPLETED in DB, then persist the worker's client rating.
-      completeBookingApi(b.id, amt).then((_) {
-        _bookingService
-            .submitWorkerReview(b.id, rating: rating, tags: tags, comment: note)
-            .catchError((_) => <String, dynamic>{}); // 409 = already reviewed, ignore
-      });
-    }
   }
 
-  void submitClientReview(Booking b,
-      {required int rating, List<String> tags = const [], String? comment}) {
+  Future<void> submitClientReview(Booking b,
+      {required int rating, List<String> tags = const [], String? comment}) async {
+    final prevReviewed = b.reviewed;
+    final prevStatus = b.status;
     b.status = BookingStatus.past;
     b.reviewed = true;
     b.updatedAt = DateTime.now();
@@ -1205,22 +1316,22 @@ class BookingController extends ChangeNotifier {
       _allBookings[idx].reviewed = true;
       _allBookings[idx].updatedAt = DateTime.now();
     }
-
     notifyListeners();
 
     if (b.id.isNotEmpty) {
-      _bookingService.submitReview(b.id, rating: rating, tags: tags, comment: comment).then((_) {
-        // Review successfully saved to DB.
+      try {
+        await _bookingService.submitReview(b.id, rating: rating, tags: tags, comment: comment);
         notifyListeners();
-      }).catchError((e) {
-        // On any error (including 409 = already reviewed), keep reviewed = true.
-        // The optimistic state set above is the correct UX — the review exists.
-        b.reviewed = true;
-        final idx = _allBookings.indexWhere((item) =>
-            (item.id.isNotEmpty && item.id == b.id) || item.ref == b.ref);
-        if (idx != -1) _allBookings[idx].reviewed = true;
+      } catch (e) {
+        b.reviewed = prevReviewed;
+        b.status = prevStatus;
+        if (idx != -1) {
+          _allBookings[idx].reviewed = prevReviewed;
+          _allBookings[idx].status = prevStatus;
+        }
         notifyListeners();
-      });
+        rethrow;
+      }
     }
   }
 
@@ -1524,6 +1635,8 @@ class AddressController extends ChangeNotifier {
     _autoLoadAttempted = true;
     await load();
   }
+
+  Future<void> reload() => load();
 
   Future<void> load() async {
     isLoading = true;
@@ -2315,6 +2428,8 @@ class EarningsController extends ChangeNotifier {
   bool _autoLoadAttempted = false;
   String? errorMessage;
 
+  Future<void> reload() => load();
+
   /// Idempotent — safe to call from build() on every rebuild. See
   /// CalendarController.ensureLoaded for why a failed load must not retry
   /// forever.
@@ -2540,3 +2655,64 @@ class GigController extends ChangeNotifier {
   }
 }
 
+
+/// The signed-in user's notification feed, plus push registration. Feed items
+/// come from the backend (`/notifications`); the bell badge reads [unreadCount].
+class NotificationController extends ChangeNotifier {
+  NotificationController({NotificationService? service}) : _service = service ?? NotificationService();
+
+  final NotificationService _service;
+  StreamSubscription<dynamic>? _pushSub;
+
+  List<AppNotification> items = const [];
+  bool isLoading = false;
+  String? errorMessage;
+
+  int get unreadCount => items.where((n) => !n.read).length;
+
+  Future<void> load() async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      items = await _service.list();
+    } catch (e) {
+      errorMessage = e is ApiException ? e.message : 'Could not load notifications';
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> markAllRead() async {
+    final before = items;
+    items = [
+      for (final n in items)
+        AppNotification(
+            id: n.id, type: n.type, title: n.title, body: n.body, createdAt: n.createdAt, read: true, data: n.data),
+    ];
+    notifyListeners();
+    try {
+      await _service.markAllRead();
+    } catch (_) {
+      items = before; // the server still has them unread — don't pretend otherwise
+      notifyListeners();
+    }
+  }
+
+  /// Registers this phone for push and refreshes the feed whenever a push
+  /// arrives while the app is open. Best-effort: no push still leaves the feed.
+  Future<void> startPush() async {
+    try {
+      await _service.registerThisDevice();
+      _pushSub ??= _service.onForegroundMessage.listen((_) => load());
+    } catch (_) {}
+    await load();
+  }
+
+  @override
+  void dispose() {
+    _pushSub?.cancel();
+    super.dispose();
+  }
+}

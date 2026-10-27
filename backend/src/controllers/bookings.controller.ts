@@ -3,16 +3,22 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { BookingStatus, Prisma } from '@prisma/client';
+import { notify } from '../services/notifications.service';
+import { uploadBuffer } from '../services/cloudinary.service';
+import { validateBookingSchedule, zoneOffsetMinutes } from '../services/booking-validation.service';
 
 const createBookingSchema = z.object({
   workerId: z.string().optional(),
   scheduledAt: z.string(),
   address: z.string().min(3),
   description: z.string().min(3),
-  photoUrl: z.string().url().optional(),
+  photoUrl: z.string().optional(),
   finalAmount: z.union([z.number(), z.string()]).optional(),
   quoteId: z.string().uuid().optional(),
   gigId: z.string().uuid().optional(),
+  issueType: z.string().optional(),
+  accessNotes: z.string().optional(),
+  timeZone: z.string().optional(),
 });
 
 const completeBookingSchema = z.object({
@@ -25,7 +31,7 @@ const completeBookingSchema = z.object({
 // unless the booking is live.
 const bookingInclude = {
   worker: {
-    select: { id: true, fullName: true, avatarUrl: true, trade: true, location: true, visitFee: true, phone: true },
+    select: { id: true, fullName: true, avatarUrl: true, trade: true, location: true, visitFee: true, phone: true, timeZone: true },
   },
   client: {
     select: {
@@ -56,7 +62,12 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
-  const { scheduledAt, address, description, photoUrl, quoteId } = parseResult.data;
+  const { scheduledAt, address, description, photoUrl, quoteId, issueType, accessNotes, timeZone } = parseResult.data;
+  const scheduledDate = new Date(scheduledAt);
+  if (isNaN(scheduledDate.getTime())) {
+    res.status(400).json({ error: 'Invalid scheduledAt date format' });
+    return;
+  }
 
   if (quoteId) {
     const quote = await prisma.quote.findUnique({ where: { id: quoteId }, include: { conversation: true } });
@@ -84,6 +95,12 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
       return;
     }
 
+    const valResult = await validateBookingSchedule(worker, scheduledDate);
+    if (!valResult.valid) {
+      res.status(valResult.status).json({ error: valResult.message });
+      return;
+    }
+
     try {
       const booking = await prisma.booking.create({
         data: {
@@ -92,16 +109,20 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
           gigId: quote.gigId,
           jobPostId: quote.jobPostId,
           quoteId: quote.id,
-          scheduledAt: new Date(scheduledAt),
+          scheduledAt: scheduledDate,
           address,
           description,
           photoUrl,
+          issueType,
+          accessNotes,
+          timeZone,
           finalAmount: quote.price,
           status: BookingStatus.PENDING,
         },
         include: bookingInclude,
       });
 
+      void notify(booking.workerId, { type: 'booking_requested', title: 'New booking request', body: `${booking.client.fullName} requested a booking.`, data: { bookingId: booking.id } });
       res.status(201).json(serializeBooking(booking, clientId));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -134,6 +155,13 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
     return;
   }
 
+  const valResult = await validateBookingSchedule(worker, scheduledDate);
+  if (!valResult.valid) {
+    res.status(valResult.status).json({ error: valResult.message });
+    return;
+  }
+
+  let determinedPrice = worker.visitFee;
   if (gigId) {
     const gig = await prisma.gig.findUnique({ where: { id: gigId } });
     if (!gig) {
@@ -144,25 +172,28 @@ export async function createBooking(req: AuthenticatedRequest, res: Response): P
       res.status(400).json({ error: 'This gig does not belong to the worker being booked' });
       return;
     }
+    determinedPrice = gig.price;
   }
-
-  const amountVal = finalAmount !== undefined && finalAmount !== null ? parseFloat(finalAmount.toString()) : undefined;
 
   const booking = await prisma.booking.create({
     data: {
       clientId,
       workerId: worker.id,
       gigId,
-      scheduledAt: new Date(scheduledAt),
+      scheduledAt: scheduledDate,
       address,
       description,
       photoUrl,
-      finalAmount: amountVal !== undefined && !isNaN(amountVal) ? amountVal : worker.visitFee,
+      issueType,
+      accessNotes,
+      timeZone,
+      finalAmount: determinedPrice,
       status: BookingStatus.PENDING,
     },
     include: bookingInclude,
   });
 
+  void notify(booking.workerId, { type: 'booking_requested', title: 'New booking request', body: `${booking.client.fullName} requested a booking.`, data: { bookingId: booking.id } });
   res.status(201).json(serializeBooking(booking, clientId));
 }
 
@@ -205,6 +236,8 @@ function serializeBooking(b: any, viewerId?: string) {
       : null,
     clientRating: clientAvgRating,
     clientReviewCount: clientReviewCount,
+    // Lets the app show the time as the worker's clock reads it, in any phone zone.
+    zoneOffsetMinutes: b.scheduledAt ? zoneOffsetMinutes(new Date(b.scheduledAt), b.timeZone ?? b.worker?.timeZone) : null,
   };
 }
 
@@ -333,10 +366,11 @@ export async function cancelBooking(req: AuthenticatedRequest, res: Response): P
 
   const updated = await prisma.booking.update({
     where: { id },
-    data: { status: 'CANCELLED' },
+    data: { status: 'CANCELLED', cancelledBy: 'CLIENT' },
     include: bookingInclude,
   });
 
+  void notify(updated.workerId, { type: 'booking_cancelled', title: 'Booking cancelled', body: `${updated.client.fullName} cancelled the booking.`, data: { bookingId: updated.id } });
   res.status(200).json(serializeBooking(updated, userId));
 }
 
@@ -372,6 +406,7 @@ export async function acceptBooking(req: AuthenticatedRequest, res: Response): P
   });
   const serialized = { ...serializeBooking(updated, userId), status: 'CONFIRMED' };
 
+  void notify(updated.clientId, { type: 'booking_accepted', title: 'Booking accepted', body: `${updated.worker.fullName} accepted your booking.`, data: { bookingId: updated.id } });
   res.status(200).json(serialized);
 }
 
@@ -403,10 +438,11 @@ export async function declineBooking(req: AuthenticatedRequest, res: Response): 
 
   const updated = await prisma.booking.update({
     where: { id },
-    data: { status: 'CANCELLED' },
+    data: { status: 'CANCELLED', cancelledBy: 'WORKER' },
     include: bookingInclude,
   });
 
+  void notify(updated.clientId, { type: 'booking_declined', title: 'Booking declined', body: `${updated.worker.fullName} can't take this booking.`, data: { bookingId: updated.id } });
   res.status(200).json(serializeBooking(updated, userId));
 }
 
@@ -470,6 +506,7 @@ export async function completeBooking(req: AuthenticatedRequest, res: Response):
     });
   }
 
+  void notify(updated.clientId, { type: 'booking_completed', title: 'Job completed', body: `${updated.worker.fullName} marked your job complete. Leave a review.`, data: { bookingId: updated.id } });
   res.status(200).json(serializeBooking(updated, userId));
 }
 
@@ -509,12 +546,31 @@ export async function rescheduleBooking(req: AuthenticatedRequest, res: Response
     return;
   }
 
+  const proposedDate = new Date(proposedAt);
+  if (isNaN(proposedDate.getTime())) {
+    res.status(400).json({ error: 'Invalid proposedAt date format' });
+    return;
+  }
+
+  const worker = await prisma.worker.findUnique({ where: { id: booking.workerId } });
+  if (!worker) {
+    res.status(404).json({ error: 'Worker not found' });
+    return;
+  }
+
+  const valResult = await validateBookingSchedule(worker, proposedDate, { excludeBookingId: booking.id });
+  if (!valResult.valid) {
+    res.status(valResult.status).json({ error: valResult.message });
+    return;
+  }
+
   const updated = await prisma.booking.update({
     where: { id },
     data: { proposedAt: new Date(proposedAt) },
     include: bookingInclude,
   });
 
+  void notify(updated.clientId, { type: 'booking_reschedule_proposed', title: 'New time proposed', body: `${updated.worker.fullName} proposed a different time for your booking.`, data: { bookingId: updated.id } });
   res.status(200).json(serializeBooking(updated, userId));
 }
 
@@ -553,6 +609,7 @@ export async function acceptRescheduleBooking(req: AuthenticatedRequest, res: Re
     include: bookingInclude,
   });
 
+  void notify(updated.workerId, { type: 'booking_reschedule_accepted', title: 'New time accepted', body: `${updated.client.fullName} accepted your proposed time.`, data: { bookingId: updated.id } });
   res.status(200).json(serializeBooking(updated, userId));
 }
 
@@ -589,6 +646,73 @@ export async function declineRescheduleBooking(req: AuthenticatedRequest, res: R
     include: bookingInclude,
   });
 
+  void notify(updated.workerId, { type: 'booking_reschedule_declined', title: 'Reschedule declined', body: `${updated.client.fullName} kept the original time.`, data: { bookingId: updated.id } });
   res.status(200).json(serializeBooking(updated, userId));
 }
 
+
+export async function startBooking(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const { id } = req.params;
+  const booking = await prisma.booking.findUnique({ where: { id } });
+
+  if (!booking) {
+    res.status(404).json({ error: 'Booking not found' });
+    return;
+  }
+
+  if (booking.workerId !== userId) {
+    res.status(403).json({ error: 'Only the assigned worker can start this booking' });
+    return;
+  }
+
+  if (booking.status !== 'ACCEPTED') {
+    res.status(409).json({ error: `Cannot start a booking with status ${booking.status}` });
+    return;
+  }
+
+  // Not earlier than 1 hour before scheduledAt
+  const now = new Date();
+  const earliestStart = new Date(booking.scheduledAt.getTime() - 60 * 60 * 1000);
+  if (now < earliestStart) {
+    res.status(400).json({ error: 'Cannot start job earlier than 1 hour before scheduled time' });
+    return;
+  }
+
+  const updated = await prisma.booking.update({
+    where: { id },
+    data: { status: 'IN_PROGRESS' },
+    include: bookingInclude,
+  });
+
+  void notify(updated.clientId, {
+    type: 'booking_started',
+    title: 'Job started',
+    body: `${updated.worker.fullName} started your job.`,
+    data: { bookingId: updated.id },
+  });
+
+  res.status(200).json(serializeBooking(updated, userId));
+}
+
+export async function uploadBookingPhoto(req: AuthenticatedRequest, res: Response): Promise<void> {
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+
+  const file = (req as AuthenticatedRequest & { file?: Express.Multer.File }).file;
+  if (!file) {
+    res.status(400).json({ error: 'No file uploaded' });
+    return;
+  }
+
+  const url = await uploadBuffer(file.buffer, 'booking-photos');
+  res.status(201).json({ url, photoUrl: url });
+}

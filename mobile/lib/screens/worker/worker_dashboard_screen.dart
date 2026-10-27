@@ -114,28 +114,41 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                         _requestBanner(context, requestCount),
                         const SizedBox(height: 16),
                       ],
-                      SLSectionHeader('Today\'s jobs',
-                          size: 16,
-                          actionLabel: 'View all',
-                          onAction: () => Navigator.pushNamed(context, Routes.workerJobs)),
-                      const SizedBox(height: 11),
-                      if (confirmed.isEmpty)
-                        SLCard(
-                          child: Text('No confirmed jobs yet — accepted bookings will show up here.',
-                              style: SL.manrope(12.5, color: SL.hint)),
-                        )
-                      else
-                        for (var i = 0; i < confirmed.length; i++) ...[
-                          if (i > 0) const SizedBox(height: 10),
-                          _jobCard(context,
-                              time: confirmed[i].timeLabel,
-                              confirmed: true,
-                              title: '${confirmed[i].service} · ${confirmed[i].clientName}',
-                              meta: '${confirmed[i].address} · ',
-                              amount: '\$${confirmed[i].total.toStringAsFixed(0)}',
-                              onTap: () => Navigator.pushNamed(context, Routes.workerJobDetail,
-                                  arguments: confirmed[i])),
-                        ],
+                      Builder(builder: (context) {
+                        final today = DateTime(now.year, now.month, now.day);
+                        final todaysJobs = confirmed.where((b) {
+                          if (b.scheduledAt == null) return false;
+                          final local = b.scheduledAt!.toLocal();
+                          return local.year == today.year && local.month == today.month && local.day == today.day;
+                        }).toList();
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SLSectionHeader('Today\'s jobs',
+                                size: 16,
+                                actionLabel: 'View all',
+                                onAction: () => Navigator.pushNamed(context, Routes.workerJobs)),
+                            const SizedBox(height: 11),
+                            if (todaysJobs.isEmpty)
+                              SLCard(
+                                child: Text('No jobs scheduled for today — accepted bookings scheduled for today will show up here.',
+                                    style: SL.manrope(12.5, color: SL.hint)),
+                              )
+                            else
+                              for (var i = 0; i < todaysJobs.length; i++) ...[
+                                if (i > 0) const SizedBox(height: 10),
+                                _jobCard(context,
+                                    time: todaysJobs[i].timeLabel,
+                                    confirmed: true,
+                                    title: '${todaysJobs[i].service} · ${todaysJobs[i].clientName}',
+                                    meta: '${todaysJobs[i].address} · ',
+                                    amount: '\$${todaysJobs[i].total.toStringAsFixed(0)}',
+                                    onTap: () => Navigator.pushNamed(context, Routes.workerJobDetail,
+                                        arguments: todaysJobs[i])),
+                              ],
+                          ],
+                        );
+                      }),
                       const SizedBox(height: 18),
                       _earningsChart(context),
                       const SizedBox(height: 14),
@@ -385,14 +398,16 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     ];
     final bookings = context.watch<BookingController>().bookings;
     final week = _weeklyBookings(bookings);
-    final booked = week.bars.where((b) => b > 0).isEmpty
-        ? 0
-        : bookings
-            .where((b) =>
-                b.scheduledAt != null &&
-                DateTime.now().difference(b.scheduledAt!).inDays < 7 &&
-                !b.scheduledAt!.isAfter(DateTime.now()))
-            .length;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final startOfWeek = today.subtract(Duration(days: today.weekday - 1));
+    final endOfWeek = startOfWeek.add(const Duration(days: 7));
+    final booked = bookings.where((b) {
+      if (b.scheduledAt == null) return false;
+      final local = b.scheduledAt!.toLocal();
+      return !local.isBefore(startOfWeek) && local.isBefore(endOfWeek) &&
+             b.status != BookingStatus.declined && b.status != BookingStatus.expired;
+    }).length;
     return SLCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -512,3 +527,5 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     );
   }
 }
+
+

@@ -72,6 +72,12 @@ void main() {
     expect(find.text('Rate your client'), findsOneWidget);
     expect(find.text('✓ Complete & Submit'), findsOneWidget);
 
+    // Tap cash received and rate client (unbiased defaults start unticked and 0 stars)
+    await tester.tap(find.text('Cash received from client'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.star_rounded).last);
+    await tester.pumpAndSettle();
+
     // Tap submit button
     await tester.tap(find.text('✓ Complete & Submit'));
     await tester.pumpAndSettle();

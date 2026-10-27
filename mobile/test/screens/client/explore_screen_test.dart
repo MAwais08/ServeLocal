@@ -65,6 +65,7 @@ Widget _buildExploreTestWidget() {
   return MultiProvider(
     providers: [
       ChangeNotifierProvider(create: (_) => SessionState()),
+      ChangeNotifierProvider(create: (_) => AddressController()),
       ChangeNotifierProvider(create: (_) => BookingController()),
       ChangeNotifierProvider(create: (_) => CatalogController(catalog: _NoopCatalogService())),
       ChangeNotifierProvider(

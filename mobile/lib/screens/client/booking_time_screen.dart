@@ -21,10 +21,14 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
   int _selectedDateIdx = 0;
   final ScrollController _dateStripController = ScrollController();
 
-  // Categorized time slots
-  static const List<String> _morningSlots = ['8:00 AM', '9:30 AM', '11:00 AM'];
-  static const List<String> _afternoonSlots = ['12:30 PM', '2:00 PM', '3:30 PM'];
-  static const List<String> _eveningSlots = ['5:00 PM', '6:30 PM'];
+  // Categorized time slots from availability endpoint
+  List<String> _morningSlots = ['8:00 AM', '9:30 AM', '11:00 AM'];
+  List<String> _afternoonSlots = ['12:30 PM', '2:00 PM', '3:30 PM'];
+  List<String> _eveningSlots = ['5:00 PM', '6:30 PM'];
+  bool _loadingSlots = false;
+  // The worker's zone and its UTC offset on the selected date, from the availability call.
+  String? _zone;
+  int? _offsetMin;
 
   late String _selectedTime;
   String? _customTime;
@@ -33,6 +37,67 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
   static const List<String> _monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   static const List<String> _fullMonthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+  String _format24to12(String slot24) {
+    final parts = slot24.split(':');
+    if (parts.length < 2) return slot24;
+    int h = int.tryParse(parts[0]) ?? 0;
+    final m = parts[1].padLeft(2, '0');
+    final period = h >= 12 ? 'PM' : 'AM';
+    final displayH = h % 12 == 0 ? 12 : h % 12;
+    return '$displayH:$m $period';
+  }
+
+  Future<void> _fetchSlots() async {
+    final pro = context.read<BookingController>().draft.pro;
+    final workerId = pro?.id;
+    final d = _selectedDate;
+    final dateYmd = '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+    if (workerId == null || workerId.isEmpty) {
+      _morningSlots = ['8:00 AM', '9:30 AM', '11:00 AM'];
+      _afternoonSlots = ['12:30 PM', '2:00 PM', '3:30 PM'];
+      _eveningSlots = ['5:00 PM', '6:30 PM'];
+      _reconcileSelectedTime();
+      return;
+    }
+
+    setState(() => _loadingSlots = true);
+    try {
+      final avail = await context.read<BookingController>().getWorkerAvailability(workerId, dateYmd);
+      final rawSlots = avail.slots;
+      final mList = <String>[];
+      final aList = <String>[];
+      final eList = <String>[];
+
+      for (final raw in rawSlots) {
+        final parts = raw.split(':');
+        final h = int.tryParse(parts[0]) ?? 0;
+        final slot12 = _format24to12(raw);
+        if (h < 12) {
+          mList.add(slot12);
+        } else if (h < 17) {
+          aList.add(slot12);
+        } else {
+          eList.add(slot12);
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _zone = avail.timeZone;
+          _offsetMin = avail.utcOffsetMinutes;
+          _morningSlots = mList;
+          _afternoonSlots = aList;
+          _eveningSlots = eList;
+          _loadingSlots = false;
+          _reconcileSelectedTime();
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingSlots = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -40,6 +105,7 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
     final today = DateTime(now.year, now.month, now.day);
     _dates = List.generate(14, (i) => today.add(Duration(days: i)));
     _selectedTime = _earliestAvailableSlot() ?? '';
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fetchSlots());
   }
 
   @override
@@ -61,7 +127,11 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
     final period = m.group(3)!.toUpperCase();
     if (period == 'PM' && h != 12) h += 12;
     if (period == 'AM' && h == 12) h = 0;
-    return DateTime(date.year, date.month, date.day, h, min);
+    // Slots are the worker's wall clock: turn them into the exact instant so a phone
+    // in any other zone books the right time. No offset yet = device-local fallback.
+    final off = _offsetMin;
+    if (off == null) return DateTime(date.year, date.month, date.day, h, min);
+    return DateTime.utc(date.year, date.month, date.day, h, min).subtract(Duration(minutes: off));
   }
 
   /// A slot is disabled once it falls inside the pro's 2-hour minimum-notice
@@ -117,6 +187,7 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
       }
       _reconcileSelectedTime();
     });
+    _fetchSlots();
     if (_dateStripController.hasClients) {
       _dateStripController.animateTo(
         (_selectedDateIdx * 72).toDouble(),
@@ -194,6 +265,8 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
     context.read<BookingController>().update((d) {
       d.dateLabel = label;
       d.timeLabel = _selectedTime;
+      d.selectedDateTime = resolved;
+      d.timeZone = _zone;
     });
     Navigator.pushNamed(context, Routes.bookingDetails);
   }
@@ -202,10 +275,12 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
     final selected = _selectedDateIdx == i;
     final isToday = i == 0;
     return GestureDetector(
-      onTap: () => setState(() {
-        _selectedDateIdx = i;
-        _reconcileSelectedTime();
-      }),
+      onTap: () {
+        setState(() {
+          _selectedDateIdx = i;
+        });
+        _fetchSlots();
+      },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         width: 58,
@@ -458,9 +533,29 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
                             Text('Available Time Slots', style: SL.sora(14, weight: FontWeight.w800, color: SL.ink)),
                           ],
                         ),
-                        _buildTimeCategory(Icons.wb_twilight_rounded, 'MORNING', _morningSlots),
-                        _buildTimeCategory(Icons.wb_sunny_rounded, 'AFTERNOON', _afternoonSlots),
-                        _buildTimeCategory(Icons.nights_stay_rounded, 'EVENING', _eveningSlots),
+                        if (_loadingSlots)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 24),
+                            child: Center(child: CircularProgressIndicator(color: SL.teal)),
+                          )
+                        else if (_morningSlots.isEmpty && _afternoonSlots.isEmpty && _eveningSlots.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 20),
+                            child: Center(
+                              child: Text(
+                                'No slots available for this date. Please pick another date.',
+                                style: SL.manrope(13, color: SL.muted),
+                              ),
+                            ),
+                          )
+                        else ...[
+                          if (_morningSlots.isNotEmpty)
+                            _buildTimeCategory(Icons.wb_twilight_rounded, 'MORNING', _morningSlots),
+                          if (_afternoonSlots.isNotEmpty)
+                            _buildTimeCategory(Icons.wb_sunny_rounded, 'AFTERNOON', _afternoonSlots),
+                          if (_eveningSlots.isNotEmpty)
+                            _buildTimeCategory(Icons.nights_stay_rounded, 'EVENING', _eveningSlots),
+                        ],
                         const SizedBox(height: 13),
                         _customTimeRow(),
                       ],

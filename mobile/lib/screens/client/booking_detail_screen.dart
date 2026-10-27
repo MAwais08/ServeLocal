@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -111,7 +112,24 @@ class BookingDetailScreen extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         GestureDetector(
-                          onTap: () => slSnack(context, 'Calling ${pro.name.split(' ').first}…', icon: Icons.call_outlined),
+                          onTap: () async {
+                            final status = booking?.status;
+                            if (status != BookingStatus.confirmed && status != BookingStatus.inProgress) {
+                              slSnack(context, 'Calling is available once booking is accepted', icon: Icons.info_outline);
+                              return;
+                            }
+                            final phone = pro.phone;
+                            if (phone == null || phone.trim().isEmpty) {
+                              slSnack(context, 'No phone number available for this pro', icon: Icons.phone_disabled_outlined);
+                              return;
+                            }
+                            final uri = Uri.parse('tel:${phone.trim()}');
+                            if (await canLaunchUrl(uri)) {
+                              await launchUrl(uri);
+                            } else {
+                              if (context.mounted) slSnack(context, 'Could not open phone dialer', icon: Icons.error_outline);
+                            }
+                          },
                           child: Container(
                             width: 40,
                             height: 40,
@@ -157,20 +175,32 @@ class BookingDetailScreen extends StatelessWidget {
                     child: Positioned(
                       left: 10,
                       bottom: 10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(99),
-                          boxShadow: SL.cardShadow,
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.location_on_outlined, size: 12, color: SL.teal),
-                            const SizedBox(width: 5),
-                            Text(booking?.address ?? '142 Market St, San Francisco',
-                                style: SL.manrope(11, weight: FontWeight.w700)),
-                          ],
+                      child: GestureDetector(
+                        onTap: () async {
+                          final addr = booking?.address ?? '142 Market St, San Francisco';
+                          final q = Uri.encodeComponent(addr);
+                          final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$q');
+                          if (await canLaunchUrl(uri)) {
+                            await launchUrl(uri, mode: LaunchMode.externalApplication);
+                          } else {
+                            if (context.mounted) slSnack(context, 'Could not open maps', icon: Icons.error_outline);
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(99),
+                            boxShadow: SL.cardShadow,
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.location_on_outlined, size: 12, color: SL.teal),
+                              const SizedBox(width: 5),
+                              Text(booking?.address ?? '142 Market St, San Francisco',
+                                  style: SL.manrope(11, weight: FontWeight.w700)),
+                            ],
+                          ),
                         ),
                       ),
                     ),

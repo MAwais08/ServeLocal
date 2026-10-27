@@ -76,6 +76,6 @@ class LocationService {
         }
       }
     } catch (_) {}
-    return 'Lahore, Pakistan';
+    return 'San Francisco, CA';
   }
 }

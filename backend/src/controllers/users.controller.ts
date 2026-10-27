@@ -6,6 +6,7 @@ import { AuthenticatedRequest, forgetAccountStatus } from '../middleware/auth';
 import { uploadBuffer, deletePrivateDocument } from '../services/cloudinary.service';
 import { cancelImmediately } from '../services/stripe.service';
 import { verifyFirebaseIdToken, deleteFirebaseUser } from '../lib/firebase';
+import { isValidTimeZone } from '../services/booking-validation.service';
 
 export async function getCurrentUser(req: AuthenticatedRequest, res: Response): Promise<void> {
   const userId = req.user?.userId;
@@ -78,6 +79,8 @@ const updateCurrentUserSchema = z.object({
   fullName: z.string().min(2).optional(),
   phone: z.string().regex(/^\+[1-9]\d{1,14}$/).optional(),
   location: z.string().trim().max(200).optional(),
+  // Workers only: the IANA zone their working hours are read in.
+  timeZone: z.string().refine(isValidTimeZone, 'Unknown time zone').optional(),
   firebaseIdToken: z.string().optional(),
   otpCode: z.string().length(6).optional(),
 });
@@ -100,7 +103,7 @@ export async function updateCurrentUser(req: AuthenticatedRequest, res: Response
     return;
   }
 
-  const { firebaseIdToken, otpCode, ...rest } = parseResult.data;
+  const { firebaseIdToken, otpCode, timeZone, ...rest } = parseResult.data;
   const data: { fullName?: string; phone?: string; location?: string; phoneVerified?: boolean } = { ...rest };
 
   if (firebaseIdToken) {
@@ -152,7 +155,7 @@ export async function updateCurrentUser(req: AuthenticatedRequest, res: Response
     userRole = 'WORKER';
     updatedAccount = await prisma.worker.update({
       where: { id: userId },
-      data,
+      data: { ...data, ...(timeZone ? { timeZone } : {}) },
     });
   }
 
@@ -269,6 +272,8 @@ export async function deleteCurrentUser(req: AuthenticatedRequest, res: Response
       prisma.jobOffer.updateMany({ where: { workerId: userId, status: 'PENDING' }, data: { status: 'WITHDRAWN' } }),
       prisma.gig.updateMany({ where: { workerId: userId }, data: { active: false } }),
       prisma.favourite.deleteMany({ where: { workerId: userId } }),
+      prisma.notification.deleteMany({ where: { userId } }),
+      prisma.deviceToken.deleteMany({ where: { userId } }),
       prisma.worker.update({
         where: { id: userId },
         data: { ...anonymized, bio: null, govIdUrl: null, insuranceDocUrl: null, vacationMode: true },
@@ -298,6 +303,8 @@ export async function deleteCurrentUser(req: AuthenticatedRequest, res: Response
       prisma.jobPost.updateMany({ where: { clientId: userId, status: 'ACTIVE' }, data: { status: 'CANCELLED' } }),
       prisma.address.deleteMany({ where: { clientId: userId } }),
       prisma.favourite.deleteMany({ where: { clientId: userId } }),
+      prisma.notification.deleteMany({ where: { userId } }),
+      prisma.deviceToken.deleteMany({ where: { userId } }),
       prisma.client.update({ where: { id: userId }, data: anonymized }),
     ]);
 
