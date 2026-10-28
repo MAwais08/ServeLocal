@@ -258,14 +258,17 @@ class _PushBootstrapState extends State<_PushBootstrap> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         context.read<NotificationController>().startPush();
-        final service = NotificationService();
-        _openedSub ??= service.onOpened.listen((_) => _openFeed());
-        if (!_launchChecked) {
-          _launchChecked = true;
-          service.launchMessage().then((m) {
-            if (m != null && mounted) _openFeed();
-          }).catchError((_) {});
-        }
+        // Best effort: tap handling must never break startup (e.g. Firebase not ready).
+        try {
+          final service = NotificationService();
+          _openedSub ??= service.onOpened.listen((_) => _openFeed());
+          if (!_launchChecked) {
+            _launchChecked = true;
+            service.launchMessage().then((m) {
+              if (m != null && mounted) _openFeed();
+            }).catchError((_) {});
+          }
+        } catch (_) {}
       });
     }
     return widget.child;
