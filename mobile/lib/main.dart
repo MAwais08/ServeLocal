@@ -43,7 +43,11 @@ class ServLocalApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => SessionState()),
+        ChangeNotifierProvider(
+          create: (_) => SessionState()
+            ..onSessionEnded = () => _rootNavigatorKey.currentState
+                ?.pushNamedAndRemoveUntil(Routes.splash, (route) => false),
+        ),
         // Device-level setting, not per-user: survives logout.
         ChangeNotifierProvider(create: (_) => PreferencesController()),
       ],

@@ -24,6 +24,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<CalendarController>().ensureLoaded();
+      context.read<ChatController>().loadInbox();
       context.read<BookingController>().loadBookings();
       context.read<JobController>().loadJobBoard();
       final id = context.read<SessionState>().user?.id;
@@ -61,6 +62,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
   Widget build(BuildContext context) {
     final controller = context.watch<BookingController>();
     final requestCount = controller.requestCount;
+    final unreadMessages = context.watch<ChatController>().threads.fold<int>(0, (sum, t) => sum + t.unread);
     final confirmed = controller.confirmed;
     final now = DateTime.now();
     final completedThisMonth = controller.bookings.where((b) =>
@@ -164,7 +166,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                           Expanded(
                               child: _quickAction(context, Icons.chat_bubble_outline_rounded,
                                   'Messages', Routes.messages,
-                                  badge: '2')),
+                                  badge: unreadMessages > 0 ? '$unreadMessages' : null)),
                         ],
                       ),
                       const SizedBox(height: 10),

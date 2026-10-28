@@ -33,6 +33,28 @@ class SessionState extends ChangeNotifier {
   bool busy = false;
   String? errorMessage;
 
+  SessionState() {
+    ApiClient.onSessionRejected = _endRejectedSession;
+  }
+
+  /// Set by the app root: takes the user back to the first screen. Sign-out
+  /// buttons do this themselves; a server-side rejection has no button.
+  VoidCallback? onSessionEnded;
+
+  bool _endingSession = false;
+
+  /// The server refused our token (expired, or an admin suspended/deleted the
+  /// account): drop back to the signed-out app instead of leaving every
+  /// screen failing. Guarded because signOut() itself calls the API.
+  void _endRejectedSession() {
+    if (_endingSession || _user == null) return;
+    _endingSession = true;
+    signOut().whenComplete(() {
+      _endingSession = false;
+      onSessionEnded?.call();
+    });
+  }
+
   UserRole get role => _role;
   AppUser? get user => _user;
   bool get isPro => _role == UserRole.pro;

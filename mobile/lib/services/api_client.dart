@@ -44,6 +44,15 @@ class ApiClient {
 
   static String? get sharedToken => _sharedToken;
 
+  /// Called when the server refuses the session itself: the token expired, or
+  /// an admin suspended/deleted the account. Wrong-credential 401s on login
+  /// have different messages and never trigger it.
+  static void Function()? onSessionRejected;
+  static const _sessionRejectedMessages = {
+    'Invalid or expired token',
+    'This account is suspended or no longer exists',
+  };
+
   static const String liveApiUrl = 'https://servelocal-production.up.railway.app/api';
 
   static String get defaultBaseUrl {
@@ -203,6 +212,10 @@ class ApiClient {
       } else if (jsonBody['message'] is String) {
         message = jsonBody['message'];
       }
+    }
+
+    if (response.statusCode == 401 && _sessionRejectedMessages.contains(message)) {
+      onSessionRejected?.call();
     }
 
     throw ApiException(
