@@ -71,6 +71,12 @@ export async function approveWorkerVerification(req: AuthenticatedRequest, res: 
     return;
   }
 
+  // Approving twice must not notify twice.
+  if (profile.verificationStatus === 'APPROVED') {
+    res.status(200).json(profile);
+    return;
+  }
+
   const updated = await prisma.worker.update({
     where: { id: userId },
     data: { verificationStatus: 'APPROVED' },

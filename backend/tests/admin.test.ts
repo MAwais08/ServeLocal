@@ -127,6 +127,11 @@ describe('POST /api/admin/workers/:userId/approve', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.verificationStatus).toBe('APPROVED');
+
+    // A second approval is a no-op: the worker is told once.
+    await request(app).post(`/api/admin/workers/${workerUserId}/approve`).set('Authorization', `Bearer ${adminToken}`);
+    const told = await prisma.notification.count({ where: { userId: workerUserId, type: 'verification_approved' } });
+    expect(told).toBe(1);
   });
 
   it('returns 404 for a userId with no worker profile', async () => {

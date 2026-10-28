@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +11,7 @@ import 'app_routes.dart';
 import 'firebase_options.dart';
 import 'models/models.dart';
 import 'routes.dart';
+import 'services/notification_service.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/booking_flow.dart';
@@ -237,6 +239,16 @@ class _PushBootstrap extends StatefulWidget {
 
 class _PushBootstrapState extends State<_PushBootstrap> {
   String? _startedFor;
+  StreamSubscription<RemoteMessage>? _openedSub;
+  bool _launchChecked = false;
+
+  void _openFeed() => _rootNavigatorKey.currentState?.pushNamed(Routes.notifications);
+
+  @override
+  void dispose() {
+    _openedSub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -244,7 +256,16 @@ class _PushBootstrapState extends State<_PushBootstrap> {
     if (userId != null && userId != _startedFor) {
       _startedFor = userId;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.read<NotificationController>().startPush();
+        if (!mounted) return;
+        context.read<NotificationController>().startPush();
+        final service = NotificationService();
+        _openedSub ??= service.onOpened.listen((_) => _openFeed());
+        if (!_launchChecked) {
+          _launchChecked = true;
+          service.launchMessage().then((m) {
+            if (m != null && mounted) _openFeed();
+          }).catchError((_) {});
+        }
       });
     }
     return widget.child;

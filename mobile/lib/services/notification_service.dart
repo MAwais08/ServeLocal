@@ -72,4 +72,10 @@ class NotificationService {
   }
 
   Stream<RemoteMessage> get onForegroundMessage => FirebaseMessaging.onMessage;
+
+  /// A push tapped while the app was in the background.
+  Stream<RemoteMessage> get onOpened => FirebaseMessaging.onMessageOpenedApp;
+
+  /// The push whose tap launched the app from a closed state, if any.
+  Future<RemoteMessage?> launchMessage() => FirebaseMessaging.instance.getInitialMessage();
 }
