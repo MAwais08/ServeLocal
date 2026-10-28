@@ -1,7 +1,10 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
-import { signToken } from '../src/utils/jwt';
+import { createTestAdmin } from './helpers/admin';
+
+// Staging DB round trips are slow and these fixtures make many.
+jest.setTimeout(120000);
 
 const app = createApp();
 const clientEmail = 'jobpost-client@example.com';
@@ -29,12 +32,8 @@ async function createUserAndToken(email: string, fullName: string, role?: string
 }
 
 async function createAdminAndToken(): Promise<{ token: string; userId: string }> {
-  const signup = await request(app)
-    .post('/api/auth/signup')
-    .send({ email: adminEmail, password: 'supersecret123', fullName: 'Job Admin', phone: '+15555559098' });
-  const userId = signup.body.user.id;
-  const token = signToken({ userId, role: 'ADMIN' });
-  return { token, userId };
+  const admin = await createTestAdmin('jobpost-admin@servlocal.test');
+  return { token: admin.token, userId: admin.id };
 }
 
 async function createEligibleWorkerAndToken(
@@ -71,6 +70,7 @@ function validJobPostPayload(categoryId: string): Record<string, unknown> {
 }
 
 async function cleanupJobPostFixtures(): Promise<void> {
+  await prisma.admin.deleteMany({ where: { email: 'jobpost-admin@servlocal.test' } });
   await prisma.appointmentRequest.deleteMany({});
   await prisma.booking.deleteMany({
     where: {
@@ -531,7 +531,7 @@ describe('POST /api/offers/:id/accept', () => {
 
     const messages = await prisma.message.findMany({ where: { quoteId: quotes[0].id } });
     expect(messages).toHaveLength(1);
-  }, 45000);
+  }, 120000);
 
   it('rejects accept by a non-owner client', async () => {
     const categoryId = await getCategoryId('Plumbing');
@@ -675,7 +675,7 @@ describe('POST /api/offers/:id/appointment', () => {
       .get('/api/conversations')
       .set('Authorization', `Bearer ${clientToken}`);
     expect(conversationsRes.body.conversations[0].lastMessage.appointmentRequest.id).toBe(response.body.id);
-  }, 45000);
+  }, 120000);
 
   it('rejects an appointment proposal for an offer that is not yet accepted', async () => {
     const categoryId = await getCategoryId('Plumbing');
@@ -746,7 +746,7 @@ describe('POST /api/appointments/:id/confirm', () => {
     expect(response.body.booking.scheduledAt).toBe('2026-05-26T09:00:00.000Z');
     expect(response.body.booking.address).toBe('142 Market St, San Francisco');
     expect(response.body.booking.finalAmount).toBeNull();
-  }, 45000);
+  }, 120000);
 
   it('stamps the created booking with the jobPostId for traceability', async () => {
     const { clientToken, workerToken, offerId, jobPostId } = await acceptedOfferFixture();
@@ -765,7 +765,7 @@ describe('POST /api/appointments/:id/confirm', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.booking.jobPostId).toBe(jobPostId);
-  }, 45000);
+  }, 120000);
 
   it('rejects confirm by a non-owner client', async () => {
     const { workerToken, offerId } = await acceptedOfferFixture();

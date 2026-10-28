@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { AdminRequest } from '../middleware/adminAuth';
+import { forgetAccountStatus } from '../middleware/auth';
 import { audit } from '../services/audit.service';
 
 const updateSchema = z.object({ active: z.boolean() });
@@ -39,6 +40,7 @@ export async function setAdminActive(req: AdminRequest, res: Response): Promise<
     data: { active: parsed.data.active },
     select: { id: true, email: true, role: true, active: true },
   });
+  forgetAccountStatus(target.id);
   await audit(req.admin!.id, parsed.data.active ? 'admin.activated' : 'admin.deactivated', 'admin', target.id);
   res.json(updated);
 }

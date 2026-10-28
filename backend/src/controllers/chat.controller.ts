@@ -28,6 +28,11 @@ export async function startConversation(req: AuthenticatedRequest, res: Response
     return;
   }
 
+  if (req.user?.role === 'ADMIN') {
+    res.status(400).json({ error: 'Admin accounts cannot start conversations' });
+    return;
+  }
+
   const parseResult = startConversationSchema.safeParse(req.body);
   if (!parseResult.success) {
     res.status(400).json({ error: parseResult.error.flatten().fieldErrors });

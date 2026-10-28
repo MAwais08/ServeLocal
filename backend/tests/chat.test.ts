@@ -2,6 +2,10 @@ import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
 import { uploadBuffer } from '../src/services/cloudinary.service';
+import { createTestAdmin } from './helpers/admin';
+
+// Staging DB round trips are slow and this file makes many.
+jest.setTimeout(120000);
 
 jest.mock('../src/services/cloudinary.service', () => ({
   uploadBuffer: jest.fn().mockResolvedValue('https://res.cloudinary.com/demo/chat-images/test.jpg'),
@@ -35,15 +39,8 @@ export async function createUserAndToken(
 }
 
 export async function createAdminAndToken(): Promise<{ token: string; userId: string }> {
-  const signup = await request(app).post('/api/auth/signup').send({
-    email: adminEmail,
-    password: 'supersecret123',
-    fullName: 'Chat Admin',
-    phone: '+15555550043',
-  });
-  await prisma.client.update({ where: { email: adminEmail }, data: {} });
-  const login = await request(app).post('/api/auth/login').send({ email: adminEmail, password: 'supersecret123' });
-  return { token: login.body.token, userId: signup.body.user.id };
+  const admin = await createTestAdmin('chat-admin@servlocal.test');
+  return { token: admin.token, userId: admin.id };
 }
 
 export async function cleanupChatFixtures(): Promise<void> {
@@ -51,6 +48,7 @@ export async function cleanupChatFixtures(): Promise<void> {
   await prisma.conversation.deleteMany({});
   await prisma.client.deleteMany({ where: { email: { in: ALL_TEST_EMAILS } } });
   await prisma.worker.deleteMany({ where: { email: { in: ALL_TEST_EMAILS } } });
+  await prisma.admin.deleteMany({ where: { email: 'chat-admin@servlocal.test' } });
 }
 
 describe('POST /api/conversations/start', () => {
@@ -126,7 +124,7 @@ describe('POST /api/conversations/start', () => {
       .set('Authorization', `Bearer ${userA.token}`)
       .send({ otherUserId: admin.userId });
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(404);
   });
 
   it('rejects an admin account starting a conversation', async () => {

@@ -33,6 +33,7 @@ export default function LoginPage() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign in failed');
+      if (step === 'code') setCode('');
     } finally {
       setBusy(false);
     }

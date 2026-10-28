@@ -67,6 +67,7 @@ describe('admin login', () => {
     await prisma.admin.update({ where: { email }, data: { active: false } });
 
     const list = await request(app).get('/api/admin/categories').set('Authorization', `Bearer ${done.body.token}`);
-    expect(list.status).toBe(403);
+    // requireAuth rejects a deactivated admin before the admin check is reached.
+    expect(list.status).toBe(401);
   });
 });

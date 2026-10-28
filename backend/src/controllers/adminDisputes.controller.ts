@@ -46,7 +46,11 @@ export async function listDisputes(req: AdminRequest, res: Response): Promise<vo
   }
 
   const [rows, total, grouped] = await Promise.all([
-    prisma.dispute.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+    prisma.dispute.findMany({
+      where,
+      // Priority enum order is LOW < MEDIUM < HIGH, so desc puts HIGH first.
+      orderBy: status === 'RESOLVED' ? [{ createdAt: 'desc' }] : [{ priority: 'desc' }, { createdAt: 'desc' }],
+      skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
     prisma.dispute.count({ where }),
     prisma.dispute.groupBy({ by: ['status'], _count: { _all: true } }),
   ]);

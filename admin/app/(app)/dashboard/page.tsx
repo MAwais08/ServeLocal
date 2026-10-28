@@ -42,7 +42,7 @@ export default function DashboardPage() {
             {data.bookingsByDay.map((d) => (
               <div key={d.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
                 <span className="text-xs text-muted">{d.count}</span>
-                <div className="w-full rounded-t-lg bg-teal" style={{ height: `${(d.count / max) * 100}%`, minHeight: 4 }} />
+                <div className="w-full max-w-[72px] rounded-t-lg bg-teal" style={{ height: `${(d.count / max) * 100}%`, minHeight: 4 }} />
                 <span className="text-[10px] text-muted">{new Date(d.date + 'T00:00:00Z').toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}</span>
               </div>
             ))}

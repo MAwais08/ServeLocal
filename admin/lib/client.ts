@@ -1,7 +1,34 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+
+let inflight = 0;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+// True while any admin API call is running, so screens can show it and block double-clicks.
+export function useBusy(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => inflight > 0,
+    () => false,
+  );
+}
 
 export async function api<T = unknown>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  inflight++;
+  emit();
+  try {
+    return await request<T>(path, init);
+  } finally {
+    inflight--;
+    emit();
+  }
+}
+
+async function request<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const res = await fetch(`/api/proxy/${path}`, {
     method: init?.method ?? 'GET',
     headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,

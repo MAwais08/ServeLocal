@@ -12,6 +12,7 @@ export default function SettingsPage() {
   const isSuper = me.data?.role === 'SUPER_ADMIN';
 
   async function toggle(m: Member) {
+    if (m.active && !window.confirm(`Deactivate ${m.email}? They lose access immediately.`)) return;
     setActionError(null);
     try {
       await api(`team/${m.id}`, { method: 'PATCH', body: { active: !m.active } });

@@ -25,6 +25,7 @@ import { asyncHandler } from './middleware/asyncHandler';
 
 export function createApp(): Express {
   const app = express();
+  app.disable('x-powered-by');
 
   // Production: only the listed admin origins. Dev/test: open.
   app.use(cors(env.nodeEnv === 'production' ? { origin: env.corsOrigins } : undefined));
@@ -100,6 +101,14 @@ export function createApp(): Express {
     if (err?.code === 'ECONNABORTED' || err?.type === 'request.aborted') {
       if (!res.headersSent) {
         res.status(400).json({ error: 'Request aborted by client' });
+      }
+      return;
+    }
+    // Malformed JSON, oversized bodies etc. are the client's fault, not a server error.
+    const clientStatus = err?.status ?? err?.statusCode;
+    if (typeof clientStatus === 'number' && clientStatus >= 400 && clientStatus < 500) {
+      if (!res.headersSent) {
+        res.status(clientStatus).json({ error: clientStatus === 413 ? 'Request body too large' : 'Invalid request' });
       }
       return;
     }

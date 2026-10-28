@@ -46,7 +46,7 @@ export default function RevenuePage() {
             {monthly.data.months.map((m) => (
               <div key={m.month} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
                 <span className="text-xs text-muted">{money(m.revenue)}</span>
-                <div className="w-full rounded-t-lg bg-teal" style={{ height: `${(m.revenue / max) * 100}%`, minHeight: 4 }} />
+                <div className="w-full max-w-[72px] rounded-t-lg bg-teal" style={{ height: `${(m.revenue / max) * 100}%`, minHeight: 4 }} />
                 <span className="text-[10px] text-muted">{m.month}</span>
               </div>
             ))}

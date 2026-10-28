@@ -58,7 +58,7 @@ export default function DisputesPage() {
           <Table head={['#', 'Issue', 'Client', 'Worker', 'Priority', 'Opened', '']}>
             {list.data.disputes.map((d) => (
               <tr key={d.id}>
-                <Td className="font-semibold">{d.label}</Td>
+                <Td className="whitespace-nowrap font-semibold">{d.label}</Td>
                 <Td>{d.issueType.replace('_', ' ')}</Td>
                 <Td>{d.clientName}</Td>
                 <Td>{d.workerName}</Td>
@@ -144,6 +144,7 @@ function Drawer({ id, onClose, onChanged }: { id: string; onClose: () => void; o
                 <div className="max-h-64 space-y-2 overflow-y-auto">
                   {d.transcript.map((m) => (
                     <div key={m.id} className={`max-w-[85%] rounded-xl px-3 py-2 text-sm ${m.senderId === d.client?.id ? 'bg-slate-100' : 'ml-auto bg-teal/10'}`}>
+                      <div className="text-[10px] font-semibold uppercase text-muted">{m.senderId === d.client?.id ? 'Client' : 'Worker'}</div>
                       {m.content ?? (m.imageUrl ? <a className="text-teal underline" href={m.imageUrl} target="_blank" rel="noreferrer">[image]</a> : '[card]')}
                       <div className="text-[10px] text-muted">{new Date(m.createdAt).toLocaleString()}</div>
                     </div>

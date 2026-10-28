@@ -6,7 +6,10 @@ async function forward(req: NextRequest, { params }: { params: { path: string[] 
   const token = req.cookies.get(COOKIE)?.value;
   if (!token) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
-  const url = `${API_URL}/api/admin/${params.path.join('/')}${req.nextUrl.search}`;
+  const target = new URL(`${API_URL}/api/admin/${params.path.join('/')}${req.nextUrl.search}`);
+  // An encoded "../" must not climb out of the admin API.
+  if (!target.pathname.startsWith('/api/admin/')) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  const url = target.toString();
   const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
   const res = await fetch(url, {
     method: req.method,

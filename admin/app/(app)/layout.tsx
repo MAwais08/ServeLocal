@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ReactNode } from 'react';
-import { useApi } from '@/lib/client';
+import { ReactNode, useEffect, useState } from 'react';
+import { useApi, useBusy } from '@/lib/client';
 
 const NAV = [
   { group: 'Platform', items: [
@@ -21,6 +21,9 @@ const NAV = [
 export default function AppLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { data: me } = useApi<{ email: string; role: string }>('me');
+  const busy = useBusy();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
 
   async function signOut() {
     await fetch('/api/auth/logout', { method: 'POST' });
@@ -28,8 +31,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-night p-4 text-white">
+    <div className="min-h-screen md:flex">
+      <header className="sticky top-0 z-30 flex items-center justify-between bg-night px-4 py-3 text-white md:hidden">
+        <span className="font-display text-sm font-bold">ServLocal Admin</span>
+        <button aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)} className="rounded-lg px-3 py-1.5 text-lg ring-1 ring-white/20">
+          ☰
+        </button>
+      </header>
+      {open && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setOpen(false)} />}
+      <aside
+        className={`${open ? 'fixed inset-y-0 left-0 z-40 flex' : 'hidden'} h-screen w-60 shrink-0 flex-col bg-night p-4 text-white md:sticky md:top-0 md:z-auto md:flex`}
+      >
         <div className="mb-8 flex items-center gap-3 px-2">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal">⌂</div>
           <div>
@@ -61,7 +73,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           </button>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 p-8">{children}</main>
+      <main className={`min-w-0 flex-1 p-4 transition-opacity md:p-8 ${busy ? 'pointer-events-none opacity-60' : ''}`} aria-busy={busy}>
+        {children}
+      </main>
     </div>
   );
 }

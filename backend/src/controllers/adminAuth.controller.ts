@@ -89,12 +89,22 @@ export async function adminVerify2fa(req: Request, res: Response): Promise<void>
     res.status(429).json({ error: 'Too many failed attempts. Try again later.' });
     return;
   }
-  if (!authenticator.check(parsed.data.code, admin.totpSecret)) {
+  const delta = authenticator.checkDelta(parsed.data.code, admin.totpSecret);
+  if (delta === null) {
     await registerFailure(admin.id, admin.failedAttempts);
     res.status(401).json({ error: 'Invalid code' });
     return;
   }
-  await prisma.admin.update({ where: { id: admin.id }, data: { failedAttempts: 0, lockedUntil: null, lastLoginAt: new Date() } });
+  // A code is good once: claim its 30s step atomically so a replay (or a racing request) fails.
+  const step = Math.floor(Date.now() / 30_000) + delta;
+  const claimed = await prisma.admin.updateMany({
+    where: { id: admin.id, OR: [{ lastTotpStep: null }, { lastTotpStep: { lt: step } }] },
+    data: { lastTotpStep: step, failedAttempts: 0, lockedUntil: null, lastLoginAt: new Date() },
+  });
+  if (claimed.count === 0) {
+    res.status(401).json({ error: 'Invalid code' });
+    return;
+  }
   await audit(admin.id, 'admin.login');
   res.json({
     token: signToken({ userId: admin.id, role: 'ADMIN' }, ADMIN_TOKEN_TTL),
