@@ -53,7 +53,7 @@ class ApiClient {
     'This account is suspended or no longer exists',
   };
 
-  static const String liveApiUrl = 'https://servelocal-production.up.railway.app/api';
+  static const String liveApiUrl = 'https://servelocal-production-397.up.railway.app/api';
 
   static String get defaultBaseUrl {
     const override = String.fromEnvironment('API_BASE_URL');
