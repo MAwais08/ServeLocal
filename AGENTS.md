@@ -8,7 +8,7 @@ Guidance for any AI coding agent working in this repository.
 
 This file exists so that agents which look for `AGENTS.md` by convention find their way there. It duplicates only the constraints that are expensive to violate — everything else lives in `CLAUDE.md`, and where the two ever disagree, **`CLAUDE.md` wins**.
 
-One constraint worth surfacing here directly because it's easy to build wrong assumptions on top of: **the backend's account model is `Client`/`Worker` (separate tables), not a unified `User`, and there is currently no way to obtain a `role: 'ADMIN'` JWT through any real signup/login flow** — the Admin Backend is fully built but unreachable. See [security.md](security.md#admin-role-is-currently-unreachable).
+One constraint worth surfacing here directly because it's easy to build wrong assumptions on top of: **the backend's account model is `Client`/`Worker` (separate tables), not a unified `User`, and admins sign in through the separate `/api/admin/auth/login` + `/verify-2fa` (TOTP) endpoints; create one with `backend/scripts/create-admin.ts`.** See the Admin note in CLAUDE.md.
 
 ## What ServLocal is
 
