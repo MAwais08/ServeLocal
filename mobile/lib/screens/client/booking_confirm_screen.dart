@@ -54,10 +54,14 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      if (controller.draft.quoteId != null && controller.draft.quoteId!.isNotEmpty) {
+      final message = e.toString();
+      // Only a server "already booked" answer means a booking exists; any other
+      // failure must leave the quote retryable instead of showing it as sent.
+      if (controller.draft.quoteId != null &&
+          controller.draft.quoteId!.isNotEmpty &&
+          message.contains('already')) {
         context.read<ChatController>().markQuoteBooked(controller.draft.quoteId!);
       }
-      final message = e.toString();
 
       if (_slotConflictPattern.hasMatch(message)) {
         final draft = controller.draft;

@@ -49,30 +49,30 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
 
     if (rawPrice.isEmpty) {
       setState(() => _showPriceError = true);
-      slSnack(context, 'Please enter your price');
+      slSnack(context, 'Please enter your price', icon: Icons.error_outline);
       return;
     }
     if (priceVal == null || priceVal <= 0) {
       setState(() => _showPriceError = true);
-      slSnack(context, 'Please enter a valid price');
+      slSnack(context, 'Please enter a valid price', icon: Icons.error_outline);
       return;
     }
     if (targetJob != null && targetJob.budgetMin != null && priceVal < targetJob.budgetMin!) {
       setState(() => _showPriceError = true);
-      slSnack(context, 'Offer price cannot be less than \$${targetJob.budgetMin!.toInt()}');
+      slSnack(context, 'Offer price cannot be less than \$${targetJob.budgetMin!.toInt()}', icon: Icons.error_outline);
       return;
     }
     if (targetJob != null && targetJob.budgetMax != null && priceVal > targetJob.budgetMax!) {
       setState(() => _showPriceError = true);
-      slSnack(context, 'Offer price cannot be greater than \$${targetJob.budgetMax!.toInt()}');
+      slSnack(context, 'Offer price cannot be greater than \$${targetJob.budgetMax!.toInt()}', icon: Icons.error_outline);
       return;
     }
     if (_time.text.trim().isEmpty) {
-      slSnack(context, 'Please enter estimated time');
+      slSnack(context, 'Please enter estimated time', icon: Icons.error_outline);
       return;
     }
     if (_message.text.trim().length < 10) {
-      slSnack(context, 'Please enter a message for the client (at least 10 characters)');
+      slSnack(context, 'Please enter a message for the client (at least 10 characters)', icon: Icons.error_outline);
       return;
     }
 
@@ -101,7 +101,7 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      slSnack(context, 'Failed to send offer: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}');
+      slSnack(context, 'Failed to send offer: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}', icon: Icons.error_outline);
     }
   }
 

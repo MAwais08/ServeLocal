@@ -74,7 +74,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
       );
     }
     if (categoryId == null) {
-      slSnack(context, 'Please select a valid category');
+      slSnack(context, 'Please select a valid category', icon: Icons.error_outline);
       return;
     }
 
@@ -97,11 +97,12 @@ class _PostJobScreenState extends State<PostJobScreen> {
         slSnack(
           context,
           'Please enter valid minimum and maximum budget values',
+          icon: Icons.error_outline,
         );
         return;
       }
       if (maxVal <= minVal) {
-        slSnack(context, 'Max budget must be greater than min budget');
+        slSnack(context, 'Max budget must be greater than min budget', icon: Icons.error_outline);
         return;
       }
     }
@@ -141,6 +142,7 @@ class _PostJobScreenState extends State<PostJobScreen> {
       slSnack(
         context,
         'Failed to post job: ${e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '')}',
+        icon: Icons.error_outline,
       );
     }
   }

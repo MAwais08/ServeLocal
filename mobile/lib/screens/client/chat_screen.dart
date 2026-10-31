@@ -135,7 +135,11 @@ class _ChatScreenState extends State<ChatScreen> {
     );
     booking.startFor(pro);
     booking.update((d) {
-      d.issueType = item.title.isNotEmpty ? item.title : 'Service visit';
+      // The issue field caps at 60 chars; the offer message can be longer, so
+      // keep the full text in the description and trim only the issue.
+      d.issueType = item.title.isEmpty
+          ? 'Service visit'
+          : (item.title.length > 60 ? '${item.title.substring(0, 57)}...' : item.title);
       d.description = item.title;
       d.visitFee = double.tryParse(item.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
       d.repairEst = 0;
@@ -147,7 +151,10 @@ class _ChatScreenState extends State<ChatScreen> {
       // proposing a real date would otherwise be booked for tomorrow.
       if (item.proposedAt != null) d.selectedDateTime = item.proposedAt;
     });
-    Navigator.pushNamed(context, Routes.bookingConfirm);
+    // Review's Edit buttons pop back into the wizard, so a quote missing its
+    // date or address must enter the wizard (date step) rather than land on Review.
+    final complete = item.proposedAt != null && booking.draft.address.trim().isNotEmpty;
+    Navigator.pushNamed(context, complete ? Routes.bookingConfirm : Routes.bookingTime);
   }
 
   Future<void> _accept(ChatItem item) async {
