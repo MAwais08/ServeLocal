@@ -81,15 +81,12 @@ class ProProfileScreen extends StatelessWidget {
                                 return SingleChildScrollView(
                                   scrollDirection: Axis.horizontal,
                                   child: Row(
+                                    // Only what the platform can back: an admin approved
+                                    // this worker's ID and insurance documents. No
+                                    // background-check or license data exists to claim more.
                                     children: const [
                                       SLBadge('Verified',
                                           color: SL.tealDeep, icon: Icons.check_rounded),
-                                      SizedBox(width: 7),
-                                      _WhiteBadge(icon: Icons.shield_outlined, label: 'BG Checked'),
-                                      SizedBox(width: 7),
-                                      _WhiteBadge(label: 'Licensed'),
-                                      SizedBox(width: 7),
-                                      _WhiteBadge(label: 'Insured'),
                                     ],
                                   ),
                                 );
@@ -334,30 +331,6 @@ class ProProfileScreen extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _WhiteBadge extends StatelessWidget {
-  const _WhiteBadge({this.icon, required this.label});
-  final IconData? icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: SL.border),
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Row(
-        children: [
-          if (icon != null) ...[Icon(icon, size: 12, color: SL.label), const SizedBox(width: 5)],
-          Text(label, style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.label)),
-        ],
       ),
     );
   }
