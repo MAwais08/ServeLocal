@@ -107,7 +107,7 @@ class ProProfileScreen extends StatelessWidget {
                                       SLStatCell(ratingDisplay, 'Rating', valueColor: SL.teal),
                                       SLStatCell(reviewsDisplay, 'Reviews'),
                                       SLStatCell(
-                                          '${context.watch<GigController>().browseGigs.where((g) => g.workerName == pro.name).fold(0, (s, g) => s + g.bookingsCount)}',
+                                          '${pro.jobsDone}',
                                           'Jobs done',
                                           divider: false),
                                     ],
@@ -115,13 +115,15 @@ class ProProfileScreen extends StatelessWidget {
                                 );
                               }),
                               const SizedBox(height: 18),
-                              Text('About', style: SL.sora(15.5)),
-                              const SizedBox(height: 6),
-                              Text(
-                                pro.bio,
-                                style: SL.manrope(13, color: SL.body, height: 1.6),
-                              ),
-                              const SizedBox(height: 18),
+                              if (pro.bio.trim().isNotEmpty) ...[
+                                Text('About', style: SL.sora(15.5)),
+                                const SizedBox(height: 6),
+                                Text(
+                                  pro.bio,
+                                  style: SL.manrope(13, color: SL.body, height: 1.6),
+                                ),
+                                const SizedBox(height: 18),
+                              ],
                               Text('Services & pricing', style: SL.sora(15.5)),
                               const SizedBox(height: 10),
                               Builder(builder: (context) {
@@ -132,7 +134,7 @@ class ProProfileScreen extends StatelessWidget {
                                     .toList();
                                 if (gigs.isEmpty) {
                                   return SLCard(
-                                    child: Text('No gigs listed yet.',
+                                    child: Text('No bookable services listed yet. Send a message to ask.',
                                         style: SL.manrope(13, color: SL.hint)),
                                   );
                                 }
@@ -170,16 +172,6 @@ class ProProfileScreen extends StatelessWidget {
                                   ),
                                 );
                               }),
-                              const SizedBox(height: 18),
-                              Text('Portfolio · Before / After', style: SL.sora(15.5)),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(child: _portfolioTile('Before', dark: true)),
-                                  const SizedBox(width: 10),
-                                  Expanded(child: _portfolioTile('After', dark: false)),
-                                ],
-                              ),
                               const SizedBox(height: 18),
                               Row(
                                 children: [
@@ -260,30 +252,6 @@ class ProProfileScreen extends StatelessWidget {
                 child: Icon(isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                     size: 16, color: isFav ? SL.heart : Colors.white),
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _portfolioTile(String label, {required bool dark}) {
-    return SizedBox(
-      height: 110,
-      child: Stack(
-        children: [
-          SLPhotoPlaceholder(height: 110, radius: 14, greenish: !dark),
-          Positioned(
-            left: 8,
-            bottom: 8,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: dark ? const Color(0xB3122028) : SL.teal,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child:
-                  Text(label, style: SL.manrope(10, weight: FontWeight.w700, color: Colors.white)),
             ),
           ),
         ],

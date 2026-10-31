@@ -32,7 +32,7 @@ class LocationService {
 
       // Reverse geocode exact (lat, lon) to street/suburb/city using OpenStreetMap
       final url = Uri.parse(
-        'https://nominatim.openstreetmap.org/reverse?format=json&lat=${position.latitude}&lon=${position.longitude}&zoom=18&addressdetails=1',
+        'https://nominatim.openstreetmap.org/reverse?format=json&lat=${position.latitude}&lon=${position.longitude}&zoom=18&addressdetails=1&accept-language=en',
       );
       final res = await http.get(url, headers: {'User-Agent': 'ServLocalApp/1.0'}).timeout(const Duration(seconds: 4));
 

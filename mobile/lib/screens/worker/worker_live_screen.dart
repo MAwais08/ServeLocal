@@ -108,7 +108,7 @@ class WorkerLiveScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        "You're live!",
+                        "Application submitted!",
                         style: SL.sora(24, weight: FontWeight.w800, color: Colors.white, spacing: -.5),
                       ),
                       const SizedBox(height: 4),
@@ -129,7 +129,7 @@ class WorkerLiveScreen extends StatelessWidget {
                             const Icon(Icons.bolt_rounded, size: 14, color: Color(0xFFFFD54F)),
                             const SizedBox(width: 5),
                             Text(
-                              'Profile is live · 30-day trial active',
+                              'Under review · 30-day trial active',
                               style: SL.manrope(11.5, weight: FontWeight.w800, color: Colors.white),
                             ),
                           ],
@@ -164,7 +164,7 @@ class WorkerLiveScreen extends StatelessWidget {
                   const _StepRow(
                     1,
                     'Clients find your profile',
-                    'Your listing is live in local search results right now',
+                    'Once our team approves your ID, your listing appears in local search',
                     Icons.search_rounded,
                   ),
                   const SizedBox(height: 10),

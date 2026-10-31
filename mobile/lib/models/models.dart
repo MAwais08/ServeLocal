@@ -55,6 +55,7 @@ class Pro {
     required this.bio,
     this.phone,
     this.verificationStatus,
+    this.jobsDone = 0,
   });
 
   factory Pro.fromJson(Map<String, dynamic> json) {
@@ -84,7 +85,7 @@ class Pro {
       gradient: SL.avatarTeal,
       trade: trade,
       rating: ratingStr,
-      reviews: '$reviewCount reviews',
+      reviews: reviewCount == 1 ? '1 review' : '$reviewCount reviews',
       distance: json['serviceArea'] as String? ?? '',
       response: '< 15 min',
       price: '\$$hourlyRate',
@@ -92,9 +93,11 @@ class Pro {
       bio: json['bio'] as String? ?? '',
       phone: json['phone'] as String? ?? user['phone'] as String?,
       verificationStatus: json['verificationStatus'] as String?,
+      jobsDone: (json['jobsDone'] as num?)?.toInt() ?? 0,
     );
   }
 
+  final int jobsDone;
   final String id;
   final String name;
   final String initials;
@@ -134,7 +137,7 @@ class JobOffer {
   factory JobOffer.fromJson(Map<String, dynamic> json) {
     final worker = json['worker'] as Map<String, dynamic>?;
     final workerName = worker?['fullName'] as String? ?? 'Service Pro';
-    final trade = worker?['trade'] as String? ?? 'Licensed Professional';
+    final trade = worker?['trade'] as String? ?? 'Service Pro';
     final rawPrice = json['price'];
     final priceStr = rawPrice != null ? '\$$rawPrice' : '\$0';
     final estMins = json['estimatedMinutes'] as int? ?? 30;
@@ -769,9 +772,9 @@ class ServiceGig {
     this.workerRating = 0.0,
     this.reviewCount = 0,
     this.workerId = '',
-    this.workerBio = 'Licensed Master Professional with 10+ years experience in emergency local repairs.',
-    this.viewsCount = 142,
-    this.bookingsCount = 28,
+    this.workerBio = '',
+    this.viewsCount = 0,
+    this.bookingsCount = 0,
     this.photos = const [],
     this.photoUrls = const [],
   });

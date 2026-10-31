@@ -55,7 +55,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('US +1'));
+    await tester.tap(find.text('+1'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pakistan (+92)'));
     await tester.pumpAndSettle();

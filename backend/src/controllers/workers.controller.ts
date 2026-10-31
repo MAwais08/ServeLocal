@@ -112,7 +112,10 @@ export async function getWorkerProfile(req: AuthenticatedRequest, res: Response)
     _count: { rating: true },
   });
 
+  const jobsDone = await prisma.booking.count({ where: { workerId: userId, status: 'COMPLETED' } });
+
   res.status(200).json({
+    jobsDone,
     id: worker.id,
     userId: worker.id,
     categoryId: worker.categoryId,
@@ -169,6 +172,15 @@ export async function searchWorkers(req: Request, res: Response): Promise<void> 
       : [];
 
   const ratingByUserId = new Map(ratingGroups.map((g) => [g.targetId, g]));
+  const doneGroups =
+    workerIds.length > 0
+      ? await prisma.booking.groupBy({
+          by: ['workerId'],
+          where: { workerId: { in: workerIds }, status: 'COMPLETED' },
+          _count: { _all: true },
+        })
+      : [];
+  const jobsDoneByWorker = new Map(doneGroups.map((g) => [g.workerId, g._count._all]));
 
   const workersWithRatings = workers.map((worker) => {
     const rating = ratingByUserId.get(worker.id);
@@ -186,6 +198,7 @@ export async function searchWorkers(req: Request, res: Response): Promise<void> 
       user: { fullName: worker.fullName, avatarUrl: worker.avatarUrl },
       avgRating: rating?._avg.rating ?? null,
       reviewCount: rating?._count.rating ?? 0,
+      jobsDone: jobsDoneByWorker.get(worker.id) ?? 0,
     };
   });
 
