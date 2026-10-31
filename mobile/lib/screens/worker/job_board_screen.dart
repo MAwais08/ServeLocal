@@ -160,7 +160,7 @@ class _RealJobCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Text('${job.offers} offers', style: SL.manrope(11.5, color: SL.hint)),
+                Text('${job.offers} ${job.offers == 1 ? 'offer' : 'offers'}', style: SL.manrope(11.5, color: SL.hint)),
                 const SizedBox(width: 12),
                 GestureDetector(
                   onTap: () {

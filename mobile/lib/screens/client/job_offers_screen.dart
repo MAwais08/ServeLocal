@@ -133,7 +133,7 @@ class _JobOffersScreenState extends State<JobOffersScreen> {
               ),
               bottom: Row(
                 children: [
-                  _HeaderStat(value: '$offerCount', label: ' offers'),
+                  _HeaderStat(value: '$offerCount', label: offerCount == 1 ? ' offer' : ' offers'),
                   const SizedBox(width: 8),
                   _HeaderStat(value: '', label: job?.urgency ?? 'ASAP'),
                 ],

@@ -995,7 +995,7 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
               const Spacer(),
 
               Text(
-                '${job.offers} offers',
+                '${job.offers} ${job.offers == 1 ? 'offer' : 'offers'}',
                 style: SL.manrope(11, weight: FontWeight.w600, color: const Color(0xFF8A97A3)),
               ),
               const SizedBox(width: 10),

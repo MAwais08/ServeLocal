@@ -186,7 +186,7 @@ class _JobPostsListState extends State<JobPostsList> {
                       children: [
                         Text('Activity', style: SL.manrope(11, color: SL.muted)),
                         const SizedBox(height: 2),
-                        Text('${job.offers} offers',
+                        Text('${job.offers} ${job.offers == 1 ? 'offer' : 'offers'}',
                             style: SL.sora(13.5, weight: FontWeight.w700)),
                       ],
                     ),
@@ -197,7 +197,7 @@ class _JobPostsListState extends State<JobPostsList> {
             const SizedBox(height: 22),
             if (job.status == JobStatus.active)
               SLPrimaryButton(
-                'View ${job.offers} Pro Offers →',
+                'View ${job.offers} Pro ${job.offers == 1 ? 'Offer' : 'Offers'} →',
                 color: SL.coral,
                 shadow: SL.coralShadow,
                 onTap: () {
@@ -369,14 +369,14 @@ class JobCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (statusColor, statusBg, statusText) = switch (job.status) {
-      JobStatus.active => (SL.coralDark, SL.coralBg, 'Active · ${job.offers} Offers'),
+      JobStatus.active => (SL.coralDark, SL.coralBg, 'Active · ${job.offers} ${job.offers == 1 ? 'Offer' : 'Offers'}'),
       JobStatus.inProgress => (SL.tealDeep, SL.tealSoft, 'In Progress · Hired Pro'),
       JobStatus.completed => (SL.muted, SL.bg, 'Completed ✓'),
       JobStatus.cancelled => (SL.red, SL.redBg, 'Cancelled'),
     };
 
     final primaryBtnText = switch (job.status) {
-      JobStatus.active => 'View ${job.offers} Pro Offers →',
+      JobStatus.active => 'View ${job.offers} Pro ${job.offers == 1 ? 'Offer' : 'Offers'} →',
       JobStatus.inProgress => 'Track Service & Pro →',
       JobStatus.completed => '',
       JobStatus.cancelled => 'Repost Job',
@@ -460,7 +460,7 @@ class JobCard extends StatelessWidget {
                 if (job.status != JobStatus.completed && job.status != JobStatus.cancelled) ...[
                   const Spacer(),
                   Flexible(
-                      child: Text('${job.offers} offers',
+                      child: Text('${job.offers} ${job.offers == 1 ? 'offer' : 'offers'}',
                           style: SL.manrope(11.5, color: SL.muted), overflow: TextOverflow.ellipsis)),
                 ],
               ],

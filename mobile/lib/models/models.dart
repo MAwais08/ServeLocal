@@ -697,11 +697,12 @@ class JobPost {
         final dt = DateTime.parse(json['createdAt'] as String).toLocal();
         final diff = DateTime.now().difference(dt);
         if (diff.inMinutes < 60) {
-          timeAgo = '${diff.inMinutes <= 1 ? 1 : diff.inMinutes} mins ago';
+          final m = diff.inMinutes <= 1 ? 1 : diff.inMinutes;
+          timeAgo = '$m ${m == 1 ? 'min' : 'mins'} ago';
         } else if (diff.inHours < 24) {
-          timeAgo = '${diff.inHours} hours ago';
+          timeAgo = '${diff.inHours} ${diff.inHours == 1 ? 'hour' : 'hours'} ago';
         } else {
-          timeAgo = '${diff.inDays} days ago';
+          timeAgo = '${diff.inDays} ${diff.inDays == 1 ? 'day' : 'days'} ago';
         }
       } catch (_) {}
     }
