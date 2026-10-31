@@ -8,6 +8,12 @@
       "port": 5500
     },
     {
+      "name": "admin",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd /d E:\\Freelance\\ServeLocal\\admin && npx next dev -p 3177"],
+      "port": 3177
+    },
+    {
       "name": "mobile-web",
       "runtimeExecutable": "cmd",
       "runtimeArgs": ["/c", "cd /d E:\\Freelance\\ServeLocal\\mobile && flutter run -d web-server --web-port 5678"],
