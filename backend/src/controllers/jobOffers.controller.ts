@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { VISIBLE_SUBSCRIPTION_STATUSES } from './workers.controller';
+import { notify } from '../services/notifications.service';
 
 const sendOfferSchema = z.object({
   price: z.number().positive().max(99999999.99),
@@ -86,6 +87,13 @@ export async function sendOffer(req: AuthenticatedRequest, res: Response): Promi
     data: { conversationId: conversation.id, senderId: workerId, jobOfferId: offer.id },
   });
 
+  void notify(jobPost.clientId, {
+    type: 'job_offer_received',
+    title: 'New offer on your job',
+    body: `A pro offered ${offer.price} for "${jobPost.title}".`,
+    data: { jobPostId, offerId: offer.id },
+  });
+
   res.status(201).json(offer);
 }
 
@@ -148,6 +156,13 @@ export async function acceptOffer(req: AuthenticatedRequest, res: Response): Pro
     });
 
     return updated;
+  });
+
+  void notify(offer.workerId, {
+    type: 'job_offer_accepted',
+    title: 'Your offer was accepted',
+    body: `The client accepted your offer for "${offer.jobPost.title}".`,
+    data: { jobPostId: offer.jobPostId, offerId: offer.id },
   });
 
   res.status(200).json(updatedOffer);

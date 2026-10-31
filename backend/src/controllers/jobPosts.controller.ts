@@ -97,19 +97,16 @@ export async function listMyJobPosts(req: AuthenticatedRequest, res: Response): 
   });
 
   const completedBookings = await prisma.booking.findMany({
-    where: { clientId, status: 'COMPLETED' },
-    select: { workerId: true },
+    where: { clientId, status: 'COMPLETED', jobPostId: { not: null } },
+    select: { jobPostId: true },
   });
 
-  const completedWorkerIds = new Set(completedBookings.map((b) => b.workerId));
+  const completedJobPostIds = new Set(completedBookings.map((b) => b.jobPostId));
 
   const result = jobPosts.map((jp) => {
     let status = jp.status;
-    if (status === 'FILLED' || status === 'IN_PROGRESS') {
-      const acceptedOffer = jp.offers.find((o) => o.status === 'ACCEPTED');
-      if (acceptedOffer && completedWorkerIds.has(acceptedOffer.workerId)) {
-        status = 'COMPLETED' as any;
-      }
+    if ((status === 'FILLED' || status === 'IN_PROGRESS') && completedJobPostIds.has(jp.id)) {
+      status = 'COMPLETED' as any;
     }
     return { ...jp, status };
   });
@@ -144,6 +141,7 @@ export async function listJobBoard(req: AuthenticatedRequest, res: Response): Pr
     include: {
       category: true,
       offers: { where: { workerId }, select: { id: true } },
+      _count: { select: { offers: true } },
     },
   });
 
@@ -154,13 +152,15 @@ export async function listJobBoard(req: AuthenticatedRequest, res: Response): Pr
       include: {
         category: true,
         offers: { where: { workerId }, select: { id: true } },
+      _count: { select: { offers: true } },
       },
     });
   }
 
   const result = jobPosts.map((jp) => {
-    const { address, offers, ...publicFields } = jp;
-    return { ...publicFields, hasOffered: offers.length > 0 };
+    const { address, offers, _count, ...publicFields } = jp;
+    // Competing offers stay hidden from workers; only their number is shown.
+    return { ...publicFields, offers: _count.offers, hasOffered: offers.length > 0 };
   });
 
   res.status(200).json({ jobPosts: result });
@@ -179,7 +179,7 @@ export async function getJobPost(req: AuthenticatedRequest, res: Response): Prom
     include: {
       offers: {
         orderBy: { createdAt: 'asc' },
-        include: { worker: { select: { fullName: true, avatarUrl: true } } },
+        include: { worker: { select: { id: true, fullName: true, avatarUrl: true, trade: true } } },
       },
     },
   });
