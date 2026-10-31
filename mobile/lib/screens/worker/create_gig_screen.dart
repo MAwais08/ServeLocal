@@ -44,16 +44,6 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
     'Photos & Portfolio',
   ];
 
-  static const List<({String name, IconData icon})> _categoryDetails = [
-    (name: 'Plumbing', icon: Icons.water_drop_rounded),
-    (name: 'Electrical', icon: Icons.bolt_rounded),
-    (name: 'Appliance Repair', icon: Icons.home_repair_service_rounded),
-    (name: 'Cleaning', icon: Icons.cleaning_services_rounded),
-    (name: 'HVAC', icon: Icons.ac_unit_rounded),
-    (name: 'Lawn Care', icon: Icons.grass_rounded),
-    (name: 'Carpentry', icon: Icons.carpenter_rounded),
-    (name: 'Painting', icon: Icons.format_paint_rounded),
-  ];
 
   static const List<({String type, IconData icon, String description})> _priceTypeDetails = [
     (
@@ -112,6 +102,9 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
         _points = [];
       }
       _initialized = true;
+      // The category grid shows the backend's real categories, so make sure they are loaded.
+      final gigs = context.read<GigController>();
+      if (gigs.categoryNames.isEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => gigs.loadCategories());
     }
   }
 
@@ -407,6 +400,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
   }
 
   Widget _buildStep1() {
+    final categoryNames = context.watch<GigController>().categoryNames;
     return SLCard(
       padding: const EdgeInsets.all(16),
       radius: 18,
@@ -429,6 +423,11 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
           const SizedBox(height: 12),
           Text('Select Category:', style: SL.manrope(12, weight: FontWeight.w700, color: SL.muted)),
           const SizedBox(height: 8),
+          if (categoryNames.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: Text('Loading categories…', style: SL.manrope(12.5, color: SL.hint))),
+            ),
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -438,12 +437,12 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
               crossAxisSpacing: 8,
               childAspectRatio: 2.5,
             ),
-            itemCount: _categoryDetails.length,
+            itemCount: categoryNames.length,
             itemBuilder: (context, index) {
-              final cat = _categoryDetails[index];
-              final isSelected = _category == cat.name;
+              final name = categoryNames[index];
+              final isSelected = _category == name;
               return GestureDetector(
-                onTap: () => setState(() => _category = cat.name),
+                onTap: () => setState(() => _category = name),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -457,13 +456,13 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                   ),
                   child: Row(
                     children: [
-                      Icon(cat.icon,
+                      Icon(categoryIcon(name),
                           size: 16,
                           color: isSelected ? SL.tealDeep : SL.muted),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          cat.name,
+                          name,
                           style: SL.sora(12.5,
                               weight: isSelected ? FontWeight.w800 : FontWeight.w600,
                               color: isSelected ? SL.tealDeep : SL.ink),

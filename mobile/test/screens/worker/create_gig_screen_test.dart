@@ -19,7 +19,10 @@ final Uint8List _validPngBytes = base64Decode(
 class _FakeCatalogService extends CatalogService {
   @override
   Future<List<Map<String, dynamic>>> fetchCategories() async =>
-      [{'name': 'Plumbing', 'id': 'cat-plumbing-1'}];
+      [
+        {'name': 'Plumbing', 'id': 'cat-plumbing-1'},
+        {'name': 'Painting', 'id': 'cat-painting-1'},
+      ];
 }
 
 class _RecordingGigService extends GigService {

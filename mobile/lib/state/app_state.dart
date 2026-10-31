@@ -2518,7 +2518,7 @@ class GigController extends ChangeNotifier {
         return entry.value;
       }
     }
-    return _categoryMap.values.isNotEmpty ? _categoryMap.values.first : null;
+    return null;
   }
 
   void reset() {
@@ -2578,9 +2578,6 @@ class GigController extends ChangeNotifier {
       categoryId = getCategoryId(categoryName);
     }
 
-    if (categoryId == null && _categoryMap.isNotEmpty) {
-      categoryId = _categoryMap.values.first;
-    }
 
     if (categoryId == null) {
       throw ApiException(statusCode: 400, message: 'Invalid category selected');
