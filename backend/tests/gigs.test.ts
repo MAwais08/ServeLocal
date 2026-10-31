@@ -2,6 +2,7 @@ import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
 import jwt from 'jsonwebtoken';
+import { validSlot } from './helpers/slot';
 
 const app = createApp();
 
@@ -214,7 +215,7 @@ describe('Worker Gig API Endpoints (/api/gigs)', () => {
         .set('Authorization', `Bearer ${generateToken(ratedClient.id, 'CLIENT')}`)
         .send({
           workerId: ratedWorker.id,
-          scheduledAt: new Date(Date.now() + 86400000).toISOString(),
+          scheduledAt: validSlot(),
           address: '142 Market St',
           description: 'Rewire a light fixture',
         });
