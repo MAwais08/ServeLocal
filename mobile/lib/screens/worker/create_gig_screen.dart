@@ -227,56 +227,57 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
     );
   }
 
-  bool _validateCurrentStep() {
-    switch (_currentStep) {
+  static String? _titleError(String v) {
+    final t = v.trim();
+    if (t.isEmpty) return 'Add a title so clients know what you offer';
+    if (t.length < 10) return 'Title needs ${10 - t.length} more characters';
+    if (t.length > 80) return 'Shorten the title by ${t.length - 80} characters';
+    return null;
+  }
+
+  static String? _priceError(String v) {
+    final t = v.trim();
+    if (t.isEmpty) return 'Enter a price';
+    final n = int.tryParse(t);
+    if (n == null || n <= 0) return r'Must be over $0';
+    if (n > 10000) return r'Max $10,000';
+    return null;
+  }
+
+  static String? _descError(String v) {
+    final t = v.trim();
+    if (t.isEmpty) return 'Describe what clients get with this service';
+    if (t.length < 20) return 'Add ${20 - t.length} more characters to the description';
+    if (t.length > 500) return 'Shorten the description by ${t.length - 500} characters';
+    return null;
+  }
+
+  String? _stepError(int step) {
+    switch (step) {
       case 0:
-        final title = _titleCtl.text.trim();
-        if (title.isEmpty) {
-          slSnack(context, 'Gig title is required', icon: Icons.info_outline);
-          return false;
-        }
-        if (title.length < 10) {
-          slSnack(context, 'Title must be at least 10 characters', icon: Icons.info_outline);
-          return false;
-        }
-        if (title.length > 80) {
-          slSnack(context, 'Title cannot exceed 80 characters', icon: Icons.info_outline);
-          return false;
-        }
-        return true;
+        return _titleError(_titleCtl.text);
       case 1:
-        final priceStr = _priceCtl.text.trim();
-        final numVal = int.tryParse(priceStr);
-        if (priceStr.isEmpty || numVal == null || numVal <= 0) {
-          slSnack(context, 'Please enter a valid starting price greater than \$0', icon: Icons.info_outline);
-          return false;
-        }
-        return true;
+        return _priceError(_priceCtl.text);
       case 2:
-        final desc = _descCtl.text.trim();
-        if (desc.isEmpty) {
-          slSnack(context, 'Description is required', icon: Icons.info_outline);
-          return false;
-        }
-        if (desc.length < 20) {
-          slSnack(context, 'Description must be at least 20 characters', icon: Icons.info_outline);
-          return false;
-        }
-        if (desc.length > 500) {
-          slSnack(context, 'Description cannot exceed 500 characters', icon: Icons.info_outline);
-          return false;
-        }
-        return true;
+        return _descError(_descCtl.text);
       case 3:
-        if (_photos.isEmpty) {
-          slSnack(context, 'At least 1 photo is mandatory for your service gig', icon: Icons.image_not_supported_outlined);
-          return false;
-        }
-        return true;
+        return _photos.isEmpty ? 'Add at least one photo of your work' : null;
       default:
-        return true;
+        return null;
     }
   }
+
+  /// Shows the inline field error and a flash message for the first problem
+  /// on [step]. Returns true when the step is valid.
+  bool _checkStep(int step) {
+    final error = _stepError(step);
+    if (error == null) return true;
+    _formKey.currentState?.validate();
+    slSnack(context, error, icon: Icons.error_outline);
+    return false;
+  }
+
+  bool _validateCurrentStep() => _checkStep(_currentStep);
 
   // ignore: unused_element
   void _nextStep() {
@@ -296,45 +297,17 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
   Future<void> _save() async {
     if (_isSaving) return;
 
+    // Jump to the first step with a problem so its inline error is visible.
+    for (var step = 0; step <= 3; step++) {
+      if (_stepError(step) == null) continue;
+      if (step != _currentStep) setState(() => _currentStep = step);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkStep(step));
+      return;
+    }
+
     final title = _titleCtl.text.trim();
-    if (title.isEmpty) {
-      slSnack(context, 'Gig title is required', icon: Icons.info_outline);
-      return;
-    }
-    if (title.length < 10) {
-      slSnack(context, 'Title must be at least 10 characters', icon: Icons.info_outline);
-      return;
-    }
-    if (title.length > 80) {
-      slSnack(context, 'Title cannot exceed 80 characters', icon: Icons.info_outline);
-      return;
-    }
-
     final priceStr = _priceCtl.text.trim();
-    final numVal = int.tryParse(priceStr);
-    if (priceStr.isEmpty || numVal == null || numVal <= 0) {
-      slSnack(context, 'Please enter a valid starting price greater than \$0', icon: Icons.info_outline);
-      return;
-    }
-
     final desc = _descCtl.text.trim();
-    if (desc.isEmpty) {
-      slSnack(context, 'Description is required', icon: Icons.info_outline);
-      return;
-    }
-    if (desc.length < 20) {
-      slSnack(context, 'Description must be at least 20 characters', icon: Icons.info_outline);
-      return;
-    }
-    if (desc.length > 500) {
-      slSnack(context, 'Description cannot exceed 500 characters', icon: Icons.info_outline);
-      return;
-    }
-
-    if (_photos.isEmpty) {
-      slSnack(context, 'At least 1 photo is mandatory for your service gig', icon: Icons.image_not_supported_outlined);
-      return;
-    }
 
     setState(() => _isSaving = true);
 
@@ -528,18 +501,13 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
             icon: Icons.title_rounded,
             hint: 'e.g. Emergency Pipe Leak & Burst Repair',
             textCapitalization: TextCapitalization.sentences,
-            validator: (v) {
-              if (v == null || v.trim().isEmpty) return 'Gig title is required';
-              if (v.trim().length < 10) return 'Title must be at least 10 characters';
-              if (v.trim().length > 80) return 'Title cannot exceed 80 characters';
-              return null;
-            },
+            validator: (v) => _titleError(v ?? ''),
           ),
           const SizedBox(height: 14),
           _buildProTipBanner(
             icon: Icons.lightbulb_outline_rounded,
             title: 'Pro Tip',
-            message: 'Specific titles (e.g. "Emergency Pipe Leak & Burst Repair") get 3× more client bookings.',
+            message: 'Name the exact job, like "Emergency Pipe Leak & Burst Repair", so clients know what they are booking.',
           ),
         ],
       ),
@@ -591,12 +559,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                       hint: '95',
                       keyboardType: TextInputType.number,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Required';
-                        final numVal = int.tryParse(v.trim());
-                        if (numVal == null || numVal <= 0) return 'Must be > \$0';
-                        return null;
-                      },
+                      validator: (v) => _priceError(v ?? ''),
                     ),
                   ],
                 ),
@@ -765,12 +728,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
             controller: _descCtl,
             hint: 'Describe what you deliver in this service, labor included, materials, guarantees…',
             maxLines: 4,
-            validator: (v) {
-              if (v == null || v.trim().isEmpty) return 'Description is required';
-              if (v.trim().length < 20) return 'Must be at least 20 characters';
-              if (v.trim().length > 500) return 'Cannot exceed 500 characters';
-              return null;
-            },
+            validator: (v) => _descError(v ?? ''),
           ),
           const SizedBox(height: 16),
           Row(
@@ -1143,6 +1101,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
             Expanded(
               child: Form(
                 key: _formKey,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
                   children: [

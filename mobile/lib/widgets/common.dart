@@ -57,36 +57,77 @@ String formatUserFriendlyError(
   return msg;
 }
 
-/// Lightweight confirmation snackbar used for actions that have no dedicated
-/// screen yet (copy, upload, mark-read, etc.).
+/// Icons that mark a snack as a problem (coral accent, stays a little longer)
+/// instead of a confirmation (green accent). Keyed by icon so the many existing
+/// call sites pick the right tone without changing.
+final _problemIcons = <IconData>{
+  Icons.error_outline,
+  Icons.info_outline,
+  Icons.warning_amber_rounded,
+  Icons.image_not_supported_outlined,
+};
+
+/// Flash message: a dark card with a tone-coloured edge and icon chip. Floats
+/// above the bottom nav bar; swipe to dismiss.
 void slSnack(
   BuildContext context,
   String message, {
   IconData icon = Icons.check_circle_outline,
 }) {
   final cleanMessage = formatUserFriendlyError(message);
+  final problem = _problemIcons.contains(icon);
+  final tone = problem ? SL.red : SL.greenDot;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: SL.navy,
-        duration: const Duration(seconds: 3),
-        content: Row(
-          children: [
-            Icon(icon, size: 18, color: SL.tealLight),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                cleanMessage,
-                style: SL.manrope(
-                  13,
-                  weight: FontWeight.w600,
-                  color: Colors.white,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        padding: EdgeInsets.zero,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+        duration: Duration(seconds: problem ? 4 : 3),
+        content: Container(
+          decoration: BoxDecoration(
+            color: SL.navy,
+            borderRadius: BorderRadius.circular(SL.rBtn),
+            boxShadow: const [
+              BoxShadow(color: Color(0x33082C34), blurRadius: 20, offset: Offset(0, 8)),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(width: 4, color: tone),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 0, 12),
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: tone.withValues(alpha: .18),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, size: 18, color: tone),
+                  ),
                 ),
-              ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        cleanMessage,
+                        style: SL.manrope(13.5, weight: FontWeight.w700, color: Colors.white, height: 1.35),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

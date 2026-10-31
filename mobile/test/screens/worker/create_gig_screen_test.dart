@@ -175,7 +175,7 @@ void main() {
 
     // Should stay on Step 1 and show snackbar
     expect(find.text('Step 1 of 4 · Category & Title'), findsOneWidget);
-    expect(find.text('Gig title is required'), findsOneWidget);
+    expect(find.text('Add a title so clients know what you offer'), findsWidgets);
   });
 
   testWidgets('saving edits to an existing gig calls the real GigService instead of mock data', (tester) async {

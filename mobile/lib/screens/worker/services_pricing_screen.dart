@@ -296,14 +296,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
 
   // --- STOREFRONT GIG CARD (MATCHING DESIGN 1A PHONE A1) ---
   Widget _buildStorefrontGigCard(ServiceGig gig, int index, List<Booking> allBookings) {
-    final gigBookingsCount = allBookings
-        .where((b) =>
-            b.service.toLowerCase().contains(gig.category.toLowerCase()) ||
-            b.service.toLowerCase().contains(gig.title.toLowerCase()) ||
-            b.description.toLowerCase().contains(gig.category.toLowerCase()) ||
-            b.description.toLowerCase().contains(gig.title.toLowerCase()) ||
-            allBookings.length == 1)
-        .length;
+    final gigBookingsCount = allBookings.where((b) => b.gigId == gig.id).length;
 
     final isPaused = !gig.isActive;
 
@@ -422,7 +415,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                 const Icon(Icons.calendar_today_outlined, size: 11, color: SL.muted),
                 const SizedBox(width: 5),
                 Text(
-                  '$gigBookingsCount bookings',
+                  '$gigBookingsCount ${gigBookingsCount == 1 ? 'booking' : 'bookings'}',
                   style: SL.manrope(11, weight: FontWeight.w700, color: SL.muted),
                 ),
                 const SizedBox(width: 10),
