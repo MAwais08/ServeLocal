@@ -25,6 +25,7 @@ class SLTextField extends StatefulWidget {
     this.fill = Colors.white,
     this.autofocus = false,
     this.prefixText,
+    this.prefix,
     this.textCapitalization = TextCapitalization.none,
     this.onSubmitted,
     this.hasError = false,
@@ -46,6 +47,8 @@ class SLTextField extends StatefulWidget {
   final Color fill;
   final bool autofocus;
   final String? prefixText;
+  /// Replaces [icon] as the leading widget (e.g. the country-code picker).
+  final Widget? prefix;
   final TextCapitalization textCapitalization;
   final ValueChanged<String>? onSubmitted;
   final bool hasError;
@@ -166,7 +169,9 @@ class _SLTextFieldState extends State<SLTextField> {
           hintStyle: SL.manrope(14, color: SL.hint),
           prefixText: widget.prefixText,
           prefixStyle: SL.manrope(14, weight: FontWeight.w800, color: _hasFocus ? SL.tealDark : SL.label),
-          prefixIcon: widget.icon == null
+          prefixIcon: widget.prefix != null
+              ? Padding(padding: const EdgeInsets.only(left: 6), child: widget.prefix)
+              : widget.icon == null
               ? null
               : AnimatedPadding(
                   duration: const Duration(milliseconds: 180),
@@ -180,7 +185,7 @@ class _SLTextFieldState extends State<SLTextField> {
           prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
           suffixIcon: _buildSuffix(),
           suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
-          contentPadding: EdgeInsets.fromLTRB(widget.icon == null ? 14 : 0, 14, 14, 14),
+          contentPadding: EdgeInsets.fromLTRB(widget.icon == null && widget.prefix == null ? 14 : 0, 14, 14, 14),
           enabledBorder: widget.hasError ? _border(SL.red, 1.4) : _border(SL.border, 1.2),
           focusedBorder: widget.hasError ? _border(SL.red, 1.8) : _border(SL.teal, 1.8),
           errorBorder: _border(SL.red, 1.2),

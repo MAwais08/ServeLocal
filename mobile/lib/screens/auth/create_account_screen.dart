@@ -188,24 +188,17 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                             validator: Validators.email,
                           ),
                           const SizedBox(height: 15),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const SLFieldLabel('Phone Number'),
-                              CountryCodeChip(
-                                country: _country,
-                                onTap: () async {
+                          const SLFieldLabel('Phone Number'),
+                          SLTextField(
+                            controller: _phone,
+                            prefix: CountryCodeChip(
+                              country: _country,
+                              onTap: () async {
                                   final picked = await pickCountryCode(context, _country);
                                   if (picked != null) setState(() => _country = picked);
                                 },
-                              ),
-                            ],
-                          ),
-                          SLTextField(
-                            controller: _phone,
-                            icon: Icons.phone_iphone_rounded,
+                            ),
                             hint: '5551234567',
-                            prefixText: '${_country.dialCode}  ',
                             keyboardType: TextInputType.phone,
                             textInputAction: TextInputAction.next,
                             inputFormatters: [

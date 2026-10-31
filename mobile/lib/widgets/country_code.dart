@@ -18,12 +18,16 @@ class CountryCode {
   final String label;
   final int digitLength;
 
+  /// Flag emoji built from the ISO code's regional-indicator letters.
+  String get flag => String.fromCharCodes(iso.codeUnits.map((c) => 0x1F1E6 + c - 0x41));
+
   static const us = CountryCode(dialCode: '+1', iso: 'US', label: 'United States', digitLength: 10);
   static const pk = CountryCode(dialCode: '+92', iso: 'PK', label: 'Pakistan', digitLength: 10);
   static const all = [us, pk];
 }
 
-/// Small tappable "US +1 ▾" chip — opens [pickCountryCode].
+/// Tappable "🇺🇸 +1 ▾" selector for the left of a phone field (SLTextField.prefix);
+/// the caller opens [pickCountryCode] from [onTap].
 class CountryCodeChip extends StatelessWidget {
   const CountryCodeChip({super.key, required this.country, required this.onTap});
   final CountryCode country;
@@ -37,10 +41,14 @@ class CountryCodeChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('${country.iso} ${country.dialCode}',
-              style: SL.manrope(12, weight: FontWeight.w800, color: SL.teal)),
-          const SizedBox(width: 2),
-          const Icon(Icons.expand_more_rounded, size: 16, color: SL.teal),
+          const SizedBox(width: 8),
+          Text(country.flag, style: const TextStyle(fontSize: 18)),
+          const SizedBox(width: 6),
+          Text(country.dialCode, style: SL.manrope(14, weight: FontWeight.w800, color: SL.ink)),
+          const Icon(Icons.expand_more_rounded, size: 18, color: SL.hint),
+          const SizedBox(width: 6),
+          Container(width: 1, height: 22, color: SL.border),
+          const SizedBox(width: 10),
         ],
       ),
     );
