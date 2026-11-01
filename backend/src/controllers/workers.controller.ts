@@ -431,7 +431,7 @@ export async function getEarnings(req: AuthenticatedRequest, res: Response): Pro
   const rows: EarningRow[] = bookings.map((b) => ({
     amount: Number(b.finalAmount),
     when: b.updatedAt,
-    title: `${b.gig?.title ?? b.description} · ${b.client.fullName}`,
+    title: `${b.gig?.title ?? (b.issueType || b.description)} · ${b.client.fullName}`,
   }));
 
   const now = new Date();
