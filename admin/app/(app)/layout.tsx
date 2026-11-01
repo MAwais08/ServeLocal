@@ -67,7 +67,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </nav>
         <div className="rounded-xl bg-white/5 p-3 text-xs">
           <div className="truncate font-semibold">{me?.email ?? '…'}</div>
-          <div className="text-white/50">{me?.role === 'SUPER_ADMIN' ? 'Super admin' : 'Moderator'}</div>
+          <div className="text-white/50">{me ? (me.role === 'SUPER_ADMIN' ? 'Super admin' : 'Moderator') : ' '}</div>
           <button onClick={signOut} className="mt-2 text-teal-200 underline">
             Sign out
           </button>
