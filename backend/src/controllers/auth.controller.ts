@@ -78,7 +78,7 @@ export async function signup(req: Request, res: Response): Promise<void> {
 
   try {
     if (targetRole === 'WORKER') {
-      let defaultCategory = await prisma.category.findFirst();
+      let defaultCategory = await prisma.category.findFirst({ where: { active: true }, orderBy: { sortOrder: 'asc' } });
       if (!defaultCategory) {
         defaultCategory = await prisma.category.create({
           data: { name: 'General Plumbing', group: 'Home Improvement', icon: 'plumbing', sortOrder: 1, active: true },
@@ -455,7 +455,7 @@ export async function googleAuth(req: Request, res: Response): Promise<void> {
       userRecord = { id: existingWorker.id, email: existingWorker.email, fullName: existingWorker.fullName, phone: existingWorker.phone, location: existingWorker.location, avatarUrl: existingWorker.avatarUrl, role: 'WORKER', verificationStatus: existingWorker.verificationStatus, trade: existingWorker.trade };
     } else {
       if (targetRole === 'WORKER') {
-        let defaultCategory = await prisma.category.findFirst();
+        let defaultCategory = await prisma.category.findFirst({ where: { active: true }, orderBy: { sortOrder: 'asc' } });
         if (!defaultCategory) {
           defaultCategory = await prisma.category.create({
             data: { name: 'General Service', group: 'General', icon: 'work', sortOrder: 1, active: true },
@@ -618,7 +618,7 @@ export async function completeProfile(req: Request, res: Response): Promise<void
 
   try {
     if (role === 'WORKER') {
-      let defaultCategory = await prisma.category.findFirst();
+      let defaultCategory = await prisma.category.findFirst({ where: { active: true }, orderBy: { sortOrder: 'asc' } });
       if (!defaultCategory) {
         defaultCategory = await prisma.category.create({
           data: { name: 'General Service', group: 'General', icon: 'work', sortOrder: 1, active: true },
