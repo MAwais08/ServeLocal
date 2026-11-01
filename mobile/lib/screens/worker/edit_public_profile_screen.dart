@@ -42,14 +42,20 @@ class _EditPublicProfileScreenState extends State<EditPublicProfileScreen> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final session = context.read<SessionState>();
-    session.updateProfile(name: _name.text.trim(), email: session.user?.email ?? '');
-    context
-        .read<WorkerProfileController>()
-        .update(headline: _headline.text.trim(), bio: _bio.text.trim());
+    final profile = context.read<WorkerProfileController>();
     FocusScope.of(context).unfocus();
+    try {
+      await session.updateProfile(name: _name.text.trim());
+    } catch (e) {
+      if (!mounted) return;
+      slSnack(context, 'Could not save your name: ${e.toString().replaceFirst(RegExp(r'^Exception:s*'), '')}', icon: Icons.error_outline);
+      return;
+    }
+    profile.update(headline: _headline.text.trim(), bio: _bio.text.trim());
+    if (!mounted) return;
     slSnack(context, 'Public profile updated');
     Navigator.maybePop(context);
   }

@@ -19,7 +19,7 @@ Signup + phone OTP, sign in/out, admin login + 2FA, worker approve/reject (email
 
 - [x] 1. Forgot password (2026-11-01: screen now shows the Firebase reset link instead of a code that was never sent; backend `devCode` gated on `enableDevShortcuts`. Not tested: opening the real email link, needs a real mailbox.)
 - [~] 2. Google Sign-In (2026-11-01: chooser, role picker, profile create, phone gate on restart and Sign out link done. Not tested: phone OTP completion (needs a free Firebase test number or a real number) and Google worker signup.)
-- [ ] 3. Change password, edit profile, avatar upload
+- [x] 3. Change password, edit profile, avatar upload (2026-11-01: edit profile and photo did not save to the server before; now they do, email/phone are read-only. Not tested: change password for a Google-only account (no password), worker headline/bio persistence -> item 16.)
 - [ ] 4. Delete account (`DELETE /users/me`)
 - [ ] 5. Preferences and role picker screens
 

@@ -376,6 +376,16 @@ class AuthService {
     });
   }
 
+  /// Saves the display name (`PATCH /users/me`). Errors propagate so the screen
+  /// can say the save failed instead of pretending it worked.
+  Future<void> updateName(String name) async {
+    final token = await _storage.getToken();
+    if (token != null && token.isNotEmpty) {
+      _api.setToken(token);
+    }
+    await _api.patch('/users/me', {'fullName': name.trim()});
+  }
+
   Future<String?> uploadAvatar(List<int> bytes) async {
     try {
       final token = await _storage.getToken();

@@ -172,12 +172,26 @@ class SessionState extends ChangeNotifier {
   }
 
   /// Edit the signed-in user's display name / email / phone (Account → Edit).
-  void updateProfile({required String name, required String email, String? phone}) {
+  /// Saves the display name on the server, then mirrors it locally. Email and
+  /// phone are not editable here: the email is the account identity and a new
+  /// phone has to be verified by OTP.
+  Future<void> updateProfile({required String name}) async {
+    final trimmed = name.trim();
+    await _auth.updateName(trimmed);
+    final u = _user;
+    if (u == null) return;
     _user = AppUser(
-      name: name.trim(),
-      email: email.trim(),
-      phone: (phone ?? _user?.phone ?? '').trim(),
-      role: _role,
+      id: u.id,
+      name: trimmed,
+      email: u.email,
+      phone: u.phone,
+      role: u.role,
+      location: u.location,
+      avatarUrl: u.avatarUrl,
+      verificationStatus: u.verificationStatus,
+      clientProfile: u.clientProfile,
+      workerProfile: u.workerProfile,
+      trade: u.trade,
     );
     notifyListeners();
   }
@@ -202,8 +216,28 @@ class SessionState extends ChangeNotifier {
 
   Uint8List? _avatarBytes;
   Uint8List? get avatarBytes => _avatarBytes;
-  void updateAvatar(Uint8List bytes) {
+  /// Uploads the photo, then shows it. Throws if the upload fails so the photo
+  /// is not displayed as saved when the server never got it.
+  Future<void> updateAvatar(Uint8List bytes) async {
+    final url = await _auth.uploadAvatar(bytes);
+    if (url == null) throw Exception('Could not upload the photo. Please try again.');
     _avatarBytes = bytes;
+    final u = _user;
+    if (u != null) {
+      _user = AppUser(
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        phone: u.phone,
+        role: u.role,
+        location: u.location,
+        avatarUrl: url,
+        verificationStatus: u.verificationStatus,
+        clientProfile: u.clientProfile,
+        workerProfile: u.workerProfile,
+        trade: u.trade,
+      );
+    }
     notifyListeners();
   }
 
