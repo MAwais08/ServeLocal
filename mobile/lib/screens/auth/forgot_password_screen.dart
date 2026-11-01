@@ -32,6 +32,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   int _step = 1; // 1: Email, 2: OTP Code, 3: New Password, 4: Success
   String _code = '';
   bool _busy = false;
+  // Firebase emails a reset link (no 6-digit code), so the code and new-password steps do not apply.
+  bool _linkSent = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
 
@@ -51,6 +53,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     try {
       final res = await AuthService().sendPasswordReset(_email.text.trim());
       if (!mounted) return;
+      if (res?['firebase'] == true) {
+        setState(() {
+          _busy = false;
+          _linkSent = true;
+          _step = 4;
+        });
+        return;
+      }
       setState(() {
         _busy = false;
         _step = 2;
@@ -118,8 +128,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         body: Column(
           children: [
             SLHeader(
-              title: _step == 4 ? 'Success!' : 'Reset password',
-              subtitle: _step == 4 ? 'Your account access has been restored' : 'Recover access to your ServLocal account',
+              title: _step == 4 ? (_linkSent ? 'Check your email' : 'Success!') : 'Reset password',
+              subtitle: _step == 4
+                  ? (_linkSent ? 'We sent you a reset link' : 'Your account access has been restored')
+                  : 'Recover access to your ServLocal account',
               radius: 28,
               bottom: _step < 4
                   ? Container(
@@ -225,7 +237,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             Text('Forgot your password?', style: SL.sora(20, spacing: -.4)),
             const SizedBox(height: 6),
             Text(
-              "Enter your email address and we'll send a\n6-digit verification code to your Gmail inbox.",
+              "Enter your email address and we'll send you a\nlink to reset your password.",
               textAlign: TextAlign.center,
               style: SL.manrope(13.5, color: SL.muted, height: 1.5),
             ),
@@ -243,7 +255,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               onSubmitted: (_) => _sendCode(),
             ),
             const SizedBox(height: 20),
-            SLPrimaryButton('Send Verification Code →', loading: _busy, onTap: _sendCode),
+            SLPrimaryButton('Send Reset Link →', loading: _busy, onTap: _sendCode),
           ],
         ),
       ),
@@ -485,16 +497,19 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             child: const Icon(Icons.check_circle_rounded, size: 50, color: SL.green),
           ),
           const SizedBox(height: 18),
-          Text('Password Reset Successful!', textAlign: TextAlign.center, style: SL.sora(20, spacing: -.4)),
+          Text(_linkSent ? 'Reset link sent' : 'Password Reset Successful!',
+              textAlign: TextAlign.center, style: SL.sora(20, spacing: -.4)),
           const SizedBox(height: 8),
           Text(
-            'Your password has been updated successfully. You can now sign in with your new credentials.',
+            _linkSent
+                ? 'Open the email we sent to ${_email.text.trim()} and tap the link to choose a new password. Then sign in. Check spam if you do not see it.'
+                : 'Your password has been updated successfully. You can now sign in with your new credentials.',
             textAlign: TextAlign.center,
             style: SL.manrope(13.5, color: SL.muted, height: 1.5),
           ),
           const SizedBox(height: 24),
           SLPrimaryButton(
-            'Sign In Now →',
+            _linkSent ? 'Back to Sign In' : 'Sign In Now →',
             onTap: () => Navigator.maybePop(context),
           ),
         ],
