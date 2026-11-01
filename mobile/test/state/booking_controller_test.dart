@@ -4,6 +4,12 @@ import 'package:servlocal/services/booking_service.dart';
 import 'package:servlocal/state/app_state.dart';
 import 'package:servlocal/theme.dart';
 
+class _FailingCompleteService extends BookingService {
+  @override
+  Future<Booking> completeBooking(String bookingId, double finalAmount) async =>
+      throw Exception('Cannot complete a booking with status PENDING');
+}
+
 class FakeBookingService extends BookingService {
   @override
   Future<Booking> completeBooking(String bookingId, double finalAmount) async {
@@ -452,7 +458,7 @@ void main() {
   });
 
   test('BookingController.workerComplete records worker fields and moves to awaitingClientReview', () async {
-    final controller = BookingController(initialBookings: []);
+    final controller = BookingController(bookingService: FakeBookingService(), initialBookings: []);
     final pro = Pro(id: 'w1', name: 'Pro', initials: 'P', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B');
     final booking = Booking(
       id: 'b-1',
@@ -473,6 +479,17 @@ void main() {
     expect(booking.workerRatingOfClient, 4);
     expect(booking.workerReviewNote, 'Great client');
     expect(booking.workerReviewed, isTrue);
+  });
+
+  test('BookingController.workerComplete throws and leaves the booking unchanged when the server rejects it', () async {
+    final controller = BookingController(bookingService: _FailingCompleteService(), initialBookings: []);
+    final pro = Pro(id: 'w1', name: 'Pro', initials: 'P', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B');
+    final booking = Booking(id: 'b-1', ref: 'BK-1', pro: pro, service: 'S', dateLabel: 'D', timeLabel: 'T', address: 'A', total: '100', status: BookingStatus.confirmed);
+
+    await expectLater(controller.workerComplete(booking, cashReceived: 100, rating: 5, note: ''), throwsException);
+
+    expect(booking.status, BookingStatus.confirmed);
+    expect(booking.workerReviewed, isFalse);
   });
 
   test('BookingController.completeAndReview moves an awaitingClientReview booking to past', () {

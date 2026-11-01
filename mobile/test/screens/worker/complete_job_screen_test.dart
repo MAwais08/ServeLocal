@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:servlocal/models/models.dart';
 import 'package:servlocal/screens/worker/complete_job_screen.dart';
+import 'package:servlocal/services/booking_service.dart';
 import 'package:servlocal/state/app_state.dart';
 import 'package:servlocal/theme.dart';
 
@@ -23,6 +24,17 @@ Pro _marcus() => const Pro(
       bio: '10+ years fixing pipes across the Bay Area.',
     );
 
+class _OkCompleteService extends BookingService {
+  @override
+  Future<Booking> completeBooking(String bookingId, double finalAmount) async =>
+      Booking.fromJson({'id': bookingId, 'status': 'COMPLETED'});
+
+  @override
+  Future<Map<String, dynamic>> submitWorkerReview(String bookingId,
+          {required int rating, List<String> tags = const [], String? comment}) async =>
+      {};
+}
+
 void main() {
   testWidgets('CompleteJobScreen renders correctly and submits worker review', (tester) async {
     tester.view.physicalSize = const Size(800, 1400);
@@ -30,7 +42,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
 
     final session = SessionState();
-    final bookingCtl = BookingController();
+    final bookingCtl = BookingController(bookingService: _OkCompleteService());
     final booking = Booking(
       id: 'bk-101',
       ref: '#SL-101',

@@ -1088,12 +1088,6 @@ class BookingController extends ChangeNotifier {
         _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
         _allBookings[idx].updatedAt = DateTime.now();
       }
-    } catch (_) {
-      final idx = _allBookings.indexWhere((b) => b.id == id);
-      if (idx != -1) {
-        _allBookings[idx].status = BookingStatus.past;
-        _allBookings[idx].updatedAt = DateTime.now();
-      }
     } finally {
       notifyListeners();
     }
