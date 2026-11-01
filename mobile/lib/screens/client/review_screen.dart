@@ -38,7 +38,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   Future<void> _submit() async {
     if (_stars == 0) {
-      slSnack(context, 'Please pick a star rating', icon: Icons.star_border_rounded);
+      slSnack(context, 'Please pick a star rating', icon: Icons.error_outline);
       return;
     }
     if (_submitting) return;

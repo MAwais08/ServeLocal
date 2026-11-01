@@ -81,7 +81,7 @@ class _CompleteJobScreenState extends State<CompleteJobScreen> {
       return;
     }
     if (_stars == 0) {
-      slSnack(context, 'Please rate your client', icon: Icons.star_border_rounded);
+      slSnack(context, 'Please rate your client', icon: Icons.error_outline);
       return;
     }
     if (_submitting) return;
