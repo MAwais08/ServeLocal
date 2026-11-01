@@ -58,6 +58,11 @@ void main() {
     expect(booking.description, 'Hi! I am available to help with this task');
   });
 
+  test('Pro.fromJson rounds avgRating to one decimal', () {
+    final pro = Pro.fromJson({'id': 'w1', 'avgRating': 3.6666666666666665, 'reviewCount': 3});
+    expect(pro.rating, '3.7');
+  });
+
   test('Booking.fromJson handles short ID safely without crash', () {
     final json = {'id': '123'};
     final booking = Booking.fromJson(json);

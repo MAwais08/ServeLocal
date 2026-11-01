@@ -74,7 +74,7 @@ class Pro {
     // screen must render a neutral "New" state at 0 rather than a made-up star
     // count. A plausible "4.8 ★" here is a lie told to a client choosing who
     // enters their home.
-    final ratingStr = ratingVal != null ? ratingVal.toString() : '0.0';
+    final ratingStr = ratingVal is num ? ratingVal.toStringAsFixed(1) : (ratingVal?.toString() ?? '0.0');
     final reviewCount = (json['reviewCount'] as num?)?.toInt() ?? 0;
     final hourlyRate = json['hourlyRate'] ?? json['visitFee'] ?? 75;
 
