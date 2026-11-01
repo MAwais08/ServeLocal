@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { OAuth2Client } from 'google-auth-library';
 import { prisma } from '../lib/prisma';
+import { env } from '../config/env';
 import { Prisma } from '@prisma/client';
 import { signToken } from '../utils/jwt';
 import { signupSchema, loginSchema } from '../validators/auth.validators';
@@ -320,7 +321,8 @@ export async function requestPasswordReset(req: Request, res: Response): Promise
   res.status(200).json({
     message: 'If that email exists, a reset code has been sent',
     codeSent: resultInfo?.sentEmail ?? false,
-    devCode: resultInfo?.sentEmail ? undefined : resultInfo?.code,
+    // Returning the code is a dev convenience only; in production it would let anyone reset any account.
+    devCode: env.enableDevShortcuts && !resultInfo?.sentEmail ? resultInfo?.code : undefined,
   });
 }
 
