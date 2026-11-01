@@ -6,6 +6,7 @@ import { forgetAccountStatus } from '../middleware/auth';
 import { AdminRequest as AuthenticatedRequest } from '../middleware/adminAuth';
 import { audit } from '../services/audit.service';
 import { notify } from '../services/notifications.service';
+import { sendVerificationDecisionEmail } from '../services/email.service';
 import { signedDocumentUrl } from '../services/cloudinary.service';
 
 export async function listWorkerVerifications(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -83,6 +84,7 @@ export async function approveWorkerVerification(req: AuthenticatedRequest, res: 
   });
   await audit(req.admin?.id, 'worker.approved', 'worker', userId);
   void notify(userId, { type: 'verification_approved', title: "You're verified", body: 'Your profile is approved. You can now take jobs.' });
+  void sendVerificationDecisionEmail(profile.email, profile.fullName, true);
 
   res.status(200).json(updated);
 }
@@ -107,6 +109,7 @@ export async function rejectWorkerVerification(req: AuthenticatedRequest, res: R
     title: 'Verification needs attention',
     body: reason || 'Your documents were not accepted. Please upload clearer copies.',
   });
+  void sendVerificationDecisionEmail(profile.email, profile.fullName, false, reason);
 
   res.status(200).json(updated);
 }
