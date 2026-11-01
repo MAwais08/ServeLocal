@@ -4,6 +4,15 @@ import 'package:servlocal/services/booking_service.dart';
 import 'package:servlocal/state/app_state.dart';
 import 'package:servlocal/theme.dart';
 
+class _StaleFetchService extends BookingService {
+  _StaleFetchService(this._stale);
+  final Booking _stale;
+  @override
+  Future<Map<String, dynamic>> submitReview(String bookingId, {required int rating, List<String> tags = const [], String? comment}) async => {};
+  @override
+  Future<List<Booking>> fetchBookings() async => [_stale];
+}
+
 class _FailingCompleteService extends BookingService {
   @override
   Future<Booking> completeBooking(String bookingId, double finalAmount) async =>
@@ -479,6 +488,17 @@ void main() {
     expect(booking.workerRatingOfClient, 4);
     expect(booking.workerReviewNote, 'Great client');
     expect(booking.workerReviewed, isTrue);
+  });
+
+  test('BookingController keeps a submitted review when a refetch returns the pre-review booking', () async {
+    final pro = Pro(id: 'w1', name: 'Pro', initials: 'P', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B');
+    Booking make() => Booking(id: 'b-1', ref: 'BK-1', pro: pro, service: 'S', dateLabel: 'D', timeLabel: 'T', address: 'A', total: '100', status: BookingStatus.past);
+    final controller = BookingController(bookingService: _StaleFetchService(make()), initialBookings: [make()]);
+
+    await controller.submitClientReview(controller.past.first, rating: 4);
+    await controller.loadBookings();
+
+    expect(controller.past.first.reviewed, isTrue);
   });
 
   test('BookingController.workerComplete throws and leaves the booking unchanged when the server rejects it', () async {

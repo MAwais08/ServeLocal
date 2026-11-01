@@ -701,6 +701,10 @@ class BookingController extends ChangeNotifier {
   }
 
   final Set<String> _bookedQuoteIds = {};
+  // Reviews this device has submitted. A bookings refetch that races the review
+  // request returns the pre-review state; these ids keep the card from flipping
+  // back to "Leave Review".
+  final Set<String> _reviewedBookingIds = {};
   bool isQuoteBooked(String quoteId) {
     if (quoteId.isEmpty) return false;
     return _bookedQuoteIds.contains(quoteId) ||
@@ -751,6 +755,9 @@ class BookingController extends ChangeNotifier {
           .where((b) => b.id.isNotEmpty && !fetchedIds.contains(b.id))
           .toList();
       _allBookings = [...localOnly, ...fetched];
+      for (final b in _allBookings) {
+        if (_reviewedBookingIds.contains(b.id)) b.reviewed = true;
+      }
 
       hasLoadedBookings = true;
     } catch (e) {
@@ -767,6 +774,7 @@ class BookingController extends ChangeNotifier {
 
   void reset() {
     _allBookings = [];
+    _reviewedBookingIds.clear();
     hasLoadedBookings = false;
     isLoading = false;
     errorMessage = null;
@@ -1334,6 +1342,10 @@ class BookingController extends ChangeNotifier {
     if (b.id.isNotEmpty) {
       try {
         await _bookingService.submitReview(b.id, rating: rating, tags: tags, comment: comment);
+        _reviewedBookingIds.add(b.id);
+        for (final item in _allBookings) {
+          if (item.id == b.id) item.reviewed = true;
+        }
         notifyListeners();
       } catch (e) {
         b.reviewed = prevReviewed;
