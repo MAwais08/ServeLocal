@@ -40,6 +40,13 @@ class _ConfirmPhoneScreenState extends State<ConfirmPhoneScreen> {
     Navigator.pushNamed(context, Routes.verifyPhone);
   }
 
+  // The only way out of this step for someone who does not want to give a number.
+  Future<void> _signOut() async {
+    context.read<SignupController>().isCompletingSocialProfile = false;
+    await context.read<SessionState>().signOut();
+    if (mounted) Navigator.pushNamedAndRemoveUntil(context, Routes.splash, (route) => false);
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -81,6 +88,13 @@ class _ConfirmPhoneScreenState extends State<ConfirmPhoneScreen> {
                     ),
                     const SizedBox(height: 22),
                     SLPrimaryButton('Continue', onTap: _continue),
+                    const SizedBox(height: 16),
+                    Center(
+                      child: GestureDetector(
+                        onTap: _signOut,
+                        child: Text('Sign out', style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.teal)),
+                      ),
+                    ),
                   ],
                 ),
               ),

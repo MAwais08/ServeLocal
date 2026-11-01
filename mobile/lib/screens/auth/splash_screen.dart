@@ -28,6 +28,12 @@ class _SplashScreenState extends State<SplashScreen> {
     final restored = await session.tryRestoreSession();
     if (!mounted) return;
     if (restored) {
+      // A Google user who closed the app on the phone step has a profile but no number yet.
+      if (session.user?.phone.trim().isEmpty ?? true) {
+        context.read<SignupController>().isCompletingSocialProfile = true;
+        Navigator.pushReplacementNamed(context, Routes.confirmPhone);
+        return;
+      }
       Navigator.pushReplacementNamed(
         context,
         session.isPro ? Routes.workerDashboard : Routes.home,
