@@ -1,0 +1,66 @@
+# QA remaining checklist (staging, Railway)
+
+Created 2026-11-01. Work one item at a time: test on the phone or admin panel, fix what breaks, add a regression test where logic changed, tick the box, commit and push on request.
+
+Test accounts: `qa.client.1031@servlocal.test` and `qa.worker.1031@servlocal.test` (shared test password, ask the owner). Admin: `admin@servlocal.com` (TOTP from the admin row). Workflow notes are in `CLAUDE.md` (backend gotchas, `flutter run` against Railway, `validSlot()`).
+
+## Already verified (do not repeat)
+
+Signup + phone OTP, sign in/out, admin login + 2FA, worker approve/reject (email + push), booking book/accept/complete/cash/review, earnings, gig create/edit/validation, job post -> offer -> accept -> booking -> complete -> review, DB notifications.
+
+## Recommended order (highest real-user risk first)
+
+- [ ] 14. Worker subscription: Stripe checkout, portal, cancel, invoices (only `mock-trial` tested). Stripe work stays last per roadmap, but test the non-Stripe states earlier.
+- [ ] 6. Chat: send text, send image, unread count, mark read
+- [ ] 10. Cancel booking, reschedule (worker proposes new time, client accepts/declines)
+- [ ] 5. Forgot password (reset code + email) and role picker / preferences screens
+
+## Auth and account
+
+- [x] 1. Forgot password (2026-11-01: screen now shows the Firebase reset link instead of a code that was never sent; backend `devCode` gated on `enableDevShortcuts`. Not tested: opening the real email link, needs a real mailbox.)
+- [ ] 2. Google Sign-In
+- [ ] 3. Change password, edit profile, avatar upload
+- [ ] 4. Delete account (`DELETE /users/me`)
+- [ ] 5. Preferences and role picker screens
+
+## Client
+
+- [ ] 6. Chat: text, image
+- [ ] 7. Favourites: add and remove
+- [ ] 8. Saved addresses: add, edit, set default, delete
+- [ ] 9. Notifications screen: mark read, read-all, clear
+- [ ] 10. Cancel booking, reschedule
+- [ ] 11. Disputes / support report
+- [ ] 12. Settings toggles, language, currency, dark mode
+- [ ] 13. Explore filters and search
+
+## Worker
+
+- [ ] 14. Subscription (see above)
+- [ ] 15. Calendar: blocked dates, vacation mode, working hours edit
+- [ ] 16. Edit public profile; re-upload ID/insurance after a rejection
+- [ ] 17. Decline booking; "Suggest another time"
+- [ ] 18. Start Job (`IN_PROGRESS`)
+- [ ] 19. Own gigs: pause, activate, delete
+
+## Admin
+
+- [ ] 20. Suspend/unsuspend user; category add, edit, hide
+- [ ] 21. Resolve a dispute; team/invite
+- [ ] 22. Layout at mobile width
+
+## Cross-cutting
+
+- [ ] 23. Push with the app closed (tap opens the right screen)
+- [ ] 24. iOS: register the iOS app in Firebase (`firebase_options.dart` iOS block is fabricated)
+- [ ] 25. Dark mode on every screen
+- [ ] 26. Firebase migration of existing accounts (`backend/scripts/firebase-user-migration.ts`)
+
+## Config and housekeeping
+
+- [ ] Railway env: confirm `SMTP_HOST/PORT/USER/PASS` and `FIREBASE_SERVICE_ACCOUNT_KEY` are set
+- [ ] Rotate the shared staging passwords and DB URLs before production
+- [ ] Separate test database so `npm test` stops writing into staging
+- [ ] Play Store (Phase 8, skipped for now): upload keystore, remove `usesCleartextTraffic`, privacy/legal
+- [ ] Small bugs: Urdu `serviceArea` on old worker rows, blank "·" under Date & Time on the Review screen, review the "Hired Pro" label wording
+- [ ] Stripe end-to-end (last, as agreed)
