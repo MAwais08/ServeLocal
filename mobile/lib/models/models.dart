@@ -450,7 +450,10 @@ class Booking {
         bio: '',
         phone: workerObj?['phone'] as String?,
       ),
-      service: json['description'] as String? ?? 'Local Service',
+      // issueType is the booking's title; description is the longer body shown below it.
+      service: (json['issueType'] as String?)?.trim().isNotEmpty == true
+          ? json['issueType'] as String
+          : (json['description'] as String? ?? 'Local Service'),
       dateLabel: dateStr,
       timeLabel: timeStr,
       address: json['address'] as String? ?? '',

@@ -48,6 +48,16 @@ void main() {
     expect(booking.total, r'$75');
   });
 
+  test('Booking.service is the issueType title, not the description body', () {
+    final booking = Booking.fromJson({
+      'id': 'b1',
+      'issueType': 'Bathroom tap dripping',
+      'description': 'Hi! I am available to help with this task',
+    });
+    expect(booking.service, 'Bathroom tap dripping');
+    expect(booking.description, 'Hi! I am available to help with this task');
+  });
+
   test('Booking.fromJson handles short ID safely without crash', () {
     final json = {'id': '123'};
     final booking = Booking.fromJson(json);
