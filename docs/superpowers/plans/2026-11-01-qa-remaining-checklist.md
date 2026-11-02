@@ -21,7 +21,7 @@ Signup + phone OTP, sign in/out, admin login + 2FA, worker approve/reject (email
 - [~] 2. Google Sign-In (2026-11-01: chooser, role picker, profile create, phone gate on restart and Sign out link done. Not tested: phone OTP completion (needs a free Firebase test number or a real number) and Google worker signup.)
 - [x] 3. Change password, edit profile, avatar upload (2026-11-01: edit profile and photo did not save to the server before; now they do, email/phone are read-only. Not tested: change password for a Google-only account (no password), worker headline/bio persistence -> item 16.)
 - [x] 4. Delete account (2026-11-02, staging: client delete via app UI verified. Not tested: worker delete (documents, Stripe, Firebase), Firebase user removal (throwaway had no Firebase identity), profile photo stays in Cloudinary.)
-- [~] 5. Preferences and role picker screens (2026-11-02: role picker verified on the phone during Google signup. Preferences screen reviewed in code only, it is reachable just after the phone OTP: photo-upload failure is now reported; client category picks are still never saved or used, product decision pending. Not run on the phone: needs a third Firebase test number.)
+- [~] 5. Preferences and role picker screens (2026-11-02: role picker verified on the phone during Google signup. Preferences screen reviewed in code only, it is reachable just after the phone OTP: photo-upload failure is now reported; the dead client category card was removed (decision 2026-11-02). Not run on the phone: needs a third Firebase test number.)
 
 ## Client
 

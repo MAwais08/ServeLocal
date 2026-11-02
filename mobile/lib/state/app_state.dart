@@ -616,13 +616,6 @@ class SignupController extends ChangeNotifier {
   bool isCompletingSocialProfile = false;
   UserRole? role;
 
-  void toggleCategory(String label) {
-    draft.categories.contains(label) ? draft.categories.remove(label) : draft.categories.add(label);
-    notifyListeners();
-  }
-
-  bool hasCategory(String label) => draft.categories.contains(label);
-
   /// Creates the Client/Worker profile for the Firebase user who just verified
   /// their phone and email/password.
   Future<AppUser> submit(UserRole role) => _auth.completeProfile(

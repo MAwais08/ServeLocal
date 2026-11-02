@@ -21,15 +21,6 @@ class PreferencesScreen extends StatefulWidget {
 }
 
 class _PreferencesScreenState extends State<PreferencesScreen> {
-  static const _cats = [
-    (Icons.plumbing_outlined, 'Plumbing'),
-    (Icons.bolt_outlined, 'Electrical'),
-    (Icons.cleaning_services_outlined, 'Cleaning'),
-    (Icons.grass_outlined, 'Lawn Care'),
-    (Icons.handyman_outlined, 'Carpentry'),
-    (Icons.ac_unit_outlined, 'AC Repair'),
-  ];
-
   bool _busy = false;
 
   // AuthService.uploadAvatar swallows errors and returns null; say so instead of landing on Home as if it worked.
@@ -209,111 +200,6 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
                         Text(
                           'Builds instant trust with top pros',
                           style: SL.manrope(12, color: SL.hint),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  // Category Grid Selection Card
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x0C082C34),
-                          blurRadius: 16,
-                          offset: Offset(0, 4),
-                          spreadRadius: -2,
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('What do you need help with?', style: SL.sora(15, spacing: -.2)),
-                        const SizedBox(height: 4),
-                        Text('Select categories to see relevant local pros',
-                            style: SL.manrope(12, color: SL.muted)),
-                        const SizedBox(height: 14),
-                        GridView.count(
-                          crossAxisCount: 3,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
-                          childAspectRatio: 1.25,
-                          children: [
-                            for (final (icon, label) in _cats)
-                              GestureDetector(
-                                onTap: () => signup.toggleCategory(label),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 160),
-                                  decoration: BoxDecoration(
-                                    color: signup.hasCategory(label)
-                                        ? const Color(0xFFF0FDFD)
-                                        : Colors.white,
-                                    border: Border.all(
-                                      color: signup.hasCategory(label) ? SL.teal : SL.border,
-                                      width: signup.hasCategory(label) ? 1.8 : 1.2,
-                                    ),
-                                    borderRadius: BorderRadius.circular(16),
-                                    boxShadow: signup.hasCategory(label)
-                                        ? const [
-                                            BoxShadow(
-                                              color: Color(0x200097A7),
-                                              blurRadius: 8,
-                                              offset: Offset(0, 3),
-                                            ),
-                                          ]
-                                        : null,
-                                  ),
-                                  child: Stack(
-                                    children: [
-                                      Center(
-                                        child: Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Icon(
-                                              icon,
-                                              size: 22,
-                                              color: signup.hasCategory(label) ? SL.teal : SL.hint,
-                                            ),
-                                            const SizedBox(height: 6),
-                                            Text(
-                                              label,
-                                              style: SL.manrope(11,
-                                                  weight: signup.hasCategory(label)
-                                                      ? FontWeight.w800
-                                                      : FontWeight.w600,
-                                                  color: signup.hasCategory(label)
-                                                      ? SL.tealDark
-                                                      : SL.label),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      if (signup.hasCategory(label))
-                                        Positioned(
-                                          top: 6,
-                                          right: 6,
-                                          child: Container(
-                                            width: 16,
-                                            height: 16,
-                                            decoration: const BoxDecoration(
-                                              color: SL.teal,
-                                              shape: BoxShape.circle,
-                                            ),
-                                            child: const Icon(Icons.check_rounded,
-                                                size: 11, color: Colors.white),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                          ],
                         ),
                       ],
                     ),
