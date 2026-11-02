@@ -22,7 +22,11 @@ Worker Service Gigs and client direct-booking are both wired end-to-end to the b
 
 `admin/` exists (Next.js ops panel: login + 2FA, dashboard, verify, users, categories, disputes, revenue, settings). `website/` does not exist yet — check before referencing paths inside it.
 
-## Deployment (staging on Railway, since 2026-10)
+## Deployment (Railway, two environments)
+
+**Two Railway environments, one project (set up 2026-11-01):** `staging` serves `https://servelocal-staging.up.railway.app` with its own Postgres and tracks the `Develop` branch; `production` serves `https://servelocal-production-397.up.railway.app` with its own Postgres and tracks `main`. Workflow: push to `Develop` to deploy staging, test there, then merge `Develop` into `main` to deploy production. All QA and test accounts belong on **staging only**; the `production` host name is not treated as a test environment. A fresh environment DB starts empty: run `npx ts-node prisma/seed.ts` (12 categories) and `npx ts-node scripts/create-admin.ts <email> <pw 12+> SUPER_ADMIN` from `backend/` with `backend/.env` pointing at that DB. Both environments share one Firebase project (`servlocal-85256`), so test users created through the app exist in Firebase for both. Local `backend/.env` and `admin/.env.local` currently point at **staging**.
+
+## Deployment details (applies to both)
 
 The backend runs on Railway with Railway Postgres; **Neon is no longer used** (older lines below that say Neon mean "the shared Postgres"). `railway.json` runs `npm start` → `prisma migrate deploy && node dist/server.js` (`backend/package.json`). The Prisma datasource needs **both** `DATABASE_URL` and `DIRECT_URL` set (Railway: reference `${{Postgres.DATABASE_PRIVATE_URL}}` for both); a missing `DIRECT_URL` crash-loops the deploy. `postgres.railway.internal` only resolves inside Railway — locally use the public proxy URL in `backend/.env`. Pushing to `main` redeploys. Production API base for the mobile release build is `ApiClient.liveApiUrl` in `mobile/lib/services/api_client.dart`.
 
