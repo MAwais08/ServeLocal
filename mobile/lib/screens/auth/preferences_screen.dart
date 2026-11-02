@@ -32,15 +32,23 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
 
   bool _busy = false;
 
+  // AuthService.uploadAvatar swallows errors and returns null; say so instead of landing on Home as if it worked.
+  Future<void> _uploadPhoto(SignupController signup) async {
+    final bytes = signup.draft.avatarBytes;
+    if (bytes == null) return;
+    final url = await AuthService().uploadAvatar(bytes);
+    if (url == null && mounted) {
+      slSnack(context, "Couldn't upload your photo. You can add it later from Edit profile.", icon: Icons.error_outline);
+    }
+  }
+
   Future<void> _finish() async {
     final signup = context.read<SignupController>();
     final session = context.read<SessionState>();
     setState(() => _busy = true);
     try {
       if (signup.isCompletingSocialProfile || session.isSignedIn) {
-        if (signup.draft.avatarBytes != null) {
-          await AuthService().uploadAvatar(signup.draft.avatarBytes!);
-        }
+        await _uploadPhoto(signup);
         if (signup.draft.location.trim().isNotEmpty) {
           await session.updateLocation(signup.draft.location.trim());
         }
@@ -52,9 +60,7 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
         final user = await signup.submit(session.role);
         if (!mounted) return;
         session.adopt(user);
-        if (signup.draft.avatarBytes != null) {
-          await AuthService().uploadAvatar(signup.draft.avatarBytes!);
-        }
+        await _uploadPhoto(signup);
         if (signup.draft.location.trim().isNotEmpty) {
           await session.updateLocation(signup.draft.location.trim());
         }
