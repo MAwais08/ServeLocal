@@ -188,7 +188,77 @@ class _FailingRescheduleBookingService extends BookingService {
   }
 }
 
+class _RefusingAcceptDeclineService extends BookingService {
+  @override
+  Future<Booking> acceptBooking(String bookingId) async => throw Exception('Booking is no longer pending');
+  @override
+  Future<Booking> declineBooking(String bookingId) async => throw Exception('Booking is no longer pending');
+}
+
+class _CapturingRescheduleService extends BookingService {
+  String? sentIso;
+  @override
+  Future<Booking> proposeReschedule(String bookingId, String proposedAtIso) async {
+    sentIso = proposedAtIso;
+    throw Exception('stop here');
+  }
+}
+
 void main() {
+  test('a reschedule proposal is sent on the worker clock, not the phone clock', () async {
+    final booking = Booking(
+      id: '7d5c1b0e-2222-4222-8333-444455556666',
+      ref: 'BK-89',
+      pro: Pro(
+        id: 'w1', name: 'Marcus Johnson', initials: 'MJ', gradient: SL.avatarTeal,
+        trade: 'Plumber', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B',
+      ),
+      service: 'Leak',
+      dateLabel: '11/25/2026',
+      timeLabel: '11:00 AM CT',
+      address: 'A',
+      total: '100',
+      status: BookingStatus.pending,
+      zoneOffsetMinutes: -360, // US Central, CST
+    );
+    final service = _CapturingRescheduleService();
+    final controller = BookingController(bookingService: service, initialBookings: [booking]);
+
+    // 1:00 PM on the worker's wall clock is 19:00 UTC, whatever zone the phone is in.
+    await controller.propose(booking, DateTime(2026, 11, 4, 13, 0));
+
+    expect(service.sentIso, '2026-11-04T19:00:00.000Z');
+  });
+
+  for (final action in ['accept', 'decline']) {
+    test('a worker $action the server refuses reverts to pending and reports the error', () async {
+      final booking = Booking(
+        id: '7d5c1b0e-1111-4222-8333-444455556666',
+        ref: 'BK-88',
+        pro: Pro(
+          id: 'w1', name: 'Marcus Johnson', initials: 'MJ', gradient: SL.avatarTeal,
+          trade: 'Plumber', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B',
+        ),
+        service: 'Leak',
+        dateLabel: 'Sat, Aug 15',
+        timeLabel: '1:00 PM',
+        address: 'A',
+        total: '100',
+        status: BookingStatus.pending,
+      );
+      final controller = BookingController(
+        bookingService: _RefusingAcceptDeclineService(),
+        initialBookings: [booking],
+      );
+
+      final ok = action == 'accept' ? await controller.accept(booking) : await controller.decline(booking);
+
+      expect(ok, isFalse);
+      expect(booking.status, BookingStatus.pending);
+      expect(controller.errorMessage, 'Booking is no longer pending');
+    });
+  }
+
   test('a rejected reschedule proposal rolls the booking back and records the error', () async {
     final booking = Booking(
       id: 'b-77',

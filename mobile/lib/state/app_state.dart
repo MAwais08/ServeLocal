@@ -1077,18 +1077,19 @@ class BookingController extends ChangeNotifier {
     }
   }
 
-  Future<void> acceptBooking(String id) async {
+  /// Returns false (and sets [errorMessage]) when the server refused; the
+  /// caller then restores the booking's previous status.
+  Future<bool> acceptBooking(String id) async {
     try {
       final updated = await _bookingService.acceptBooking(id);
       final idx = _allBookings.indexWhere((b) => (b.id.isNotEmpty && b.id == id));
       if (idx != -1) {
         _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
       }
-    } catch (_) {
-      final idx = _allBookings.indexWhere((b) => (b.id.isNotEmpty && b.id == id));
-      if (idx != -1) {
-        _allBookings[idx].status = BookingStatus.confirmed;
-      }
+      return true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      return false;
     } finally {
       _acceptingBookingIds.remove(id);
       final match = _allBookings.where((item) => item.id == id);
@@ -1099,18 +1100,18 @@ class BookingController extends ChangeNotifier {
     }
   }
 
-  Future<void> declineBooking(String id) async {
+  /// Returns false (and sets [errorMessage]) when the server refused.
+  Future<bool> declineBooking(String id) async {
     try {
       final updated = await _bookingService.declineBooking(id);
       final idx = _allBookings.indexWhere((b) => b.id == id);
       if (idx != -1) {
         _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
       }
-    } catch (_) {
-      final idx = _allBookings.indexWhere((b) => b.id == id);
-      if (idx != -1) {
-        _allBookings[idx].status = BookingStatus.declined;
-      }
+      return true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+      return false;
     } finally {
       notifyListeners();
     }
@@ -1138,11 +1139,14 @@ class BookingController extends ChangeNotifier {
     return submitBooking(draft);
   }
 
-  void accept(Booking b) {
-    if (isAccepting(b.id) || isAccepting(b.ref)) return;
+  /// Optimistically confirms, then asks the server. On refusal the previous
+  /// status comes back and this returns false ([errorMessage] says why).
+  Future<bool> accept(Booking b) async {
+    if (isAccepting(b.id) || isAccepting(b.ref)) return false;
     if (b.id.isNotEmpty) _acceptingBookingIds.add(b.id);
     if (b.ref.isNotEmpty) _acceptingBookingIds.add(b.ref);
 
+    final prior = b.status;
     b.status = BookingStatus.confirmed;
     final idx = _allBookings.indexWhere((item) =>
         (item.id.isNotEmpty && item.id == b.id) ||
@@ -1151,12 +1155,21 @@ class BookingController extends ChangeNotifier {
       _allBookings[idx].status = BookingStatus.confirmed;
     }
     notifyListeners();
-    if (!_isLocalId(b.id)) {
-      acceptBooking(b.id);
-    } else {
+    if (_isLocalId(b.id)) {
       _acceptingBookingIds.remove(b.id);
       _acceptingBookingIds.remove(b.ref);
+      return true;
     }
+    final ok = await acceptBooking(b.id);
+    if (!ok) _restoreStatus(b, prior);
+    return ok;
+  }
+
+  void _restoreStatus(Booking b, BookingStatus status) {
+    b.status = status;
+    final idx = _allBookings.indexWhere((item) => item.id == b.id);
+    if (idx != -1) _allBookings[idx].status = status;
+    notifyListeners();
   }
 
   bool _isLocalId(String id) {
@@ -1164,7 +1177,10 @@ class BookingController extends ChangeNotifier {
     return s.isEmpty || s.startsWith('b-') || s.startsWith('bk-');
   }
 
-  void decline(Booking b) {
+  /// Same contract as [accept]: false means the server refused and the booking
+  /// is back to its previous status.
+  Future<bool> decline(Booking b) async {
+    final prior = b.status;
     b.status = BookingStatus.declined;
     final idx = _allBookings.indexWhere((item) =>
         (item.id.isNotEmpty && item.id == b.id) ||
@@ -1173,7 +1189,10 @@ class BookingController extends ChangeNotifier {
       _allBookings[idx].status = BookingStatus.declined;
     }
     notifyListeners();
-    if (!_isLocalId(b.id)) declineBooking(b.id);
+    if (_isLocalId(b.id)) return true;
+    final ok = await declineBooking(b.id);
+    if (!ok) _restoreStatus(b, prior);
+    return ok;
   }
 
   void cancel(Booking b) {
@@ -1199,7 +1218,14 @@ class BookingController extends ChangeNotifier {
     b.status = BookingStatus.proposed;
     notifyListeners();
     if (b.id.isEmpty) return true;
-    return proposeRescheduleApi(b, when.toUtc().toIso8601String(), rollbackTo: priorStatus);
+    // The picker's wall clock is the worker's, so convert with the booking's
+    // zone offset instead of the phone's zone.
+    final offset = b.zoneOffsetMinutes;
+    final instant = offset == null
+        ? when.toUtc()
+        : DateTime.utc(when.year, when.month, when.day, when.hour, when.minute)
+            .subtract(Duration(minutes: offset));
+    return proposeRescheduleApi(b, instant.toIso8601String(), rollbackTo: priorStatus);
   }
 
   /// Client accepts the worker's proposed time. Returns true on success.

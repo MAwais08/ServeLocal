@@ -346,6 +346,7 @@ class Booking {
     this.issueType,
     this.accessNotes,
     this.timeZone,
+    this.zoneOffsetMinutes,
     this.cancelledBy,
     this.photoUrl,
   }) : total = total is String
@@ -503,6 +504,7 @@ class Booking {
       issueType: json['issueType'] as String?,
       accessNotes: json['accessNotes'] as String?,
       timeZone: json['timeZone'] as String?,
+      zoneOffsetMinutes: zoneOffset,
       cancelledBy: json['cancelledBy'] as String?,
       photoUrl: json['photoUrl'] as String?,
     );
@@ -592,6 +594,9 @@ class Booking {
   final String? issueType;
   final String? accessNotes;
   final String? timeZone;
+  /// UTC offset of the worker's zone when the server sent it; the booking's
+  /// times are read and proposed on that clock, not the phone's.
+  final int? zoneOffsetMinutes;
   final String? cancelledBy;
   final String? photoUrl;
   final List<Review> parsedReviews = [];

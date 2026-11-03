@@ -614,9 +614,16 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                 Expanded(
                   flex: 4,
                   child: GestureDetector(
-                    onTap: () {
-                      context.read<BookingController>().accept(booking);
-                      slSnack(context, 'Booking accepted! Added to upcoming schedule.');
+                    onTap: () async {
+                      final controller = context.read<BookingController>();
+                      final ok = await controller.accept(booking);
+                      if (!mounted) return;
+                      if (ok) {
+                        slSnack(context, 'Booking accepted! Added to upcoming schedule.');
+                      } else {
+                        slSnack(context, controller.errorMessage ?? 'Could not accept this booking',
+                            icon: Icons.error_outline);
+                      }
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 10),
@@ -673,9 +680,37 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                 Expanded(
                   flex: 4,
                   child: GestureDetector(
-                    onTap: () {
-                      context.read<BookingController>().decline(booking);
-                      slSnack(context, 'Booking request declined');
+                    onTap: () async {
+                      final controller = context.read<BookingController>();
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          backgroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(SL.rCardLg)),
+                          title: Text('Decline this request?', style: SL.sora(16)),
+                          content: Text("${booking.clientName.split(' ').first} will be told. This can't be undone.",
+                              style: SL.manrope(13, color: SL.body, height: 1.5)),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: Text('Keep request', style: SL.manrope(13, weight: FontWeight.w700, color: SL.muted)),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: Text('Decline', style: SL.manrope(13, weight: FontWeight.w800, color: SL.red)),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true || !mounted) return;
+                      final ok = await controller.decline(booking);
+                      if (!mounted) return;
+                      if (ok) {
+                        slSnack(context, 'Booking request declined');
+                      } else {
+                        slSnack(context, controller.errorMessage ?? 'Could not decline this booking',
+                            icon: Icons.error_outline);
+                      }
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 10),
@@ -724,7 +759,11 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
               children: [
                 Expanded(
                   child: GestureDetector(
-                    onTap: () => Navigator.pushNamed(context, Routes.completeJob, arguments: booking),
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      isInProgress ? Routes.completeJob : Routes.workerJobDetail,
+                      arguments: booking,
+                    ),
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       alignment: Alignment.center,
@@ -740,9 +779,10 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.check, size: 14, color: Colors.white),
+                          Icon(isInProgress ? Icons.check : Icons.play_arrow_rounded, size: 14, color: Colors.white),
                           const SizedBox(width: 5),
-                          Text('Complete Job', style: SL.sora(12, weight: FontWeight.w800, color: Colors.white)),
+                          Text(isInProgress ? 'Complete Job' : 'Start Job',
+                              style: SL.sora(12, weight: FontWeight.w800, color: Colors.white)),
                         ],
                       ),
                     ),
@@ -1240,7 +1280,7 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                   );
                   if (!ctx.mounted) return;
                   Navigator.pop(ctx);
-                  if (!context.mounted) return;
+                  if (!mounted) return;
                   if (ok) {
                     slSnack(context, 'Reschedule proposal sent to ${booking.clientName}!');
                   } else {

@@ -169,8 +169,14 @@ class IncomingRequestScreen extends StatelessWidget {
                 return GestureDetector(
                   onTap: isAccepting
                       ? null
-                      : () {
-                          controller.accept(b);
+                      : () async {
+                          final ok = await controller.accept(b);
+                          if (!context.mounted) return;
+                          if (!ok) {
+                            slSnack(context, controller.errorMessage ?? 'Could not accept this request',
+                                icon: Icons.error_outline);
+                            return;
+                          }
                           slSnack(context, 'Request accepted — added to your jobs');
                           Navigator.maybePop(context);
                         },
@@ -198,8 +204,14 @@ class IncomingRequestScreen extends StatelessWidget {
             Expanded(
               flex: 10,
               child: GestureDetector(
-                onTap: () {
-                  controller.decline(b);
+                onTap: () async {
+                  final ok = await controller.decline(b);
+                  if (!context.mounted) return;
+                  if (!ok) {
+                    slSnack(context, controller.errorMessage ?? 'Could not decline this request',
+                        icon: Icons.error_outline);
+                    return;
+                  }
                   slSnack(context, 'Request declined', icon: Icons.cancel_outlined);
                   Navigator.maybePop(context);
                 },
