@@ -36,7 +36,7 @@ Signup + phone OTP, sign in/out, admin login + 2FA, worker approve/reject (email
 
 ## Worker
 
-- [ ] 14. Subscription (see above)
+- [~] 14. Subscription, non-Stripe states (2026-11-03, staging, OnePlus as QA worker: Trial and Inactive views, mock-trial "Skip payment" -> Trial with next billing date, Cancel confirm dialog, cancel with no Stripe sub -> red "No active subscription to cancel". Fixed: cancel dialog said "drop to the free tier" but there is no free tier (lapsed worker is hidden from search) -> copy corrected. Not tested (Stripe, kept for the end): real checkout, webhook-driven ACTIVE/PAST_DUE/CANCELLED, portal "Update", invoices list, real cancel-at-period-end. Note: "Payment method: Added on Stripe's secure page" also shows while Inactive.)
 - [ ] 15. Calendar: blocked dates, vacation mode, working hours edit
 - [ ] 16. Edit public profile; re-upload ID/insurance after a rejection
 - [ ] 17. Decline booking; "Suggest another time"

@@ -47,7 +47,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(SL.rCardLg)),
         title: Text('Cancel ServLocal Pro?', style: SL.sora(16)),
         content: Text(
-            'You\'ll keep Pro access until your next billing date, then drop to the free tier.',
+            'You\'ll keep Pro access until your next billing date, then your profile is hidden from search until you resubscribe.',
             style: SL.manrope(13, color: SL.body, height: 1.5)),
         actions: [
           TextButton(
