@@ -6,6 +6,7 @@ import 'package:servlocal/screens/client/explore_screen.dart';
 import 'package:servlocal/services/catalog_service.dart';
 import 'package:servlocal/services/gig_service.dart';
 import 'package:servlocal/state/app_state.dart';
+import 'package:servlocal/widgets/common.dart';
 
 /// Two active gigs so the results list, its "N service gigs" label, and the
 /// favourite hearts on each card have something to render without a backend
@@ -98,12 +99,11 @@ void main() {
     // Verify filter bottom sheet opens with title and filter sections
     expect(find.text('Filter Professionals'), findsOneWidget);
     expect(find.text('Service Category'), findsOneWidget);
-    expect(find.text('Distance Radius'), findsOneWidget);
     expect(find.text('Price range'), findsOneWidget);
     expect(find.text('Availability'), findsOneWidget);
 
-    // Tap '<5 mi' distance chip to activate a filter
-    await tester.tap(find.text('<5 mi'));
+    // Turn on the availability switch to activate a filter
+    await tester.tap(find.byType(SLSwitch));
     await tester.pumpAndSettle();
 
     // Verify active badge in top right appears

@@ -30,29 +30,12 @@ class ExploreScreen extends StatefulWidget {
 }
 
 class _ExploreScreenState extends State<ExploreScreen> {
-  static const _subFilters = [
-    'All',
-    'Leak Repair',
-    'Drain Cleaning',
-    'Water Heater',
-    'Emergency',
-  ];
-  static const List<IconData> _subFilterIcons = [
-    Icons.grid_view_rounded,
-    Icons.water_drop_rounded,
-    Icons.plumbing_rounded,
-    Icons.local_fire_department_rounded,
-    Icons.bolt_rounded,
-  ];
-
   // Filter-sheet price range bounds (matches the design's $0–$500 slider).
   static const double _priceFloor = 0;
   static const double _priceCeil = 500;
 
   final _search = TextEditingController();
-  int _subFilter = 0;
   String? _categoryFilter;
-  double? _maxDistance;
   RangeValues _priceRange = const RangeValues(_priceFloor, _priceCeil);
   bool _availableToday = false;
 
@@ -103,14 +86,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
           .toList();
     }
 
-    if (_subFilter > 0 && _subFilter < _subFilters.length) {
-      final sf = _subFilters[_subFilter].toLowerCase();
-      list = list.where((g) {
-        final hay = '${g.title} ${g.category} ${g.description}'.toLowerCase();
-        return hay.contains(sf);
-      }).toList();
-    }
-
     if (_categoryFilter != null && _categoryFilter != 'All') {
       final cat = _categoryFilter!.toLowerCase();
       list = list.where((g) {
@@ -132,7 +107,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (_availableToday) {
       list = list.where((g) {
         final t = g.turnaround.toLowerCase();
-        return t.contains('hr') || t.contains('today') || t.contains('asap');
+        return t.contains('hr') || t.contains('today') || t.contains('same day') || t.contains('asap');
       }).toList();
     }
 
@@ -249,7 +224,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Widget _header(BuildContext context) {
     final hasActiveFilters =
         (_categoryFilter != null ||
-        _maxDistance != null ||
         _priceRange.start > _priceFloor ||
         _priceRange.end < _priceCeil ||
         _availableToday);
@@ -411,70 +385,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  height: 34,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.only(right: 22),
-                    itemCount: _subFilters.length,
-                    separatorBuilder: (_, index) => const SizedBox(width: 8),
-                    itemBuilder: (context, i) {
-                      final selected = i == _subFilter;
-                      return GestureDetector(
-                        onTap: () => setState(() => _subFilter = i),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? Colors.white
-                                : Colors.white.withValues(alpha: .16),
-                            borderRadius: BorderRadius.circular(99),
-                            border: Border.all(
-                              color: selected
-                                  ? Colors.white
-                                  : Colors.white.withValues(alpha: .12),
-                              width: 1,
-                            ),
-                            boxShadow: selected
-                                ? const [
-                                    BoxShadow(
-                                      color: Color(0x2E000000),
-                                      blurRadius: 8,
-                                      offset: Offset(0, 2),
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                _subFilterIcons[i],
-                                size: 13,
-                                color: selected ? SL.teal : Colors.white,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                _subFilters[i],
-                                style: SL.sora(
-                                  12,
-                                  weight: selected
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
-                                  color: selected ? SL.teal : Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
               ],
             ),
           ),
@@ -484,29 +394,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   void _showFilterSheet(BuildContext context) {
-    const categories = [
-      'All',
-      'Plumbing',
-      'Electrical',
-      'Cleaning',
-      'AC Repair',
-      'Carpentry',
-      'Painting',
-      'Lawn Care',
-      'Appliance Repair',
-      'Tutoring',
-    ];
-    const categoryIcons = <String, IconData>{
+    final serverCats = context.read<CatalogController>().categoryGroups.expand((g) => g.categories).toList();
+    final categories = ['All', ...serverCats.map((c) => c.label)];
+    final categoryIcons = <String, IconData>{
       'All': Icons.grid_view_rounded,
-      'Plumbing': Icons.plumbing_rounded,
-      'Electrical': Icons.bolt_rounded,
-      'Cleaning': Icons.cleaning_services_rounded,
-      'AC Repair': Icons.ac_unit_rounded,
-      'Carpentry': Icons.handyman_rounded,
-      'Painting': Icons.format_paint_rounded,
-      'Lawn Care': Icons.grass_rounded,
-      'Appliance Repair': Icons.kitchen_rounded,
-      'Tutoring': Icons.menu_book_rounded,
+      for (final c in serverCats) c.label: c.icon,
     };
 
     showModalBottomSheet<void>(
@@ -518,7 +410,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
           int countActive() {
             int c = 0;
             if (_categoryFilter != null) c++;
-            if (_maxDistance != null) c++;
             if (_priceRange.start > _priceFloor ||
                 _priceRange.end < _priceCeil) {
               c++;
@@ -560,14 +451,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    Flexible(
+                    Expanded(
                       child: Text(
                         'Filter Professionals',
                         style: SL.sora(18, weight: FontWeight.w800),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const Spacer(),
                     if (activeCount > 0)
                       SLBadge(
                         '$activeCount Active',
@@ -665,74 +555,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           ),
                         ),
                         const SizedBox(height: 18),
-                        Text(
-                          'Distance Radius',
-                          style: SL.sora(
-                            13,
-                            weight: FontWeight.w800,
-                            color: SL.navy,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          height: 36,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: 5,
-                            separatorBuilder: (_, index) =>
-                                const SizedBox(width: 8),
-                            itemBuilder: (context, i) {
-                              final vals = [null, 1.0, 5.0, 10.0, 25.0];
-                              final val = vals[i];
-                              final selected = _maxDistance == val;
-                              return GestureDetector(
-                                onTap: () {
-                                  setState(() => _maxDistance = val);
-                                  setSheetState(() {});
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 8,
-                                  ),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: selected
-                                        ? const Color(0xFFE0F2F1)
-                                        : SL.bg,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: selected ? SL.teal : SL.border,
-                                      width: selected ? 1.6 : 1,
-                                    ),
-                                    boxShadow: selected
-                                        ? const [
-                                            BoxShadow(
-                                              color: Color(0x180097A7),
-                                              blurRadius: 6,
-                                              offset: Offset(0, 2),
-                                            ),
-                                          ]
-                                        : null,
-                                  ),
-                                  child: Text(
-                                    val == null
-                                        ? 'Any distance'
-                                        : '<${val.toInt()} mi',
-                                    style: SL.manrope(
-                                      12,
-                                      weight: selected
-                                          ? FontWeight.w800
-                                          : FontWeight.w600,
-                                      color: selected ? SL.navy : SL.label,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: 18),
                         Row(
                           children: [
                             Text(
@@ -823,7 +645,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             : () {
                                 setState(() {
                                   _categoryFilter = null;
-                                  _maxDistance = null;
                                   _priceRange = const RangeValues(
                                     _priceFloor,
                                     _priceCeil,
