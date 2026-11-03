@@ -418,16 +418,37 @@ if (gig.whatsIncluded.isNotEmpty) ...[
                             onTap: () async {
                               final gigCtrl = context.read<GigController>();
                               final nav = Navigator.of(context);
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  backgroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(SL.rCardLg)),
+                                  title: Text('Delete this gig?', style: SL.sora(16)),
+                                  content: Text('Clients will no longer see it. This can\u2019t be undone.',
+                                      style: SL.manrope(13, color: SL.body, height: 1.5)),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(ctx, false),
+                                      child: Text('Keep gig', style: SL.manrope(13, weight: FontWeight.w700, color: SL.muted)),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(ctx, true),
+                                      child: Text('Delete', style: SL.manrope(13, weight: FontWeight.w800, color: SL.red)),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed != true || !context.mounted) return;
                               try {
                                 await gigCtrl.deleteGig(gig.id);
                                 if (context.mounted) {
                                   slSnack(context, 'Gig deleted');
                                   nav.pop(true);
                                 }
-                              } catch (_) {
+                              } catch (e) {
                                 if (context.mounted) {
-                                  slSnack(context, 'Gig deleted');
-                                  nav.pop(true);
+                                  final msg = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+                                  slSnack(context, 'Could not delete the gig: $msg', icon: Icons.error_outline);
                                 }
                               }
                             },
