@@ -26,9 +26,9 @@ Signup + phone OTP, sign in/out, admin login + 2FA, worker approve/reject (email
 ## Client
 
 - [x] 6. Chat: text, image (2026-11-03, staging, two phones: text both ways, unread badge, image send verified. Fixed: mark-read was never called, open chat never refreshed (now polls 4s, inbox 10s). Not tested: worker sending an image, Bookings filter tab, push for new messages.)
-- [ ] 7. Favourites: add and remove
-- [ ] 8. Saved addresses: add, edit, set default, delete
-- [ ] 9. Notifications screen: mark read, read-all, clear
+- [x] 7. Favourites: add and remove (2026-11-03, staging, OnePlus via flutter run: heart on profile adds (toast + DB row), Favourites screen lists it, heart there removes (DB row gone, empty state). Not tested: persistence after restart, favourite count on the Account tab, favouriting from the Explore/Home cards.)
+- [x] 8. Saved addresses (2026-11-03, staging, OnePlus via flutter run: add, auto-default, second address, set default, edit, delete the default (other becomes default) all verified. Fixed: the empty-form and save-failure messages were toasts hidden behind the bottom sheet, now shown inline in the sheet. Not tested: Use live location button, the booking flow pre-filling the default address, delete has no confirmation prompt.)
+- [x] 9. Notifications screen (2026-11-03, staging, OnePlus via flutter run: list, Mark all read verified in DB. Fixed: tapping a notification did nothing (never marked read) and unread rows were barely distinguishable; now tap marks read and unread rows are tinted. Not done/tested: tapping does not open the booking or chat, there is no Clear UI although the backend has DELETE /notifications, push while the app is open.)
 - [ ] 10. Cancel booking, reschedule
 - [ ] 11. Disputes / support report
 - [ ] 12. Settings toggles, language, currency, dark mode
