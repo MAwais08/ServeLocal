@@ -549,6 +549,22 @@ class _MyBookingsListState extends State<MyBookingsList> {
                   if (b.status == BookingStatus.pending) ...[
                     const SizedBox(height: 8),
                     _cardBtn('Cancel Booking', filled: false, danger: true, onTap: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: Text('Cancel this booking?', style: SL.sora(16)),
+                          content: Text("${b.pro.name.split(' ').first} will be told. This can't be undone.",
+                              style: SL.manrope(13.5, color: SL.body)),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep booking')),
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Cancel booking', style: TextStyle(color: SL.red)),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true || !context.mounted) return;
                       try {
                         await context.read<BookingController>().cancelBooking(b.id);
                         if (context.mounted) {

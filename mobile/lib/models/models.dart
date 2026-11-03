@@ -423,12 +423,16 @@ class Booking {
 
     if (json['proposedAt'] is String && status == BookingStatus.pending) {
       try {
-        final pdt = DateTime.parse(json['proposedAt'] as String).toLocal();
+        // Same clock as the booking time above: the worker's zone, not the phone's.
+        final parsedProposal = DateTime.parse(json['proposedAt'] as String);
+        final pdt = zoneOffset != null
+            ? parsedProposal.toUtc().add(Duration(minutes: zoneOffset))
+            : parsedProposal.toLocal();
         pDate = '${pdt.month}/${pdt.day}/${pdt.year}';
         final pHour = pdt.hour > 12 ? pdt.hour - 12 : (pdt.hour == 0 ? 12 : pdt.hour);
         final pPeriod = pdt.hour >= 12 ? 'PM' : 'AM';
         final pMin = pdt.minute.toString().padLeft(2, '0');
-        pTime = '$pHour:$pMin $pPeriod';
+        pTime = formatBookingTimeInZone('$pHour:$pMin $pPeriod', zoneName);
         finalStatus = BookingStatus.proposed;
       } catch (_) {}
     }
