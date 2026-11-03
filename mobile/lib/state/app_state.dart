@@ -1977,6 +1977,7 @@ class ChatController extends ChangeNotifier {
     // pointing at A, delivering B's next message into A's thread.
     _items = [];
     _conversationId = null;
+    _markedRead = false;
     errorMessage = null;
     _currentUserId = currentUserId;
     _isPro = isPro;
@@ -1997,8 +1998,17 @@ class ChatController extends ChangeNotifier {
     final id = _conversationId;
     final userId = _currentUserId;
     if (id == null || userId == null) return;
+    final before = _items.length;
     _items = await _chatService.getMessages(id, currentUserId: userId, isPro: _isPro);
+    // Opening a thread reads it, and so does anything that arrives while it is
+    // open. Best-effort: a failed mark-read must not break showing messages.
+    if (!_markedRead || _items.length != before) {
+      _markedRead = true;
+      _chatService.markRead(id).catchError((_) {});
+    }
   }
+
+  bool _markedRead = false;
 
   Future<void> refresh() async {
     if (_conversationId == null) return;

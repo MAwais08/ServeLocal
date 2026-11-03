@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -25,6 +27,8 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   bool _initialized = false;
+  // Chat is REST-only (no push/socket), so an open thread polls for new messages.
+  Timer? _poll;
   String? _otherUserId;
   String _partnerName = 'User';
   String? _partnerTrade;
@@ -51,6 +55,9 @@ class _ChatScreenState extends State<ChatScreen> {
           context
               .read<ChatController>()
               .open(id, currentUserId: session.user?.id ?? '', isPro: session.isPro);
+          _poll = Timer.periodic(const Duration(seconds: 4), (_) {
+            if (mounted) context.read<ChatController>().refresh();
+          });
         });
       }
     }
@@ -58,6 +65,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _poll?.cancel();
     _composer.dispose();
     _scroll.dispose();
     super.dispose();

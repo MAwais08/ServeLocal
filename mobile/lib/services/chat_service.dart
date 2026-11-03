@@ -132,6 +132,12 @@ class ChatService {
     return '${dt.month}/${dt.day}/${dt.year} at $hour:$minute $period';
   }
 
+  /// Marks the other person's messages in this conversation as read
+  /// (`POST /conversations/:id/read`); this is what clears their unread badge.
+  Future<void> markRead(String conversationId) async {
+    await _api.post('/conversations/$conversationId/read', {});
+  }
+
   Future<void> sendMessage(String conversationId, String content) async {
     await _api.post('/conversations/$conversationId/messages', {'content': content});
   }

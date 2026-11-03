@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -23,16 +25,23 @@ class _MessagesScreenState extends State<MessagesScreen> {
   bool _searching = false;
   final _query = TextEditingController();
 
+  Timer? _poll;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<ChatController>().loadInbox();
     });
+    // REST-only chat: keep the inbox (and its unread badges) fresh while it is on screen.
+    _poll = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (mounted) context.read<ChatController>().loadInbox();
+    });
   }
 
   @override
   void dispose() {
+    _poll?.cancel();
     _query.dispose();
     super.dispose();
   }

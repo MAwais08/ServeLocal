@@ -25,7 +25,7 @@ Signup + phone OTP, sign in/out, admin login + 2FA, worker approve/reject (email
 
 ## Client
 
-- [ ] 6. Chat: text, image
+- [x] 6. Chat: text, image (2026-11-03, staging, two phones: text both ways, unread badge, image send verified. Fixed: mark-read was never called, open chat never refreshed (now polls 4s, inbox 10s). Not tested: worker sending an image, Bookings filter tab, push for new messages.)
 - [ ] 7. Favourites: add and remove
 - [ ] 8. Saved addresses: add, edit, set default, delete
 - [ ] 9. Notifications screen: mark read, read-all, clear
