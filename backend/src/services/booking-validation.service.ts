@@ -6,7 +6,7 @@ export const FALLBACK_WORKING_HOURS = [
   { weekday: 3, isOpen: true, startTime: '09:00', endTime: '18:00' },
   { weekday: 4, isOpen: true, startTime: '09:00', endTime: '18:00' },
   { weekday: 5, isOpen: true, startTime: '09:00', endTime: '18:00' },
-  { weekday: 6, isOpen: false, startTime: null, endTime: null },
+  { weekday: 6, isOpen: true, startTime: '10:00', endTime: '16:00' },
   { weekday: 7, isOpen: false, startTime: null, endTime: null },
 ];
 

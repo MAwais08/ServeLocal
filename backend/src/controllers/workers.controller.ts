@@ -4,7 +4,7 @@ import { prisma } from '../lib/prisma';
 import { SubscriptionStatus } from '@prisma/client';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { uploadPrivateBuffer } from '../services/cloudinary.service';
-import { calculateWorkerAvailability, isValidTimeZone } from '../services/booking-validation.service';
+import { calculateWorkerAvailability, FALLBACK_WORKING_HOURS, isValidTimeZone } from '../services/booking-validation.service';
 
 export const VISIBLE_SUBSCRIPTION_STATUSES: SubscriptionStatus[] = ['TRIALING', 'ACTIVE'];
 
@@ -266,23 +266,13 @@ export async function removeBlockedDate(req: AuthenticatedRequest, res: Response
   res.status(200).json({ dates: rows.map((r) => r.date.toISOString().slice(0, 10)) });
 }
 
-export const DEFAULT_WORKING_HOURS = [
-  { weekday: 1, isOpen: true, startTime: '09:00', endTime: '18:00' },
-  { weekday: 2, isOpen: true, startTime: '09:00', endTime: '18:00' },
-  { weekday: 3, isOpen: true, startTime: '09:00', endTime: '18:00' },
-  { weekday: 4, isOpen: true, startTime: '09:00', endTime: '18:00' },
-  { weekday: 5, isOpen: true, startTime: '09:00', endTime: '18:00' },
-  { weekday: 6, isOpen: true, startTime: '10:00', endTime: '16:00' },
-  { weekday: 7, isOpen: false, startTime: null, endTime: null },
-];
-
 export async function listWorkingHours(req: AuthenticatedRequest, res: Response): Promise<void> {
   const workerId = requireWorker(req, res);
   if (!workerId) return;
 
   const rows = await prisma.workingHours.findMany({ where: { workerId }, orderBy: { weekday: 'asc' } });
   if (rows.length === 0) {
-    res.status(200).json({ hours: DEFAULT_WORKING_HOURS });
+    res.status(200).json({ hours: FALLBACK_WORKING_HOURS });
     return;
   }
 

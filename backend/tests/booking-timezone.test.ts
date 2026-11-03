@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
 import { signToken } from '../src/utils/jwt';
-import { resolveTimeZone, zoneOffsetMinutes, zonedWallToUtc } from '../src/services/booking-validation.service';
+import { FALLBACK_WORKING_HOURS, resolveTimeZone, zoneOffsetMinutes, zonedWallToUtc } from '../src/services/booking-validation.service';
 
 describe('zone helpers', () => {
   test('wall clock in a zone converts to the right UTC instant, across DST', () => {
@@ -20,6 +20,13 @@ describe('zone helpers', () => {
     expect(resolveTimeZone(null)).toBe('America/Chicago');
     expect(resolveTimeZone('Not/AZone')).toBe('America/Chicago');
     expect(resolveTimeZone('America/Denver')).toBe('America/Denver');
+  });
+});
+
+describe('default working hours', () => {
+  test('Saturday is open 10-16 and Sunday is closed, matching what the calendar screen shows', () => {
+    expect(FALLBACK_WORKING_HOURS.find((h) => h.weekday === 6)).toEqual({ weekday: 6, isOpen: true, startTime: '10:00', endTime: '16:00' });
+    expect(FALLBACK_WORKING_HOURS.find((h) => h.weekday === 7)?.isOpen).toBe(false);
   });
 });
 
