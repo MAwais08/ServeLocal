@@ -81,7 +81,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             child: Column(
               children: [
                 for (var i = 0; i < c.items.length; i++)
-                  _NotifRow(item: c.items[i], divider: i != c.items.length - 1),
+                  _NotifRow(item: c.items[i], divider: i != c.items.length - 1, onTap: () => c.markRead(c.items[i])),
               ],
             ),
           ),
@@ -109,16 +109,19 @@ String _ago(DateTime t) {
 }
 
 class _NotifRow extends StatelessWidget {
-  const _NotifRow({required this.item, required this.divider});
+  const _NotifRow({required this.item, required this.divider, required this.onTap});
   final AppNotification item;
   final bool divider;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return InkWell(
+      onTap: onTap,
+      child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
       decoration: BoxDecoration(
-        color: item.read ? Colors.transparent : const Color(0x0A0097A7),
+        color: item.read ? Colors.transparent : const Color(0x180097A7),
         border: divider ? const Border(bottom: BorderSide(color: SL.divider)) : null,
       ),
       child: Row(
@@ -155,6 +158,7 @@ class _NotifRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
       ),
     );
   }

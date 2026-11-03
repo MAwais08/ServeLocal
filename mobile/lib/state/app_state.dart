@@ -2741,6 +2741,26 @@ class NotificationController extends ChangeNotifier {
     }
   }
 
+  /// Marks one notification read (optimistic, rolled back if the server refuses).
+  Future<void> markRead(AppNotification n) async {
+    if (n.read) return;
+    final before = items;
+    items = [
+      for (final x in items)
+        x.id == n.id
+            ? AppNotification(
+                id: x.id, type: x.type, title: x.title, body: x.body, createdAt: x.createdAt, read: true, data: x.data)
+            : x,
+    ];
+    notifyListeners();
+    try {
+      await _service.markRead(n.id);
+    } catch (_) {
+      items = before;
+      notifyListeners();
+    }
+  }
+
   Future<void> markAllRead() async {
     final before = items;
     items = [

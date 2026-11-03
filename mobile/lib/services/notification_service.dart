@@ -49,6 +49,8 @@ class NotificationService {
 
   Future<void> markAllRead() => _api.post('/notifications/read-all', {});
 
+  Future<void> markRead(String id) => _api.post('/notifications/$id/read', {});
+
   /// Asks for permission, then registers this phone's FCM token with the backend.
   Future<void> registerThisDevice() async {
     final messaging = FirebaseMessaging.instance;
