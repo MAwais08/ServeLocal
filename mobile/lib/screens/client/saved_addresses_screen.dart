@@ -172,6 +172,7 @@ Future<void> _showForm(BuildContext context, {SavedAddress? existing}) async {
   var kind = existing?.kind ?? AddressKind.home;
   var locating = false;
   var isSaving = false;
+  String? formError;
 
   await showModalBottomSheet<void>(
     context: context,
@@ -221,6 +222,9 @@ Future<void> _showForm(BuildContext context, {SavedAddress? existing}) async {
                   controller: labelCtl,
                   hint: 'e.g. Home, Mom’s place',
                   textCapitalization: TextCapitalization.words,
+                  onChanged: (_) {
+                    if (formError != null) setSheet(() => formError = null);
+                  },
                   fill: SL.bgSubtle,
                 ),
                 const SizedBox(height: 12),
@@ -284,8 +288,15 @@ Future<void> _showForm(BuildContext context, {SavedAddress? existing}) async {
                   controller: lineCtl,
                   hint: 'Street, city, ZIP code',
                   maxLines: 2,
+                  onChanged: (_) {
+                    if (formError != null) setSheet(() => formError = null);
+                  },
                   fill: SL.bgSubtle,
                 ),
+                if (formError != null) ...[
+                  const SizedBox(height: 10),
+                  Text(formError!, style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.redDark)),
+                ],
                 const SizedBox(height: 18),
                 SLPrimaryButton(
                   existing == null ? 'Save Address' : 'Update Address',
@@ -295,10 +306,13 @@ Future<void> _showForm(BuildContext context, {SavedAddress? existing}) async {
                     final label = labelCtl.text.trim();
                     final line = lineCtl.text.trim();
                     if (label.isEmpty || line.isEmpty) {
-                      slSnack(ctx, 'Add a label and address', icon: Icons.info_outline);
+                      setSheet(() => formError = 'Add a label and an address');
                       return;
                     }
-                    setSheet(() => isSaving = true);
+                    setSheet(() {
+                      isSaving = true;
+                      formError = null;
+                    });
                     final ok = existing == null
                         ? await controller.add(SavedAddress(kind: kind, label: label, line: line))
                         : await controller.edit(existing, kind: kind, label: label, line: line);
@@ -308,9 +322,10 @@ Future<void> _showForm(BuildContext context, {SavedAddress? existing}) async {
                       if (!context.mounted) return;
                       slSnack(context, existing == null ? 'Address saved' : 'Address updated');
                     } else {
-                      setSheet(() => isSaving = false);
-                      slSnack(ctx, controller.errorMessage ?? 'Could not save address',
-                          icon: Icons.error_outline);
+                      setSheet(() {
+                        isSaving = false;
+                        formError = controller.errorMessage ?? 'Could not save the address';
+                      });
                     }
                   },
                 ),
