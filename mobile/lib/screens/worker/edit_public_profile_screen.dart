@@ -28,10 +28,9 @@ class _EditPublicProfileScreenState extends State<EditPublicProfileScreen> {
   void initState() {
     super.initState();
     final session = context.read<SessionState>();
-    final profile = context.read<WorkerProfileController>();
     _name = TextEditingController(text: session.user?.name ?? '');
-    _headline = TextEditingController(text: profile.headline.isNotEmpty ? profile.headline : (session.user?.trade ?? ''));
-    _bio = TextEditingController(text: profile.bio);
+    _headline = TextEditingController(text: session.user?.trade ?? '');
+    _bio = TextEditingController(text: session.user?.bio ?? '');
   }
 
   @override
@@ -45,16 +44,18 @@ class _EditPublicProfileScreenState extends State<EditPublicProfileScreen> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final session = context.read<SessionState>();
-    final profile = context.read<WorkerProfileController>();
     FocusScope.of(context).unfocus();
     try {
-      await session.updateProfile(name: _name.text.trim());
+      await session.updateProfile(
+        name: _name.text.trim(),
+        headline: _headline.text.trim(),
+        bio: _bio.text.trim(),
+      );
     } catch (e) {
       if (!mounted) return;
-      slSnack(context, 'Could not save your name: ${e.toString().replaceFirst(RegExp(r'^Exception:s*'), '')}', icon: Icons.error_outline);
+      slSnack(context, 'Could not save your profile: ${e.toString().replaceFirst(RegExp(r'^Exception:s*'), '')}', icon: Icons.error_outline);
       return;
     }
-    profile.update(headline: _headline.text.trim(), bio: _bio.text.trim());
     if (!mounted) return;
     slSnack(context, 'Public profile updated');
     Navigator.maybePop(context);

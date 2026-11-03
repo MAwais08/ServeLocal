@@ -175,9 +175,9 @@ class SessionState extends ChangeNotifier {
   /// Saves the display name on the server, then mirrors it locally. Email and
   /// phone are not editable here: the email is the account identity and a new
   /// phone has to be verified by OTP.
-  Future<void> updateProfile({required String name}) async {
+  Future<void> updateProfile({required String name, String? headline, String? bio}) async {
     final trimmed = name.trim();
-    await _auth.updateName(trimmed);
+    await _auth.updateProfile(trimmed, headline: headline, bio: bio);
     final u = _user;
     if (u == null) return;
     _user = AppUser(
@@ -191,7 +191,8 @@ class SessionState extends ChangeNotifier {
       verificationStatus: u.verificationStatus,
       clientProfile: u.clientProfile,
       workerProfile: u.workerProfile,
-      trade: u.trade,
+      trade: (headline != null && headline.isNotEmpty) ? headline : u.trade,
+      bio: bio ?? u.bio,
     );
     notifyListeners();
   }
@@ -1780,17 +1781,10 @@ class AddressController extends ChangeNotifier {
   }
 }
 
-/// The worker's editable public profile (headline + bio) shown to clients.
+/// The worker's just-picked profile photo (headline and bio live on the server
+/// and in [SessionState.user]).
 class WorkerProfileController extends ChangeNotifier {
-  String headline = '';
-  String bio = '';
   Uint8List? avatarBytes;
-
-  void update({required String headline, required String bio}) {
-    this.headline = headline;
-    this.bio = bio;
-    notifyListeners();
-  }
 
   void updateAvatar(Uint8List bytes) {
     avatarBytes = bytes;

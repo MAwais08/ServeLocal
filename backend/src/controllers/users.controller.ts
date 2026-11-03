@@ -38,6 +38,7 @@ export async function getCurrentUser(req: AuthenticatedRequest, res: Response): 
     avatarUrl: account.avatarUrl,
     verificationStatus: worker ? worker.verificationStatus : undefined,
     trade: worker ? worker.trade : undefined,
+    bio: worker ? worker.bio ?? '' : undefined,
   });
 }
 
@@ -81,6 +82,9 @@ const updateCurrentUserSchema = z.object({
   location: z.string().trim().max(200).optional(),
   // Workers only: the IANA zone their working hours are read in.
   timeZone: z.string().refine(isValidTimeZone, 'Unknown time zone').optional(),
+  // Workers only: the public headline (trade) and about text clients see.
+  trade: z.string().trim().min(2).max(60).optional(),
+  bio: z.string().trim().max(1000).optional(),
   firebaseIdToken: z.string().optional(),
   otpCode: z.string().length(6).optional(),
 });
@@ -103,7 +107,7 @@ export async function updateCurrentUser(req: AuthenticatedRequest, res: Response
     return;
   }
 
-  const { firebaseIdToken, otpCode, timeZone, ...rest } = parseResult.data;
+  const { firebaseIdToken, otpCode, timeZone, trade, bio, ...rest } = parseResult.data;
   const data: { fullName?: string; phone?: string; location?: string; phoneVerified?: boolean } = { ...rest };
 
   if (firebaseIdToken) {
@@ -155,7 +159,7 @@ export async function updateCurrentUser(req: AuthenticatedRequest, res: Response
     userRole = 'WORKER';
     updatedAccount = await prisma.worker.update({
       where: { id: userId },
-      data: { ...data, ...(timeZone ? { timeZone } : {}) },
+      data: { ...data, ...(timeZone ? { timeZone } : {}), ...(trade ? { trade } : {}), ...(bio !== undefined ? { bio } : {}) },
     });
   }
 
@@ -170,6 +174,7 @@ export async function updateCurrentUser(req: AuthenticatedRequest, res: Response
     avatarUrl: updatedAccount.avatarUrl,
     verificationStatus: !client ? (updatedAccount as any).verificationStatus : undefined,
     trade: !client ? (updatedAccount as any).trade : undefined,
+    bio: !client ? (updatedAccount as any).bio ?? '' : undefined,
   });
 }
 

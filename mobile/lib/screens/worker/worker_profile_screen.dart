@@ -39,8 +39,7 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
 
     final name = user?.name ?? (draft.name.trim().isEmpty ? 'Pro' : draft.name.trim());
     final initials = user?.initials ?? 'P';
-    final savedHeadline = context.watch<WorkerProfileController>().headline;
-    final headline = savedHeadline.isNotEmpty ? savedHeadline : (user?.trade ?? '');
+    final headline = user?.trade ?? '';
     final verification = context.watch<VerificationController>().status;
     final (verifyBadge, verifyColor) = switch (verification) {
       VerificationStatus.notStarted => ('Not started', SL.hint),

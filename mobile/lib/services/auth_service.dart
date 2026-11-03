@@ -376,14 +376,19 @@ class AuthService {
     });
   }
 
-  /// Saves the display name (`PATCH /users/me`). Errors propagate so the screen
-  /// can say the save failed instead of pretending it worked.
-  Future<void> updateName(String name) async {
+  /// Saves the display name and, for a worker, the public headline (trade) and
+  /// bio (`PATCH /users/me`). Errors propagate so the screen can say the save
+  /// failed instead of pretending it worked.
+  Future<void> updateProfile(String name, {String? headline, String? bio}) async {
     final token = await _storage.getToken();
     if (token != null && token.isNotEmpty) {
       _api.setToken(token);
     }
-    await _api.patch('/users/me', {'fullName': name.trim()});
+    await _api.patch('/users/me', {
+      'fullName': name.trim(),
+      if (headline != null && headline.isNotEmpty) 'trade': headline,
+      if (bio != null) 'bio': bio,
+    });
   }
 
   Future<String?> uploadAvatar(List<int> bytes) async {

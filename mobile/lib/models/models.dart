@@ -193,6 +193,7 @@ class AppUser {
     this.clientProfile,
     this.workerProfile,
     this.trade = '',
+    this.bio = '',
   });
 
   factory AppUser.fromJson(Map<String, dynamic> json) {
@@ -211,6 +212,7 @@ class AppUser {
       clientProfile: json['clientProfile'] is Map<String, dynamic> ? json['clientProfile'] as Map<String, dynamic> : null,
       workerProfile: workerProf,
       trade: json['trade'] as String? ?? workerProf?['trade'] as String? ?? '',
+      bio: json['bio'] as String? ?? workerProf?['bio'] as String? ?? '',
     );
   }
 
@@ -226,6 +228,7 @@ class AppUser {
         if (clientProfile != null) 'clientProfile': clientProfile,
         if (workerProfile != null) 'workerProfile': workerProfile,
         if (trade.isNotEmpty) 'trade': trade,
+        if (bio.isNotEmpty) 'bio': bio,
       };
 
   final String id;
@@ -239,6 +242,7 @@ class AppUser {
   final Map<String, dynamic>? clientProfile;
   final Map<String, dynamic>? workerProfile;
   final String trade;
+  final String bio;
 
   String get firstName => name.trim().isEmpty ? 'there' : name.trim().split(RegExp(r'\s+')).first;
   String get initials {

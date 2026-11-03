@@ -86,6 +86,35 @@ describe('PATCH /api/users/me', () => {
     expect(response.body.location).toBe('San Francisco, CA · 94105');
   });
 
+  it('saves a worker headline and bio, returns them on GET, and ignores them for a client', async () => {
+    const workerRes = await request(app).post('/api/auth/signup').send({
+      email: locationEmail,
+      password: 'supersecret123',
+      fullName: 'Bio Test Worker',
+      phone: '+15555550067',
+      role: 'WORKER',
+    });
+    const token = workerRes.body.token;
+
+    const patch = await request(app)
+      .patch('/api/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ trade: 'Master Plumber', bio: '  15 years fixing leaks.  ' });
+    expect(patch.status).toBe(200);
+    expect(patch.body.trade).toBe('Master Plumber');
+    expect(patch.body.bio).toBe('15 years fixing leaks.');
+
+    const get = await request(app).get('/api/users/me').set('Authorization', `Bearer ${token}`);
+    expect(get.body.trade).toBe('Master Plumber');
+    expect(get.body.bio).toBe('15 years fixing leaks.');
+
+    const tooLong = await request(app)
+      .patch('/api/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ bio: 'x'.repeat(1001) });
+    expect(tooLong.status).toBe(400);
+  });
+
   it('reflects the updated location on GET /api/users/me', async () => {
     const token = await createUserAndToken();
 
