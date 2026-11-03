@@ -19,12 +19,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _push = true;
-  bool _email = true;
-  bool _sms = false;
-  bool _reminders = true;
-  bool _promos = false;
-
   @override
   Widget build(BuildContext context) {
     final prefs = context.watch<PreferencesController>();
@@ -43,28 +37,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
                 children: [
-                  const SLSectionLabel('Notifications'),
-                  const SizedBox(height: 10),
-                  _group([
-                    _ToggleRow('Push notifications', 'Booking updates & new messages', _push,
-                        (v) => setState(() => _push = v)),
-                    _ToggleRow('Email updates', null, _email, (v) => setState(() => _email = v)),
-                    _ToggleRow('SMS alerts', null, _sms, (v) => setState(() => _sms = v)),
-                    _ToggleRow('Booking reminders', 'The morning of each appointment', _reminders,
-                        (v) => setState(() => _reminders = v)),
-                    _ToggleRow('Promotions & offers', null, _promos, (v) => setState(() => _promos = v),
-                        divider: false),
-                  ]),
-                  const SizedBox(height: 20),
                   const SLSectionLabel('Preferences'),
                   const SizedBox(height: 10),
                   _group([
-                    _LinkRow(Icons.language_rounded, 'Language',
-                        value: prefs.language,
-                        onTap: (ctx) => Navigator.pushNamed(ctx, Routes.language)),
-                    _LinkRow(Icons.attach_money_rounded, 'Currency',
-                        value: prefs.currency,
-                        onTap: (ctx) => Navigator.pushNamed(ctx, Routes.currency)),
                     _LinkRow(Icons.dark_mode_outlined, 'Appearance',
                         value: appearanceLabel,
                         onTap: (ctx) => Navigator.pushNamed(ctx, Routes.appearance),
@@ -165,43 +140,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(children: children),
-    );
-  }
-}
-
-class _ToggleRow extends StatelessWidget {
-  const _ToggleRow(this.label, this.sub, this.value, this.onChanged, {this.divider = true});
-  final String label;
-  final String? sub;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  final bool divider;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-      decoration: BoxDecoration(
-        border: divider ? const Border(bottom: BorderSide(color: SL.divider)) : null,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: SL.manrope(13.5, weight: FontWeight.w700)),
-                if (sub != null) ...[
-                  const SizedBox(height: 2),
-                  Text(sub!, style: SL.manrope(11.5, color: SL.hint)),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          SLSwitch(value: value, onChanged: onChanged),
-        ],
-      ),
     );
   }
 }

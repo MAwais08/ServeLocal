@@ -2084,7 +2084,7 @@ class ChatController extends ChangeNotifier {
   }
 }
 
-/// App-wide preferences (Settings → Language / Currency / Appearance). These
+/// App-wide preferences (Settings → Appearance). These
 /// are real, persisted-in-session choices — the app's copy stays English and
 /// its screens use the fixed SL design tokens rather than Theme.of(context),
 /// so Appearance's visible effect is limited to Flutter's own chrome
@@ -2093,16 +2093,6 @@ class PreferencesController extends ChangeNotifier {
   String language = 'English';
   String currency = 'USD (\$)';
   ThemeMode themeMode = ThemeMode.light;
-
-  void setLanguage(String v) {
-    language = v;
-    notifyListeners();
-  }
-
-  void setCurrency(String v) {
-    currency = v;
-    notifyListeners();
-  }
 
   void setThemeMode(ThemeMode v) {
     themeMode = v;

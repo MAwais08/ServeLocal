@@ -22,13 +22,11 @@ import 'screens/client/categories_screen.dart';
 import 'screens/client/change_password_screen.dart';
 import 'screens/client/chat_screen.dart';
 import 'screens/client/client_jobs_screen.dart';
-import 'screens/client/currency_screen.dart';
 import 'screens/client/edit_profile_screen.dart';
 import 'screens/client/explore_screen.dart';
 import 'screens/client/favourites_screen.dart';
 import 'screens/client/home_screen.dart';
 import 'screens/client/job_offers_screen.dart';
-import 'screens/client/language_screen.dart';
 import 'screens/client/messages_screen.dart';
 import 'screens/client/my_bookings_screen.dart';
 import 'screens/client/notifications_screen.dart';
@@ -103,8 +101,6 @@ final Map<String, WidgetBuilder> appRoutes = {
   Routes.reviews: (_) => const ReviewsScreen(),
   Routes.clientReviews: (_) => const ClientReviewsScreen(),
   Routes.editProfile: (_) => const EditProfileScreen(),
-  Routes.language: (_) => const LanguageScreen(),
-  Routes.currency: (_) => const CurrencyScreen(),
   Routes.appearance: (_) => const AppearanceScreen(),
   Routes.changePassword: (_) => const ChangePasswordScreen(),
   Routes.privacyPolicy: (_) => const PrivacyPolicyScreen(),

@@ -448,24 +448,6 @@ void main() {
     expect(find.textContaining('Hi Sam'), findsOneWidget);
   });
 
-  testWidgets('Settings Language picker persists the choice', (WidgetTester tester) async {
-    await signInAsClient(tester);
-
-    await tester.tap(find.byIcon(Icons.person_outline_rounded));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('English'), findsOneWidget);
-
-    await tester.tap(find.text('Language'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Español'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Español'), findsOneWidget);
-  });
-
   testWidgets('Verification submit uploads both docs and lands on pending, never verified',
       (WidgetTester tester) async {
     final ws = _StubWorkerService();
