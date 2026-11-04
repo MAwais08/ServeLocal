@@ -14,8 +14,9 @@ class ApiException implements Exception {
     this.details,
   });
 
+  // Screens show caught errors via toString(); keep it human-readable (the code is in [statusCode]).
   @override
-  String toString() => 'ApiException($statusCode): $message';
+  String toString() => message;
 }
 
 /// Thrown by [AuthService.signIn] when the email/password pair matches an

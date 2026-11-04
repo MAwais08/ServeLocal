@@ -47,10 +47,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 22),
                   Center(
                     child: GestureDetector(
-                      onTap: () {
+                      onTap: () async {
+                        final nav = Navigator.of(context);
                         context.read<BookingController>().clear();
-                        context.read<SessionState>().signOut();
-                        Navigator.pushNamedAndRemoveUntil(context, Routes.splash, (route) => false);
+                        // Wait: the splash restores a session from the stored token, so it must be gone first.
+                        await context.read<SessionState>().signOut();
+                        nav.pushNamedAndRemoveUntil(Routes.splash, (route) => false);
                       },
                       child: Text('Log out',
                           style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.red)),
@@ -111,9 +113,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
     if (!mounted) return;
+    final nav = Navigator.of(context);
     context.read<BookingController>().clear();
-    session.signOut();
-    Navigator.pushNamedAndRemoveUntil(context, Routes.splash, (route) => false);
+    await session.signOut();
+    nav.pushNamedAndRemoveUntil(Routes.splash, (route) => false);
   }
 
   Widget _group(List<Widget> children) {

@@ -160,7 +160,7 @@ class _DecisionView extends StatelessWidget {
                           }
                         },
                   child: Text(
-                    'Decline & find another pro',
+                    'Decline new time',
                     style: SL.manrope(12, weight: FontWeight.w700, color: SL.coralDark),
                   ),
                 ),
@@ -255,7 +255,7 @@ class _DeclinedView extends StatelessWidget {
             ),
             const SizedBox(height: 9),
             Text(
-              'No charge, no harm done. Other pros nearby are available today.',
+              'Your booking stays pending at the original time. You can cancel it from My Bookings or look at other pros.',
               textAlign: TextAlign.center,
               style: SL.manrope(11.5, color: SL.hint, height: 1.4),
             ),
