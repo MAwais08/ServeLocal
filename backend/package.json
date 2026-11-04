@@ -8,6 +8,9 @@
     "build": "npx prisma generate && tsc -p tsconfig.json",
     "start": "prisma migrate deploy && node dist/server.js",
     "test": "jest --runInBand",
+    "test:db:up": "docker compose -f docker-compose.test.yml up -d --wait && npm run test:db:migrate",
+    "test:db:down": "docker compose -f docker-compose.test.yml down",
+    "test:db:migrate": "node scripts/migrate-test-db.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "approve-worker": "ts-node scripts/approve_worker.ts"

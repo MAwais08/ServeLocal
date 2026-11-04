@@ -60,7 +60,7 @@ Signup + phone OTP, sign in/out, admin login + 2FA, worker approve/reject (email
 
 - [ ] Railway env: confirm `SMTP_HOST/PORT/USER/PASS` and `FIREBASE_SERVICE_ACCOUNT_KEY` are set
 - [ ] Rotate the shared staging passwords and DB URLs before production
-- [ ] Separate test database so `npm test` stops writing into staging
+- [x] Separate test database so `npm test` stops writing into staging (2026-11-04: `tests/globalSetup.ts` now uses `TEST_DATABASE_URL`, else a local `DATABASE_URL`, else `postgresql://servlocal:servlocal@localhost:5433/servlocal_test` and throws on any non-local host (checked against the staging host); `docker-compose.test.yml` (RAM-backed postgres:16), `npm run test:db:up|down|migrate`; migrations apply from scratch. Verified with a local Postgres 18 cluster because Docker Desktop was not running: first real baseline **361 passed / 26 failed (6 suites) in ~3 min**. The 26 failures are stale tests from the Client/Worker split, not the DB change: `workers.test.ts` (POST /workers/profile no longer creates a worker row), `reviews.test.ts`, `earnings.test.ts`, `quotes.test.ts` (1), `reschedule.test.ts` (1), `notifications.test.ts` (1) -> fix them as a follow-up. Not tried: `npm run test:db:up` itself (needs Docker Desktop running).)
 - [ ] Play Store (Phase 8, skipped for now): upload keystore, remove `usesCleartextTraffic`, privacy/legal
 - [ ] Small bugs: Urdu `serviceArea` on old worker rows, blank "·" under Date & Time on the Review screen, review the "Hired Pro" label wording
 - [ ] Stripe end-to-end (last, as agreed)

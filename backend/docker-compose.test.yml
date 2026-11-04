@@ -1,0 +1,18 @@
+# Throwaway Postgres for `npm test` (see tests/globalSetup.ts). Data lives in RAM,
+# so `docker compose -f docker-compose.test.yml down` leaves nothing behind.
+services:
+  db:
+    image: postgres:16-alpine
+    ports:
+      - '5433:5432'
+    environment:
+      POSTGRES_USER: servlocal
+      POSTGRES_PASSWORD: servlocal
+      POSTGRES_DB: servlocal_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U servlocal -d servlocal_test']
+      interval: 2s
+      timeout: 3s
+      retries: 15

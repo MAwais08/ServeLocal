@@ -41,7 +41,8 @@ Run from `backend/`:
 ```
 npm install          # first-time setup
 npm run dev           # start dev server (ts-node + nodemon), reads backend/.env
-npm test              # run the full Jest suite (requires backend/.env with a real DATABASE_URL — tests hit the real Neon Postgres database, not a mock)
+npm run test:db:up    # once: start the throwaway Docker Postgres on :5433 and apply migrations (npm run test:db:down to stop)
+npm test              # full Jest suite against that local DB (globalSetup refuses any non-local DATABASE_URL; ALLOW_REMOTE_TEST_DB=1 overrides)
 npx jest tests/auth.test.ts   # run a single test file
 npx tsc --noEmit        # type-check without building (fast sanity check before a full test run)
 npm run build          # tsc compile to dist/
@@ -55,7 +56,7 @@ npx prisma studio       # browse the database
 
 ### Backend gotchas learned the hard way
 
-- **Tests write into the live staging DB** (no separate test DB), and several leave fixtures behind — e.g. `tests/gigs.test.ts` leaves `gigclient_*@example.com` clients and "Gig Test Category"/"Gig Test Hidden Category" rows, which then show up on the mobile Home screen. After any `npm test` run, list and delete leftover non-`qa.*` rows by hand (match narrowly; the QA accounts `qa.client.1031@servlocal.test` / `qa.worker.1031@servlocal.test` are intentional).
+- **Tests run against a local throwaway Postgres, never staging** (changed 2026-11-04): `tests/globalSetup.ts` uses `TEST_DATABASE_URL`, else a local `DATABASE_URL`, else `postgresql://servlocal:servlocal@localhost:5433/servlocal_test` (`docker-compose.test.yml`) and throws on any non-local host. Some tests still leave fixture rows behind, which is now harmless; recreate the container for a clean slate. The older note about deleting leftover rows from staging only applies to rows made by hand while QA-testing.
 - **Booking times in tests and scripts:** use `tests/helpers/slot.ts` `validSlot()`. Booking validation (`booking-validation.service.ts`) checks the *worker's own* time zone (the QA worker is `Asia/Karachi`) against working hours, which default to Mon–Fri 09:00–18:00 with weekends closed, plus a 2-hour notice rule. "Now + 24h" fails on weekends and at night.
 - **Admin login in QA:** the TOTP code can be generated from the admin row — `authenticator.generate(admin.totpSecret)` with `otplib` — instead of an authenticator app.
 - **Worker verification emails/pushes:** approving/rejecting a worker calls `notify()` (DB row + FCM push) and `sendVerificationDecisionEmail()`. Email needs `SMTP_HOST/PORT/USER/PASS` set on Railway (falls back to a console log); push needs `FIREBASE_SERVICE_ACCOUNT_KEY`. The rejection reason lives only in the notification and `audit_logs.meta`, not on the worker row.
