@@ -123,6 +123,11 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
 
   String _money(double v) => '\$${v.toStringAsFixed(0)}';
 
+  static String _dateTimeValue(String date, String time) {
+    final parts = [date, time].where((p) => p.trim().isNotEmpty);
+    return parts.isEmpty ? 'Not chosen yet' : parts.join(' · ');
+  }
+
   Widget _buildOverviewRow({
     required IconData icon,
     required String label,
@@ -316,7 +321,7 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                         _buildOverviewRow(
                           icon: Icons.event_available_rounded,
                           label: 'Date & Time',
-                          value: '${draft.dateLabel} · ${draft.timeLabel}',
+                          value: _dateTimeValue(draft.dateLabel, draft.timeLabel),
                           isHighlight: true,
                           onEdit: () => Navigator.pop(context, 0),
                         ),

@@ -370,7 +370,7 @@ class JobCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final (statusColor, statusBg, statusText) = switch (job.status) {
       JobStatus.active => (SL.coralDark, SL.coralBg, 'Active · ${job.offers} ${job.offers == 1 ? 'Offer' : 'Offers'}'),
-      JobStatus.inProgress => (SL.tealDeep, SL.tealSoft, 'In Progress · Hired Pro'),
+      JobStatus.inProgress => (SL.tealDeep, SL.tealSoft, 'In Progress · Pro hired'),
       JobStatus.completed => (SL.muted, SL.bg, 'Completed ✓'),
       JobStatus.cancelled => (SL.red, SL.redBg, 'Cancelled'),
     };
