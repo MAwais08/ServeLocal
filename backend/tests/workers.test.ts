@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
+import { validSlot } from './helpers/slot';
 
 jest.mock('../src/services/cloudinary.service', () => ({
   uploadPrivateBuffer: jest.fn().mockResolvedValue('cld-private:verification_ids/test-doc.jpg'),
@@ -21,7 +22,7 @@ describe('Worker profile endpoints', () => {
   let userId: string;
 
   beforeEach(async () => {
-    const signupResponse = await request(app).post('/api/auth/signup').send({
+    const signupResponse = await request(app).post('/api/auth/signup').send({ role: 'WORKER',
       email,
       password: 'supersecret123',
       fullName: 'Marcus Johnson',
@@ -51,7 +52,7 @@ describe('Worker profile endpoints', () => {
     expect(response.body.trade).toBe('Master Plumber');
   });
 
-  it('rejects a second profile for the same user', async () => {
+  it('saving the profile again updates the same worker row instead of creating a second', async () => {
     const categoryId = await getPlumbingCategoryId();
     await request(app)
       .post('/api/workers/profile')
@@ -63,7 +64,9 @@ describe('Worker profile endpoints', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ categoryId, trade: 'Electrician', visitFee: 85 });
 
-    expect(response.status).toBe(409);
+    expect(response.status).toBe(201);
+    expect(response.body.trade).toBe('Electrician');
+    expect(await prisma.worker.count({ where: { email } })).toBe(1);
   });
 
   it('fetches a worker profile by userId', async () => {
@@ -121,7 +124,7 @@ describe('Worker profile endpoints', () => {
     expect(response.body.subscriptionStatus).toBeUndefined();
   });
 
-  it('handles concurrent profile creation requests (TOCTOU race)', async () => {
+  it('handles concurrent profile saves without creating duplicates', async () => {
     const categoryId = await getPlumbingCategoryId();
     const payload = { categoryId, trade: 'Master Plumber', visitFee: 75, serviceArea: 'San Francisco, CA' };
 
@@ -136,8 +139,8 @@ describe('Worker profile endpoints', () => {
         .send(payload),
     ]);
 
-    const statuses = results.map(r => r.status).sort();
-    expect(statuses).toEqual([201, 409]);
+    expect(results.map(r => r.status)).toEqual([201, 201]);
+    expect(await prisma.worker.count({ where: { email } })).toBe(1);
   });
 
   it('rejects a profile with a nonexistent categoryId', async () => {
@@ -185,19 +188,6 @@ describe('Worker profile endpoints', () => {
   });
 
   describe('Document upload endpoints', () => {
-    // Uploads are worker-only, but the outer beforeEach signs up a client.
-    beforeEach(async () => {
-      await prisma.client.deleteMany({ where: { email } });
-      const workerSignup = await request(app).post('/api/auth/signup').send({
-        email,
-        password: 'supersecret123',
-        fullName: 'Marcus Johnson',
-        phone: '+15555550068',
-        role: 'WORKER',
-      });
-      token = workerSignup.body.token;
-    });
-
     it('uploads government ID document to Cloudinary and updates worker profile', async () => {
       const categoryId = await getPlumbingCategoryId();
       await request(app)
@@ -249,7 +239,7 @@ describe('GET /api/workers/search', () => {
   });
 
   it('filters workers by categoryId', async () => {
-    const signup = await request(app).post('/api/auth/signup').send({
+    const signup = await request(app).post('/api/auth/signup').send({ role: 'WORKER',
       email: searchEmail,
       password: 'supersecret123',
       fullName: 'Search Worker',
@@ -283,7 +273,7 @@ describe('GET /api/workers/search', () => {
   });
 
   it('does not leak govIdUrl and insuranceDocUrl on public search endpoint', async () => {
-    const signup = await request(app).post('/api/auth/signup').send({
+    const signup = await request(app).post('/api/auth/signup').send({ role: 'WORKER',
       email: leakCheckEmail,
       password: 'supersecret123',
       fullName: 'Leak Check Worker',
@@ -326,7 +316,7 @@ describe('GET /api/workers/search', () => {
     try {
       const categoryId = await getPlumbingCategoryId();
 
-      const inactiveSignup = await request(app).post('/api/auth/signup').send({
+      const inactiveSignup = await request(app).post('/api/auth/signup').send({ role: 'WORKER',
         email: inactiveEmail,
         password: 'supersecret123',
         fullName: 'Inactive Worker',
@@ -338,7 +328,7 @@ describe('GET /api/workers/search', () => {
         .send({ categoryId, trade: 'Plumber', visitFee: 60 });
       // subscriptionStatus defaults to INACTIVE -- no update needed.
 
-      const pastDueSignup = await request(app).post('/api/auth/signup').send({
+      const pastDueSignup = await request(app).post('/api/auth/signup').send({ role: 'WORKER',
         email: pastDueEmail,
         password: 'supersecret123',
         fullName: 'Past Due Worker',
@@ -353,7 +343,7 @@ describe('GET /api/workers/search', () => {
         data: { subscriptionStatus: 'PAST_DUE' },
       });
 
-      const cancelledSignup = await request(app).post('/api/auth/signup').send({
+      const cancelledSignup = await request(app).post('/api/auth/signup').send({ role: 'WORKER',
         email: cancelledEmail,
         password: 'supersecret123',
         fullName: 'Cancelled Worker',
@@ -388,7 +378,7 @@ describe('GET /api/workers/search', () => {
     try {
       const categoryId = await getPlumbingCategoryId();
 
-      const trialingSignup = await request(app).post('/api/auth/signup').send({
+      const trialingSignup = await request(app).post('/api/auth/signup').send({ role: 'WORKER',
         email: trialingEmail,
         password: 'supersecret123',
         fullName: 'Trialing Worker',
@@ -403,7 +393,7 @@ describe('GET /api/workers/search', () => {
         data: { subscriptionStatus: 'TRIALING' },
       });
 
-      const activeSignup = await request(app).post('/api/auth/signup').send({
+      const activeSignup = await request(app).post('/api/auth/signup').send({ role: 'WORKER',
         email: activeEmail,
         password: 'supersecret123',
         fullName: 'Active Worker',
@@ -435,7 +425,7 @@ describe('GET /api/workers/search', () => {
 
     try {
       const categoryId = await getPlumbingCategoryId();
-      const signup = await request(app).post('/api/auth/signup').send({
+      const signup = await request(app).post('/api/auth/signup').send({ role: 'WORKER',
         email: suspendedEmail,
         password: 'supersecret123',
         fullName: 'Suspended Active Worker',
@@ -485,7 +475,7 @@ describe('Worker profile aggregate rating', () => {
       fullName: 'Rating Client',
     phone: '+15555550077',
   });
-    const workerSignup = await request(app).post('/api/auth/signup').send({
+    const workerSignup = await request(app).post('/api/auth/signup').send({ role: 'WORKER',
       email: ratingWorkerEmail,
       password: 'supersecret123',
       fullName: 'Rating Worker',
@@ -510,7 +500,7 @@ describe('Worker profile aggregate rating', () => {
       .set('Authorization', `Bearer ${clientSignup.body.token}`)
       .send({
         workerId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St',
         description: 'Leak',
       });
@@ -541,7 +531,7 @@ describe('Worker profile aggregate rating', () => {
   });
 
   it('returns null avgRating and 0 reviewCount for a worker with no reviews', async () => {
-    const workerSignup = await request(app).post('/api/auth/signup').send({
+    const workerSignup = await request(app).post('/api/auth/signup').send({ role: 'WORKER',
       email: ratingWorkerEmail,
       password: 'supersecret123',
       fullName: 'Rating Worker',
@@ -570,7 +560,7 @@ describe('Worker profile aggregate rating', () => {
 
     try {
       // dual-role-worker has their own worker profile (they are a worker).
-      const dualWorkerSignup = await request(app).post('/api/auth/signup').send({
+      const dualWorkerSignup = await request(app).post('/api/auth/signup').send({ role: 'WORKER',
         email: dualRoleWorkerEmail,
         password: 'supersecret123',
         fullName: 'Dual Role Worker',
@@ -589,7 +579,7 @@ describe('Worker profile aggregate rating', () => {
       });
 
       // A second worker, who dual-role-worker will book AS A CLIENT.
-      const otherWorkerSignup = await request(app).post('/api/auth/signup').send({
+      const otherWorkerSignup = await request(app).post('/api/auth/signup').send({ role: 'WORKER',
         email: dualRoleOtherWorkerEmail,
         password: 'supersecret123',
         fullName: 'Dual Role Other Worker',
@@ -611,7 +601,7 @@ describe('Worker profile aggregate rating', () => {
         .set('Authorization', `Bearer ${dualWorkerToken}`)
         .send({
           workerId: otherWorkerId,
-          scheduledAt: '2026-08-01T09:00:00.000Z',
+          scheduledAt: validSlot(),
           address: '142 Market St',
           description: 'Rewire outlet',
         });

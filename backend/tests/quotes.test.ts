@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
+import { validSlot } from './helpers/slot';
 
 const app = createApp();
 const clientEmail = 'quote-client@example.com';
@@ -83,6 +84,7 @@ async function conversationFixture(): Promise<{
   const categoryId = await getCategoryId('Plumbing');
   const client = await createClientAndToken(clientEmail, 'Quote Client');
   const worker = await createWorkerAndToken(workerEmail, 'Quote Worker', categoryId);
+  await prisma.worker.update({ where: { id: worker.userId }, data: { subscriptionStatus: 'ACTIVE' } });
   const startRes = await request(app)
     .post('/api/conversations/start')
     .set('Authorization', `Bearer ${client.token}`)
@@ -216,7 +218,7 @@ describe('POST /api/conversations/:id/quotes', () => {
       .set('Authorization', `Bearer ${clientToken}`)
       .send({
         quoteId: firstQuote.body.id,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St, San Francisco',
         description: 'Kitchen sink is leaking',
       });

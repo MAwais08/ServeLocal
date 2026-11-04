@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
+import { validSlot } from './helpers/slot';
 
 const app = createApp();
 const clientEmail = 'notif-client@example.com';
@@ -42,11 +43,12 @@ describe('Notifications', () => {
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${workerToken}`)
       .send({ categoryId: category.id, trade: 'Plumber', visitFee: 60 });
+    await prisma.worker.update({ where: { id: workerId }, data: { subscriptionStatus: 'ACTIVE' } });
 
     await request(app)
       .post('/api/bookings')
       .set('Authorization', `Bearer ${clientToken}`)
-      .send({ workerId, scheduledAt: '2026-12-01T15:00:00.000Z', address: '1 Main St, Austin, TX', description: 'Leaky tap' });
+      .send({ workerId, scheduledAt: validSlot(), address: '1 Main St, Austin, TX', description: 'Leaky tap' });
 
     // notify() is fire-and-forget; give the insert a moment.
     await new Promise((resolve) => setTimeout(resolve, 3000));

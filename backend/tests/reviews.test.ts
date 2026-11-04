@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
+import { validSlot } from './helpers/slot';
 
 const app = createApp();
 const clientEmail = 'review-client@example.com';
@@ -46,6 +47,7 @@ async function createCompletedBooking(): Promise<{ bookingId: string; clientToke
     .post('/api/workers/profile')
     .set('Authorization', `Bearer ${workerSignup.body.token}`)
     .send({ categoryId: category.id, trade: 'Master Plumber', visitFee: 75 });
+  await prisma.worker.update({ where: { id: workerId }, data: { subscriptionStatus: 'ACTIVE' } });
 
   const workerToken = await loginAndGetToken(workerEmail);
 
@@ -54,7 +56,7 @@ async function createCompletedBooking(): Promise<{ bookingId: string; clientToke
     .set('Authorization', `Bearer ${clientToken}`)
     .send({
       workerId,
-      scheduledAt: '2026-08-01T09:00:00.000Z',
+      scheduledAt: validSlot(),
       address: '142 Market St',
       description: 'Leak',
     });
@@ -182,6 +184,7 @@ describe('GET /api/workers/:workerId/reviews/summary', () => {
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${workerSignup.body.token}`)
       .send({ categoryId: category.id, trade: 'Master Plumber', visitFee: 75 });
+    await prisma.worker.update({ where: { id: workerId }, data: { subscriptionStatus: 'ACTIVE' } });
     const workerToken = await loginAndGetToken(workerEmail);
 
     for (const rating of ratings) {
@@ -190,7 +193,7 @@ describe('GET /api/workers/:workerId/reviews/summary', () => {
         .set('Authorization', `Bearer ${clientToken}`)
         .send({
           workerId,
-          scheduledAt: '2026-08-01T09:00:00.000Z',
+          scheduledAt: validSlot(),
           address: '142 Market St',
           description: 'Leak',
         });
@@ -271,6 +274,7 @@ describe('GET /api/clients/:clientId/reviews/summary', () => {
       .post('/api/workers/profile')
       .set('Authorization', `Bearer ${workerSignup.body.token}`)
       .send({ categoryId: category.id, trade: 'Master Plumber', visitFee: 75 });
+    await prisma.worker.update({ where: { id: workerSignup.body.user.id }, data: { subscriptionStatus: 'ACTIVE' } });
     const workerToken = await loginAndGetToken(workerEmail);
 
     for (const rating of ratings) {
@@ -279,7 +283,7 @@ describe('GET /api/clients/:clientId/reviews/summary', () => {
         .set('Authorization', `Bearer ${clientToken}`)
         .send({
           workerId: workerSignup.body.user.id,
-          scheduledAt: '2026-08-01T09:00:00.000Z',
+          scheduledAt: validSlot(),
           address: '142 Market St',
           description: 'Leak',
         });

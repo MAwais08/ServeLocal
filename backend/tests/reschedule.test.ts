@@ -2,6 +2,7 @@ import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
 import { signToken } from '../src/utils/jwt';
+import { validSlot } from './helpers/slot';
 
 const app = createApp();
 const clientEmail = 'resched-client@example.com';
@@ -39,6 +40,7 @@ async function setupUsers() {
         categoryId: category.id,
         trade: 'Plumber',
         visitFee: 75,
+        subscriptionStatus: 'ACTIVE',
       },
     });
   }
@@ -77,7 +79,7 @@ describe('Reschedule Booking Flow', () => {
       },
     });
 
-    const newTime = '2026-06-02T14:00:00.000Z';
+    const newTime = validSlot();
     const resReschedule = await request(app)
       .post(`/api/bookings/${booking.id}/reschedule`)
       .set('Authorization', `Bearer ${workerToken}`)
@@ -115,7 +117,7 @@ describe('Reschedule Booking Flow', () => {
     const res = await request(app)
       .post(`/api/bookings/${booking.id}/reschedule`)
       .set('Authorization', `Bearer ${otherToken}`)
-      .send({ proposedAt: '2026-06-02T14:00:00.000Z' });
+      .send({ proposedAt: validSlot() });
 
     expect(res.status).toBe(403);
   });
@@ -137,7 +139,7 @@ describe('Reschedule Booking Flow', () => {
     const res = await request(app)
       .post(`/api/bookings/${booking.id}/reschedule`)
       .set('Authorization', `Bearer ${workerToken}`)
-      .send({ proposedAt: '2026-06-02T14:00:00.000Z' });
+      .send({ proposedAt: validSlot() });
 
     expect(res.status).toBe(409);
   });

@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
+import { validSlot } from './helpers/slot';
 
 const app = createApp();
 const workerEmail = 'earnings-worker@example.com';
@@ -50,7 +51,7 @@ async function completedBooking(workerId: string, workerToken: string, clientTok
     .set('Authorization', `Bearer ${clientToken}`)
     .send({
       workerId,
-      scheduledAt: '2026-08-01T09:00:00.000Z',
+      scheduledAt: validSlot(),
       address: '142 Market St',
       description: 'Leak repair',
     });
@@ -145,7 +146,7 @@ describe('GET /api/workers/me/earnings', () => {
       .set('Authorization', `Bearer ${clientToken}`)
       .send({
         workerId,
-        scheduledAt: '2026-08-01T09:00:00.000Z',
+        scheduledAt: validSlot(),
         address: '142 Market St',
         description: 'Leak repair',
       });
