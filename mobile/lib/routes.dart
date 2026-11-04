@@ -38,7 +38,6 @@ abstract final class Routes {
   static const reviews = '/reviews';
   static const clientReviews = '/client-reviews';
   static const editProfile = '/edit-profile';
-  static const appearance = '/appearance';
   static const changePassword = '/change-password';
   static const privacyPolicy = '/privacy-policy';
   static const termsPolicies = '/terms-policies';

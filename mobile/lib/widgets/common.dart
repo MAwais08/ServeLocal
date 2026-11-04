@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../routes.dart';
 import '../services/api_client.dart';
 import '../theme.dart';
 
@@ -252,13 +253,22 @@ class SLBackButton extends StatelessWidget {
   final VoidCallback? onTap;
   final bool dark;
 
+  /// A screen opened from a push notification on a cold start has nothing under
+  /// it; send the user to their home (splash restores the session) instead of
+  /// leaving Back dead.
+  static Future<void> _back(BuildContext context) async {
+    final nav = Navigator.of(context);
+    if (await nav.maybePop() || !context.mounted) return;
+    nav.pushNamedAndRemoveUntil(Routes.splash, (route) => false);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
       label: 'Back',
       child: GestureDetector(
-        onTap: onTap ?? () => Navigator.of(context).maybePop(),
+        onTap: onTap ?? () => _back(context),
         child: Container(
           width: 40,
           height: 40,

@@ -215,37 +215,6 @@ abstract final class SL {
     );
   }
 
-  // Screens paint their own surfaces from the fixed tokens above rather than
-  // Theme.of(context), so this covers Flutter's own chrome (Material
-  // ripples/dialogs that don't set an explicit color, scrollbars, etc.) —
-  // it's a real dark ThemeData, just not a full per-screen re-skin.
-  static ThemeData darkTheme() {
-    const darkBg = Color(0xFF0F1A1F);
-    const darkCard = Color(0xFF16242B);
-    final base = ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: darkBg,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: teal,
-        brightness: Brightness.dark,
-        primary: tealBright,
-        surface: darkCard,
-      ),
-    );
-    return base.copyWith(
-      textTheme: GoogleFonts.manropeTextTheme(
-        base.textTheme,
-      ).apply(bodyColor: Colors.white, displayColor: Colors.white),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
-      dividerColor: Colors.white24,
-      pageTransitionsTheme: _pageTransitions,
-    );
-  }
-
   // A single, subtle fade on every platform — simple and unobtrusive.
   static const _pageTransitions = PageTransitionsTheme(
     builders: {

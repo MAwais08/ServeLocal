@@ -63,6 +63,8 @@ async function exportUsers(file: string): Promise<void> {
 
   for (const { r, table } of rows) {
     const email = r.email.toLowerCase();
+    // DELETE /users/me anonymizes the row; it must never get a Firebase identity.
+    if (email.endsWith('@deleted.invalid')) continue;
     if (seenEmails.has(email)) {
       skipped.push({
         id: r.id,

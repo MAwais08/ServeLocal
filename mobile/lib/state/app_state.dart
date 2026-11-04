@@ -2104,22 +2104,6 @@ class ChatController extends ChangeNotifier {
   }
 }
 
-/// App-wide preferences (Settings → Appearance). These
-/// are real, persisted-in-session choices — the app's copy stays English and
-/// its screens use the fixed SL design tokens rather than Theme.of(context),
-/// so Appearance's visible effect is limited to Flutter's own chrome
-/// (status bar, dialogs, default Material widgets); it is not a full re-skin.
-class PreferencesController extends ChangeNotifier {
-  String language = 'English';
-  String currency = 'USD (\$)';
-  ThemeMode themeMode = ThemeMode.light;
-
-  void setThemeMode(ThemeMode v) {
-    themeMode = v;
-    notifyListeners();
-  }
-}
-
 enum VerificationStatus { notStarted, pending, verified, rejected }
 
 /// Maps a raw Prisma `verificationStatus` string onto the mobile enum.

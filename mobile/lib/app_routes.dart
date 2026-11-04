@@ -10,7 +10,6 @@ import 'screens/auth/sign_in_screen.dart';
 import 'screens/auth/splash_screen.dart';
 import 'screens/auth/verify_phone_screen.dart';
 import 'screens/client/account_screen.dart';
-import 'screens/client/appearance_screen.dart';
 import 'screens/client/booking_confirm_screen.dart';
 import 'screens/client/booking_confirmed_screen.dart';
 import 'screens/client/booking_detail_screen.dart';
@@ -101,7 +100,6 @@ final Map<String, WidgetBuilder> appRoutes = {
   Routes.reviews: (_) => const ReviewsScreen(),
   Routes.clientReviews: (_) => const ClientReviewsScreen(),
   Routes.editProfile: (_) => const EditProfileScreen(),
-  Routes.appearance: (_) => const AppearanceScreen(),
   Routes.changePassword: (_) => const ChangePasswordScreen(),
   Routes.privacyPolicy: (_) => const PrivacyPolicyScreen(),
   Routes.termsPolicies: (_) => const TermsScreen(),

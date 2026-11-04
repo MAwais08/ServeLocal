@@ -21,12 +21,6 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
-    final prefs = context.watch<PreferencesController>();
-    final appearanceLabel = switch (prefs.themeMode) {
-      ThemeMode.system => 'System',
-      ThemeMode.light => 'Light',
-      ThemeMode.dark => 'Dark',
-    };
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -37,15 +31,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
                 children: [
-                  const SLSectionLabel('Preferences'),
-                  const SizedBox(height: 10),
-                  _group([
-                    _LinkRow(Icons.dark_mode_outlined, 'Appearance',
-                        value: appearanceLabel,
-                        onTap: (ctx) => Navigator.pushNamed(ctx, Routes.appearance),
-                        divider: false),
-                  ]),
-                  const SizedBox(height: 20),
                   const SLSectionLabel('Account & privacy'),
                   const SizedBox(height: 10),
                   _group([
@@ -145,10 +130,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 }
 
 class _LinkRow extends StatelessWidget {
-  const _LinkRow(this.icon, this.label, {this.value, required this.onTap, this.divider = true});
+  const _LinkRow(this.icon, this.label, {required this.onTap, this.divider = true});
   final IconData icon;
   final String label;
-  final String? value;
   final void Function(BuildContext) onTap;
   final bool divider;
 
@@ -175,8 +159,6 @@ class _LinkRow extends StatelessWidget {
             ),
             const SizedBox(width: 13),
             Expanded(child: Text(label, style: SL.manrope(13.5, weight: FontWeight.w700))),
-            if (value != null)
-              Text(value!, style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.hint)),
             const SizedBox(width: 6),
             const Icon(Icons.chevron_right_rounded, size: 17, color: SL.faint),
           ],

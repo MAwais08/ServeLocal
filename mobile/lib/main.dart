@@ -51,7 +51,6 @@ class ServLocalApp extends StatelessWidget {
                 ?.pushNamedAndRemoveUntil(Routes.splash, (route) => false),
         ),
         // Device-level setting, not per-user: survives logout.
-        ChangeNotifierProvider(create: (_) => PreferencesController()),
       ],
       // Signing out bumps the epoch, which rebuilds every per-user controller
       // (and the navigator) from scratch — no previous user's bookings, chats or
@@ -85,14 +84,11 @@ class ServLocalApp extends StatelessWidget {
       ],
       child: Builder(
         builder: (context) {
-          final themeMode = context.watch<PreferencesController>().themeMode;
           return MaterialApp(
             title: 'ServLocal',
             debugShowCheckedModeBanner: false,
             navigatorKey: _rootNavigatorKey,
             theme: SL.theme(),
-            darkTheme: SL.darkTheme(),
-            themeMode: themeMode,
             initialRoute: Routes.splash,
             routes: appRoutes,
             builder: (context, child) {
@@ -242,7 +238,14 @@ class _PushBootstrapState extends State<_PushBootstrap> {
   StreamSubscription<RemoteMessage>? _openedSub;
   bool _launchChecked = false;
 
-  void _openFeed() => _rootNavigatorKey.currentState?.pushNamed(Routes.notifications);
+  bool _feedOpen = false;
+
+  // A cold start from a tap fires both launchMessage and onOpened; open the feed once.
+  void _openFeed() {
+    if (_feedOpen) return;
+    _feedOpen = true;
+    _rootNavigatorKey.currentState?.pushNamed(Routes.notifications).whenComplete(() => _feedOpen = false);
+  }
 
   @override
   void dispose() {
