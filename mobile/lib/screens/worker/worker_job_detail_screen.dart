@@ -22,6 +22,20 @@ class WorkerJobDetailScreen extends StatefulWidget {
 class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
   bool _starting = false;
 
+  static bool _isActive(BookingStatus? status) =>
+      status == null || status == BookingStatus.confirmed || status == BookingStatus.inProgress;
+
+  static String _statusLabel(BookingStatus? status) => switch (status) {
+        BookingStatus.inProgress => 'In Progress',
+        BookingStatus.pending => 'Pending',
+        BookingStatus.proposed => 'New time proposed',
+        BookingStatus.declined => 'Cancelled',
+        BookingStatus.awaitingClientReview => 'Awaiting review',
+        BookingStatus.past => 'Completed',
+        BookingStatus.expired => 'Expired',
+        _ => 'Confirmed',
+      };
+
   Future<void> _makeCall(String? phone, BookingStatus? status) async {
     if (status != BookingStatus.confirmed && status != BookingStatus.inProgress) {
       slSnack(context, 'Calling is available once booking is accepted', icon: Icons.info_outline);
@@ -84,11 +98,11 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
                     Container(
                       width: 6,
                       height: 6,
-                      decoration:
-                          const BoxDecoration(color: SL.greenDot, shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                          color: _isActive(b?.status) ? SL.greenDot : SL.faint, shape: BoxShape.circle),
                     ),
                     const SizedBox(width: 5),
-                    Text(b?.status == BookingStatus.inProgress ? 'In Progress' : 'Confirmed',
+                    Text(_statusLabel(b?.status),
                         style: SL.manrope(11, weight: FontWeight.w800, color: Colors.white)),
                   ],
                 ),
@@ -217,6 +231,9 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
+                  // Only a confirmed or running job can be started or completed; a booking
+                  // opened from a notification may already be cancelled, completed or pending.
+                  if (b == null || _isActive(b.status))
                   SLPrimaryButton(
                     (b?.status == BookingStatus.inProgress)
                         ? 'Complete Job & Log Earnings →'

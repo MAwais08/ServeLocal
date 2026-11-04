@@ -23,18 +23,27 @@ export default function UsersPage() {
   const path = `users/${tab}?page=${page}${query ? `&search=${encodeURIComponent(query)}` : ''}`;
   const { data, error, loading, reload } = useApi<{ workers?: Row[]; clients?: Row[] }>(path);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [suspending, setSuspending] = useState<Row | null>(null);
+  const [reason, setReason] = useState('');
 
   const rows = (tab === 'workers' ? data?.workers : data?.clients) ?? [];
 
-  async function toggle(r: Row) {
-    const reason = r.suspended ? undefined : window.prompt('Reason for suspension (optional)') ?? undefined;
-    if (!r.suspended && reason === undefined) return;
+  async function send(r: Row, why?: string) {
     setActionError(null);
     try {
-      await api(`users/${r.id}/${r.suspended ? 'unsuspend' : 'suspend'}`, { method: 'POST', body: { reason } });
+      await api(`users/${r.id}/${r.suspended ? 'unsuspend' : 'suspend'}`, { method: 'POST', body: { reason: why } });
       await reload();
     } catch (e) {
       setActionError(e instanceof Error ? e.message : 'Action failed');
+    }
+  }
+
+  function toggle(r: Row) {
+    if (r.suspended) {
+      void send(r);
+    } else {
+      setReason('');
+      setSuspending(r);
     }
   }
 
@@ -94,6 +103,34 @@ export default function UsersPage() {
           <Button variant="ghost" disabled={rows.length < 20} onClick={() => setPage(page + 1)}>Next</Button>
         </div>
       </Card>
+      {suspending && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-card">
+            <h2 className="font-display text-lg font-bold">Suspend {suspending.fullName}?</h2>
+            <p className="mt-1 text-sm text-muted">They are blocked from signing in and hidden from search. Their open bookings are not touched.</p>
+            <textarea
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Reason (optional, kept in the audit log)"
+              rows={3}
+              className="mt-3 w-full rounded-xl border border-line p-3 text-sm outline-none focus:border-teal focus:ring-2 focus:ring-teal/20"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setSuspending(null)}>Cancel</Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  const target = suspending;
+                  setSuspending(null);
+                  void send(target, reason.trim() || undefined);
+                }}
+              >
+                Suspend
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

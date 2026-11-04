@@ -4,6 +4,9 @@ import { prisma } from '../src/lib/prisma';
 
 const app = createApp();
 
+// Several tests here hash passwords (bcrypt); under the full serial run they can pass 25 s.
+jest.setTimeout(60000);
+
 describe('POST /api/auth/password-reset/request', () => {
   const email = 'reset-request-test@example.com';
 

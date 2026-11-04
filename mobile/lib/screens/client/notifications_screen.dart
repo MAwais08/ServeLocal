@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/models.dart';
+import '../../routes.dart';
 import '../../services/notification_service.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -49,6 +51,49 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
+  /// Marks the row read, then opens what it is about: the chat for a message,
+  /// the booking for a booking event. Other kinds (e.g. a resolved report) only mark read.
+  Future<void> _open(NotificationController c, AppNotification n) async {
+    c.markRead(n);
+    final nav = Navigator.of(context);
+    final senderId = n.data['senderId'] as String?;
+    if (n.type == 'new_message' && senderId != null && senderId.isNotEmpty) {
+      nav.pushNamed(Routes.chat, arguments: {'otherUserId': senderId, 'partnerName': n.title});
+      return;
+    }
+    final bookingId = n.data['bookingId'] as String?;
+    if (bookingId == null || bookingId.isEmpty) return;
+    final bookings = context.read<BookingController>();
+    Booking? find() {
+      for (final b in bookings.bookings) {
+        if (b.id == bookingId) return b;
+      }
+      return null;
+    }
+
+    var booking = find();
+    if (booking == null) {
+      await bookings.loadBookings();
+      if (!mounted) return;
+      booking = find();
+    }
+    if (booking == null) {
+      slSnack(context, 'This booking is no longer available', icon: Icons.info_outline);
+      return;
+    }
+    if (context.read<SessionState>().isPro) {
+      // A request waiting for an answer belongs on the Jobs list, where Accept/Decline live.
+      if (booking.status == BookingStatus.pending) {
+        nav.pushNamed(Routes.workerJobs);
+      } else {
+        nav.pushNamed(Routes.workerJobDetail, arguments: booking);
+      }
+    } else {
+      bookings.select(booking);
+      nav.pushNamed(Routes.bookingDetail);
+    }
+  }
+
   Widget _body(NotificationController c) {
     if (c.isLoading && c.items.isEmpty) return const Center(child: CircularProgressIndicator());
     if (c.errorMessage != null && c.items.isEmpty) {
@@ -81,7 +126,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             child: Column(
               children: [
                 for (var i = 0; i < c.items.length; i++)
-                  _NotifRow(item: c.items[i], divider: i != c.items.length - 1, onTap: () => c.markRead(c.items[i])),
+                  _NotifRow(item: c.items[i], divider: i != c.items.length - 1, onTap: () => _open(c, c.items[i])),
               ],
             ),
           ),

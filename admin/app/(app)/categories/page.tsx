@@ -9,6 +9,7 @@ export default function CategoriesPage() {
   const { data, error, loading, reload } = useApi<{ categories: Cat[] }>('categories');
   const [form, setForm] = useState({ name: '', group: '', icon: '' });
   const [actionError, setActionError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string; name: string; group: string; icon: string } | null>(null);
 
   async function run(fn: () => Promise<unknown>) {
     setActionError(null);
@@ -25,6 +26,15 @@ export default function CategoriesPage() {
     void run(async () => {
       await api('categories', { method: 'POST', body: form });
       setForm({ name: '', group: '', icon: '' });
+    });
+  }
+
+  function saveEdit() {
+    if (!editing) return;
+    const { id, name, group, icon } = editing;
+    void run(async () => {
+      await api(`categories/${id}`, { method: 'PATCH', body: { name, group, icon } });
+      setEditing(null);
     });
   }
 
@@ -47,16 +57,32 @@ export default function CategoriesPage() {
           <Table head={['', 'Name', 'Group', 'Workers', 'Jobs', 'Status', '']}>
             {data.categories.map((c) => (
               <tr key={c.id}>
-                <Td className="text-xl">{c.icon}</Td>
-                <Td className="font-semibold">{c.name}</Td>
-                <Td>{c.group}</Td>
+                <Td className="text-xl">
+                  {editing?.id === c.id ? <Input value={editing.icon} onChange={(e) => setEditing({ ...editing, icon: e.target.value })} className="w-16" /> : c.icon}
+                </Td>
+                <Td className="font-semibold">
+                  {editing?.id === c.id ? <Input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /> : c.name}
+                </Td>
+                <Td>
+                  {editing?.id === c.id ? <Input value={editing.group} onChange={(e) => setEditing({ ...editing, group: e.target.value })} /> : c.group}
+                </Td>
                 <Td>{c.workerCount}</Td>
                 <Td>{c.jobCount}</Td>
                 <Td>{c.active ? <Badge tone="green">Visible</Badge> : <Badge>Hidden</Badge>}</Td>
-                <Td className="text-right">
-                  <Button variant="ghost" onClick={() => run(() => api(`categories/${c.id}/${c.active ? 'hide' : 'show'}`, { method: 'POST' }))}>
-                    {c.active ? 'Hide' : 'Show'}
-                  </Button>
+                <Td className="space-x-2 whitespace-nowrap text-right">
+                  {editing?.id === c.id ? (
+                    <>
+                      <Button onClick={saveEdit}>Save</Button>
+                      <Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button variant="ghost" onClick={() => setEditing({ id: c.id, name: c.name, group: c.group, icon: c.icon })}>Edit</Button>
+                      <Button variant="ghost" onClick={() => run(() => api(`categories/${c.id}/${c.active ? 'hide' : 'show'}`, { method: 'POST' }))}>
+                        {c.active ? 'Hide' : 'Show'}
+                      </Button>
+                    </>
+                  )}
                 </Td>
               </tr>
             ))}

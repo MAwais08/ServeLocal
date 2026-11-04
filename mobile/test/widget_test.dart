@@ -59,6 +59,7 @@ Widget _verificationHarness(VerificationController v) {
           ..adopt(const AppUser(name: 'Test Pro', email: 'pro@example.com', role: UserRole.pro)),
       ),
       ChangeNotifierProvider<VerificationController>.value(value: v),
+      ChangeNotifierProvider<NotificationController>(create: (_) => NotificationController()),
     ],
     child: const MaterialApp(home: VerificationScreen()),
   );

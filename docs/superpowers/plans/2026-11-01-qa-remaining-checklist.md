@@ -64,3 +64,11 @@ Signup + phone OTP, sign in/out, admin login + 2FA, worker approve/reject (email
 - [ ] Play Store (Phase 8, skipped for now): upload keystore, remove `usesCleartextTraffic`, privacy/legal
 - [x] Small bugs (2026-11-04): the blank "·" under Date & Time on the booking confirm screen (shown when the date or time was not chosen) now prints only the parts that exist, or "Not chosen yet"; "In Progress · Hired Pro" now reads "In Progress · Pro hired"; the Urdu `serviceArea` rows no longer exist on staging (check production data before launch). Not checked on the phone: both labels are one-line text changes, analyze clean, 177 tests pass.
 - [ ] Stripe end-to-end (last, as agreed)
+
+## Follow-ups closed 2026-11-04
+
+- Admin Categories: inline Edit (name, group, icon) -> `PATCH /api/admin/categories/:id`, verified (DB row renamed).
+- Admin Users: suspend now uses a dialog with an optional reason instead of `window.prompt()`; verified in the browser (Cancel path; suspend itself was verified earlier).
+- Notification tap opens the booking (worker: Jobs list for a pending request, job detail otherwise; client: booking detail) or the chat (new: `new_message` notifications carry `senderId`; needs the backend deployed to staging to work for chats, not tested on the phone). Booking row verified on the OnePlus. Found and fixed while testing: the worker job detail showed a cancelled booking as "Confirmed" with a Start Job button; it now shows the real status and hides the button unless the job is confirmed or running.
+- Verification screen shows the admin's rejection reason (taken from the `verification_rejected` notification); verified on the OnePlus.
+- `password-reset.test.ts`: per-file timeout 60 s; passes (110 s for 7 tests, bcrypt-bound).

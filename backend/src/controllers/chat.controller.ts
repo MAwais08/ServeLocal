@@ -306,7 +306,7 @@ function notifyNewMessage(
       type: 'new_message',
       title: sender?.fullName ?? 'New message',
       body: preview.length > 120 ? `${preview.slice(0, 117)}...` : preview,
-      data: { conversationId: conversation.id },
+      data: { conversationId: conversation.id, senderId },
     });
   })().catch((error) => console.warn('[notifyNewMessage]', error));
 }

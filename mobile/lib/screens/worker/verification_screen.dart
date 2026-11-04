@@ -23,13 +23,25 @@ class _VerificationScreenState extends State<VerificationScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<VerificationController>().loadFromServer();
+      if (!mounted) return;
+      context.read<VerificationController>().loadFromServer();
+      context.read<NotificationController>().load();
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final v = context.watch<VerificationController>();
+    // The admin's reason is only stored in the notification they send on rejection.
+    String? rejectionReason;
+    if (v.status == VerificationStatus.rejected) {
+      for (final n in context.watch<NotificationController>().items) {
+        if (n.type == 'verification_rejected') {
+          rejectionReason = n.body;
+          break;
+        }
+      }
+    }
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -41,6 +53,10 @@ class _VerificationScreenState extends State<VerificationScreen> {
                 padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
                 children: [
                   _statusCard(v.status),
+                  if (rejectionReason != null && rejectionReason.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    SLBanner(rejectionReason, bold: 'Reason: ', icon: Icons.info_outline),
+                  ],
                   const SizedBox(height: 18),
                   const SLSectionLabel('Documents'),
                   const SizedBox(height: 10),
