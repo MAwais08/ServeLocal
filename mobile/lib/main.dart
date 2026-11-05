@@ -236,6 +236,7 @@ class _PushBootstrap extends StatefulWidget {
 class _PushBootstrapState extends State<_PushBootstrap> {
   String? _startedFor;
   StreamSubscription<RemoteMessage>? _openedSub;
+  StreamSubscription<RemoteMessage>? _foregroundSub;
   bool _launchChecked = false;
 
   bool _feedOpen = false;
@@ -247,8 +248,26 @@ class _PushBootstrapState extends State<_PushBootstrap> {
     _rootNavigatorKey.currentState?.pushNamed(Routes.notifications).whenComplete(() => _feedOpen = false);
   }
 
+  /// A push that arrives while the app is open also refreshes the list it is about,
+  /// so a new offer or booking change shows up without leaving and re-entering the screen.
+  void _refreshFor(RemoteMessage m) {
+    if (!mounted) return;
+    final type = '${m.data['type'] ?? ''}';
+    if (type.startsWith('booking_')) {
+      context.read<BookingController>().loadBookings();
+    } else if (type.startsWith('job_offer_')) {
+      final jobs = context.read<JobController>();
+      if (context.read<SessionState>().isPro) {
+        jobs.loadJobBoard();
+      } else {
+        jobs.loadMyJobPosts();
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _foregroundSub?.cancel();
     _openedSub?.cancel();
     super.dispose();
   }
@@ -265,6 +284,7 @@ class _PushBootstrapState extends State<_PushBootstrap> {
         try {
           final service = NotificationService();
           _openedSub ??= service.onOpened.listen((_) => _openFeed());
+          _foregroundSub ??= service.onForegroundMessage.listen(_refreshFor);
           if (!_launchChecked) {
             _launchChecked = true;
             service.launchMessage().then((m) {

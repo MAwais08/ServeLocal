@@ -442,7 +442,10 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
 
   Widget _noticeBanner() {
     final earliest = _earliestAvailableSlot();
-    final text = "It's ${_fmtClock(DateTime.now())} — 2-hr notice needed, "
+    // Slots are in the pro's zone, so the clock must be too (the phone may be elsewhere).
+    final off = _offsetMin;
+    final now = off == null ? DateTime.now() : DateTime.now().toUtc().add(Duration(minutes: off));
+    final text = "It's ${_fmtClock(now)}${off == null ? '' : ' for the pro'} — 2-hr notice needed, "
         '${earliest != null ? 'earliest is $earliest.' : 'no slots left today.'}';
     return Container(
       width: double.infinity,
