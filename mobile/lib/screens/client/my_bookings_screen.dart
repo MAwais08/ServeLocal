@@ -176,7 +176,8 @@ class _MyBookingsListState extends State<MyBookingsList> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<BookingController>();
-    if (controller.isLoading || (!controller.hasLoadedBookings && controller.bookings.isEmpty)) {
+    // Skeletons only while there is nothing to show; a reload keeps the list (and scroll position).
+    if (controller.bookings.isEmpty && (controller.isLoading || !controller.hasLoadedBookings)) {
       return _skeletons();
     }
     return switch (widget.tab) {
