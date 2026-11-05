@@ -148,6 +148,8 @@ export async function acceptOffer(req: AuthenticatedRequest, res: Response): Pro
         senderId: offer.workerId,
         price: offer.price,
         message: offer.message,
+        // The client has just accepted this price; the quote is the booking handoff, not a second question.
+        status: 'ACCEPTED',
       },
     });
 

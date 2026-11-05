@@ -143,12 +143,13 @@ class _ChatScreenState extends State<ChatScreen> {
     );
     booking.startFor(pro);
     booking.update((d) {
-      // The issue field caps at 60 chars; the offer message can be longer, so
-      // keep the full text in the description and trim only the issue.
-      d.issueType = item.title.isEmpty
-          ? 'Service visit'
-          : (item.title.length > 60 ? '${item.title.substring(0, 57)}...' : item.title);
-      d.description = item.title;
+      // A quote from a posted job is booked as that job (its own title and description);
+      // otherwise fall back to the quote's message. The issue field caps at 60 chars.
+      final issue = (item.jobTitle != null && item.jobTitle!.trim().isNotEmpty) ? item.jobTitle!.trim() : item.title;
+      d.issueType = issue.isEmpty ? 'Service visit' : (issue.length > 60 ? '${issue.substring(0, 57)}...' : issue);
+      d.description = (item.jobDescription != null && item.jobDescription!.trim().isNotEmpty)
+          ? item.jobDescription!.trim()
+          : item.title;
       d.visitFee = double.tryParse(item.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0;
       d.repairEst = 0;
       d.quoteId = item.refId;
@@ -286,6 +287,7 @@ class _ChatScreenState extends State<ChatScreen> {
           onContinue: () => _startBookingFrom(item),
         ),
       ChatItemKind.image => _ImageBubble(incoming: !mine, url: item.imageUrl!),
+      ChatItemKind.offer => _OfferCard(item: item, mine: mine),
     };
   }
 
@@ -711,8 +713,13 @@ class _QuoteCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (item.jobTitle != null && item.jobTitle!.isNotEmpty) ...[
+                    Text('Job: ${item.jobTitle}', style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.muted)),
+                    const SizedBox(height: 4),
+                  ],
                   Text(item.price, style: SL.sora(20, weight: FontWeight.w800, color: SL.teal)),
-                  if (item.title.isNotEmpty) ...[
+                  // A quote from a posted job repeats the offer card above it; show its message only otherwise.
+                  if (item.title.isNotEmpty && (item.jobTitle == null || item.jobTitle!.isEmpty)) ...[
                     const SizedBox(height: 6),
                     Text(item.title, style: SL.manrope(13, color: SL.body, height: 1.4)),
                   ],
@@ -864,4 +871,66 @@ Widget _actionRow({
       _quoteDeclineButton(onDecline),
     ],
   );
+}
+
+/// A pro's offer on a posted job, as it appears in the chat. The client accepts or
+/// declines it from the job's offers screen; this card only reflects its status.
+class _OfferCard extends StatelessWidget {
+  const _OfferCard({required this.item, required this.mine});
+  final ChatItem item;
+  final bool mine;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color) = switch (item.quoteStatus) {
+      'ACCEPTED' => ('✓ Accepted', SL.green),
+      'DECLINED' => ('Declined', SL.red),
+      _ => (mine ? 'Awaiting the client' : 'Review it in your job post', SL.muted),
+    };
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .86),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(SL.rCardLg),
+          border: Border.all(color: SL.teal.withValues(alpha: .3), width: 1.4),
+          boxShadow: SL.cardShadowLg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.local_offer_outlined, size: 15, color: SL.tealDeep),
+                const SizedBox(width: 8),
+                Text('Offer on a job', style: SL.manrope(12, weight: FontWeight.w800, color: SL.tealDeep)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(item.price, style: SL.sora(20, weight: FontWeight.w800, color: SL.teal)),
+                if (item.text.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Text('· ${item.text}', style: SL.manrope(12.5, color: SL.muted)),
+                ],
+              ],
+            ),
+            if (item.title.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(item.title, style: SL.manrope(13, color: SL.body, height: 1.4)),
+            ],
+            const SizedBox(height: 8),
+            Text(label, style: SL.manrope(12, weight: FontWeight.w800, color: color)),
+          ],
+        ),
+      ),
+    );
+  }
 }

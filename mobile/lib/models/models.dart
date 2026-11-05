@@ -869,7 +869,7 @@ class ServiceGig {
   }
 }
 
-enum ChatItemKind { text, quote, image }
+enum ChatItemKind { text, quote, image, offer }
 
 /// A single item in a chat conversation, mapped from the real backend
 /// `Message`/`Quote` API by [ChatService]/[QuoteController's mapping logic] —
@@ -893,6 +893,8 @@ class ChatItem {
     bool? hasBooking,
     this.bookingStatus,
     this.imageUrl,
+    this.jobTitle,
+    this.jobDescription,
   }) : _hasBooking = hasBooking ?? false;
 
   ChatItem.text({required this.fromClient, required this.time, required this.text})
@@ -906,7 +908,9 @@ class ChatItem {
         accepted = false,
         _hasBooking = false,
         bookingStatus = null,
-        imageUrl = null;
+        imageUrl = null,
+        jobTitle = null,
+        jobDescription = null;
 
   ChatItem.image({required this.fromClient, required this.time, required this.imageUrl})
       : kind = ChatItemKind.image,
@@ -919,7 +923,9 @@ class ChatItem {
         quoteStatus = null,
         accepted = false,
         _hasBooking = false,
-        bookingStatus = null;
+        bookingStatus = null,
+        jobTitle = null,
+        jobDescription = null;
 
   final ChatItemKind kind;
   final bool fromClient;
@@ -941,6 +947,10 @@ class ChatItem {
   set hasBooking(bool? value) => _hasBooking = value ?? false;
   final String? bookingStatus; // PENDING | ACCEPTED | etc.
   final String? imageUrl; // shared photo, fetched from the backend (Cloudinary URL)
+  /// quote from a posted job: that job's own title/description, used to prefill the booking
+  /// (the quote message is the pro's pitch, not what the client asked for).
+  final String? jobTitle;
+  final String? jobDescription;
 
   bool get closed => quoteStatus == 'DECLINED' || quoteStatus == 'SUPERSEDED';
 }

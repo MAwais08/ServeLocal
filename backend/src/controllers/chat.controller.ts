@@ -84,6 +84,7 @@ export async function listConversations(req: AuthenticatedRequest, res: Response
               booking: {
                 select: { id: true, status: true },
               },
+              jobPost: { select: { title: true, description: true } },
             },
           },
         },
@@ -167,6 +168,7 @@ export async function listMessages(req: AuthenticatedRequest, res: Response): Pr
           booking: {
             select: { id: true, status: true },
           },
+          jobPost: { select: { title: true, description: true } },
         },
       },
     },

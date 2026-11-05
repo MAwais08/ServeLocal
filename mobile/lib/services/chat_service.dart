@@ -76,8 +76,11 @@ class ChatService {
       final bookingStatus = quote['bookingStatus'] as String? ??
           (bookingObj is Map ? bookingObj['status']?.toString() : null);
 
+      final jobPost = quote['jobPost'] as Map<String, dynamic>?;
       return ChatItem(
         kind: ChatItemKind.quote,
+        jobTitle: jobPost?['title'] as String?,
+        jobDescription: jobPost?['description'] as String?,
         fromClient: fromClient,
         time: timeStr,
         title: quote['message'] as String? ?? '',
@@ -89,6 +92,25 @@ class ChatService {
         accepted: quote['status'] == 'ACCEPTED',
         hasBooking: hasBooking,
         bookingStatus: bookingStatus,
+      );
+    }
+
+    // A job offer is shown as a card carrying its price, estimate, message and current status.
+    final offer = map['jobOffer'] as Map<String, dynamic>?;
+    if (offer != null) {
+      final price = double.tryParse(offer['price'].toString()) ?? 0;
+      final minutes = (offer['estimatedMinutes'] as num?)?.toInt();
+      final status = offer['status'] as String?;
+      return ChatItem(
+        kind: ChatItemKind.offer,
+        fromClient: fromClient,
+        time: timeStr,
+        title: offer['message'] as String? ?? '',
+        price: '\$${price.toStringAsFixed(0)}',
+        text: minutes == null ? '' : '$minutes min',
+        refId: offer['id'] as String? ?? '',
+        quoteStatus: status,
+        accepted: status == 'ACCEPTED',
       );
     }
 

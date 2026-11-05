@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:servlocal/models/models.dart';
 import 'package:servlocal/services/api_client.dart';
 import 'package:servlocal/services/chat_service.dart';
 
@@ -129,6 +130,49 @@ void main() {
       }));
       final items = await service.getMessages('conv-1', currentUserId: 'me', isPro: false);
       expect(items.first.text, 'Sent an offer');
+    });
+
+    test('maps a job offer that carries its details into an offer card', () async {
+      final service = ChatService(api: FakeApiClient({
+        'messages': [
+          {
+            'id': 'm1',
+            'senderId': 'other-user',
+            'createdAt': '2026-08-11T10:00:00.000Z',
+            'content': null,
+            'jobOfferId': 'jo-1',
+            'jobOffer': {'id': 'jo-1', 'price': '85.00', 'estimatedMinutes': 45, 'message': 'Can come today', 'status': 'ACCEPTED'},
+          },
+        ],
+      }));
+      final items = await service.getMessages('conv-1', currentUserId: 'me', isPro: false);
+      expect(items.first.kind, ChatItemKind.offer);
+      expect(items.first.price, r'$85');
+      expect(items.first.text, '45 min');
+      expect(items.first.title, 'Can come today');
+      expect(items.first.accepted, isTrue);
+    });
+
+    test('maps the posted job behind a quote so a booking can use its title and description', () async {
+      final service = ChatService(api: FakeApiClient({
+        'messages': [
+          {
+            'id': 'm1',
+            'senderId': 'other-user',
+            'createdAt': '2026-08-11T10:00:00.000Z',
+            'quote': {
+              'id': 'q1',
+              'price': '85.00',
+              'message': 'Can come today',
+              'status': 'ACCEPTED',
+              'jobPost': {'title': 'Kitchen tap', 'description': 'Drips all night'},
+            },
+          },
+        ],
+      }));
+      final items = await service.getMessages('conv-1', currentUserId: 'me', isPro: false);
+      expect(items.first.jobTitle, 'Kitchen tap');
+      expect(items.first.jobDescription, 'Drips all night');
     });
 
     test('renders an appointment-request message as a placeholder rather than an empty bubble', () async {

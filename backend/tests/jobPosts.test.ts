@@ -527,10 +527,18 @@ describe('POST /api/offers/:id/accept', () => {
     expect(quotes[0].senderRole).toBe('WORKER');
     expect(quotes[0].senderId).toBe(workerA.userId);
     expect(quotes[0].price.toString()).toBe('95');
-    expect(quotes[0].status).toBe('PENDING');
+    // Accepting the offer is the client's yes; the quote starts accepted so no second tap is needed.
+    expect(quotes[0].status).toBe('ACCEPTED');
 
     const messages = await prisma.message.findMany({ where: { quoteId: quotes[0].id } });
     expect(messages).toHaveLength(1);
+
+    // The chat payload carries the job's own title/description so a booking can be prefilled from it.
+    const chat = await request(app)
+      .get(`/api/conversations/${quotes[0].conversationId}/messages`)
+      .set('Authorization', `Bearer ${client.token}`);
+    const quoteMessage = chat.body.messages.find((m: { quote?: unknown }) => m.quote);
+    expect(quoteMessage.quote.jobPost.title).toBe(validJobPostPayload(categoryId).title);
   }, 120000);
 
   it('rejects accept by a non-owner client', async () => {
