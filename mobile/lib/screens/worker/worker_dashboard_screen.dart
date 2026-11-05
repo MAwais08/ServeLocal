@@ -32,16 +32,17 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     });
   }
 
-  /// Last 7 calendar days (today last), each normalised to the busiest day.
+  /// This calendar week, Monday to Sunday (same window as the "booked" count), each normalised to the busiest day.
   /// An all-zero week returns all-zero bars — an empty chart, not a flat fake.
   ({List<double> bars, List<String> labels}) _weeklyBookings(List<Booking> bookings) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final days = [for (var i = 6; i >= 0; i--) today.subtract(Duration(days: i))];
+    final monday = today.subtract(Duration(days: today.weekday - 1));
+    final days = [for (var i = 0; i < 7; i++) DateTime(monday.year, monday.month, monday.day + i)];
     final counts = List<int>.filled(7, 0);
     for (final b in bookings) {
-      final d = b.scheduledAt;
-      if (d == null) continue;
+      final d = b.scheduledAt?.toLocal();
+      if (d == null || b.status == BookingStatus.declined || b.status == BookingStatus.expired) continue;
       final day = DateTime(d.year, d.month, d.day);
       for (var i = 0; i < 7; i++) {
         if (day == days[i]) {
