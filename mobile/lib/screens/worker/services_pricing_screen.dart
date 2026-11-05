@@ -42,7 +42,10 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
     final reviewSummary = context.watch<ReviewController>().summary;
 
     final allBookings = bookingCtl.bookings;
-    final totalBookings = allBookings.length;
+    // Cancelled/declined/expired bookings are not work the pro has.
+    final totalBookings = allBookings
+        .where((b) => b.status != BookingStatus.declined && b.status != BookingStatus.expired)
+        .length;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
