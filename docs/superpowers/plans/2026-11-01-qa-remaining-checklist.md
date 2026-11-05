@@ -80,3 +80,17 @@ Checked: the client received every worker-side event (dispute resolved, job star
 Fixed: (1) Settings > Log out (and delete account) did not wait for sign-out, so the splash restored the old session and left the app on a blank "Pro" dashboard whose calls returned 401 -> now awaited; (2) declining a new time said "No charge, no harm done. Other pros nearby..." although the booking stays pending -> copy now says so, button "Decline new time"; (3) errors shown as "ApiException(401): ..." -> `ApiException.toString()` now returns only the message.
 
 Noted, not fixed: the worker Profile tab can show a stale verification status until reopened (kept-alive tab); the booking time step says "It's 2:14 PM" using the phone clock while slots are in the worker zone (only visible when phone and worker are in different zones); cancelling a confirmed booking as the client, and finishing a booking from the gig flow, were not run again.
+
+## Two-device pass 2026-11-05 (Pixel 7 = worker, OnePlus 6T = client, staging)
+
+Flow run end to end: post job, offer, accept, quote, booking request, worker accepts, start job, complete (cash + rating), client receipt and review. All working. Bugs found and fixed (commits f778389, 30e3ee2, 2a2ec28, 5e37db3, a152b7e, 94e68ec):
+
+- Client cancel of a booking the server refused showed "Booking cancelled" (status was flipped locally and the failure swallowed). `BookingController.cancel` now restores the status and returns false; detail screen shows an error. Cancel button hidden unless pending/confirmed (server only allows those). Badge reads "Cancelled" when `cancelledBy == CLIENT`.
+- `booking_detail_screen.dart` was double-encoded (`Â·`); repaired.
+- Bookings list swapped to skeletons on every reload (scroll reset); skeletons now only when empty.
+- Worker dashboard "Bookings this week" chart covered the last 7 days while the count used Mon-Sun; both Mon-Sun now. My Gigs header counted cancelled bookings.
+- A push received while the app is open now refreshes bookings / job lists (previously only the notification feed).
+- Booking time notice showed the phone clock; now the pro's clock ("It's 2:46 AM for the pro").
+- Accepting a job offer created a PENDING quote the client had to accept again; the quote is now created ACCEPTED. Offers show as an "Offer on a job" card; a booking from a job quote prefills Issue/Details from the job's own title/description (chat payload carries `quote.jobPost`).
+
+Still untested: Stripe end to end, iOS, document upload from the phone gallery, real SMS/email delivery, production env vars. Minor, not fixed: image messages in chat have no timestamp.
