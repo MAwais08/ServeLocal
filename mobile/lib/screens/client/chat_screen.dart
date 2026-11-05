@@ -286,7 +286,7 @@ class _ChatScreenState extends State<ChatScreen> {
           onDecline: () => _decline(item),
           onContinue: () => _startBookingFrom(item),
         ),
-      ChatItemKind.image => _ImageBubble(incoming: !mine, url: item.imageUrl!),
+      ChatItemKind.image => _ImageBubble(incoming: !mine, url: item.imageUrl!, time: item.time),
       ChatItemKind.offer => _OfferCard(item: item, mine: mine),
     };
   }
@@ -623,33 +623,45 @@ class _Bubble extends StatelessWidget {
 /// Renders a [ChatItem] of kind image as a photo bubble, fetched from the
 /// backend by URL (Cloudinary) rather than held as raw bytes.
 class _ImageBubble extends StatelessWidget {
-  const _ImageBubble({required this.incoming, required this.url});
+  const _ImageBubble({required this.incoming, required this.url, required this.time});
   final bool incoming;
   final String url;
+  final String time;
 
   @override
   Widget build(BuildContext context) {
     return Align(
       alignment: incoming ? Alignment.centerLeft : Alignment.centerRight,
-      child: ClipRRect(
-        borderRadius: BorderRadius.only(
-          topLeft: const Radius.circular(16),
-          topRight: const Radius.circular(16),
-          bottomLeft: Radius.circular(incoming ? 5 : 16),
-          bottomRight: Radius.circular(incoming ? 16 : 5),
-        ),
-        child: Container(
-          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .6),
-          decoration: BoxDecoration(boxShadow: SL.cardShadowLg),
-          child: Image.network(
-            url,
-            fit: BoxFit.cover,
-            loadingBuilder: (context, child, progress) =>
-                progress == null ? child : const SizedBox(height: 160, child: Center(child: CircularProgressIndicator(color: SL.teal))),
-            errorBuilder: (context, error, stack) =>
-                const SizedBox(height: 120, child: Center(child: Icon(Icons.broken_image_outlined, color: SL.hint))),
+      child: Column(
+        crossAxisAlignment: incoming ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(16),
+              topRight: const Radius.circular(16),
+              bottomLeft: Radius.circular(incoming ? 5 : 16),
+              bottomRight: Radius.circular(incoming ? 16 : 5),
+            ),
+            child: Container(
+              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .6),
+              decoration: BoxDecoration(boxShadow: SL.cardShadowLg),
+              child: Image.network(
+                url,
+                fit: BoxFit.cover,
+                loadingBuilder: (context, child, progress) =>
+                    progress == null ? child : const SizedBox(height: 160, child: Center(child: CircularProgressIndicator(color: SL.teal))),
+                errorBuilder: (context, error, stack) =>
+                    const SizedBox(height: 120, child: Center(child: Icon(Icons.broken_image_outlined, color: SL.hint))),
+              ),
+            ),
           ),
-        ),
+          if (time.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 3, left: 4, right: 4),
+              child: Text(time, style: SL.manrope(10.5, color: SL.hint)),
+            ),
+        ],
       ),
     );
   }
