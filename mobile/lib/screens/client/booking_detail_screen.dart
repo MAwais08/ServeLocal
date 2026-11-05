@@ -28,7 +28,16 @@ class BookingDetailScreen extends StatelessWidget {
         ),
       );
     }
-    final confirmed = booking == null || booking.status == BookingStatus.confirmed;
+    final status = booking?.status ?? BookingStatus.confirmed;
+    final (statusLabel, statusColor) = switch (status) {
+      BookingStatus.confirmed => ('Confirmed', SL.greenDot),
+      BookingStatus.inProgress => ('In Progress', SL.tealBright),
+      BookingStatus.awaitingClientReview || BookingStatus.past => ('Completed', SL.greenDot),
+      BookingStatus.pending => ('Pending', SL.yellow),
+      BookingStatus.proposed => ('Proposed', SL.amber),
+      BookingStatus.declined => (booking?.cancelledBy == 'CLIENT' ? 'Cancelled' : 'Declined', SL.red),
+      BookingStatus.expired => ('Expired', SL.faint),
+    };
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -48,10 +57,10 @@ class BookingDetailScreen extends StatelessWidget {
                       width: 6,
                       height: 6,
                       decoration: BoxDecoration(
-                          color: confirmed ? SL.greenDot : SL.yellow, shape: BoxShape.circle),
+                          color: statusColor, shape: BoxShape.circle),
                     ),
                     const SizedBox(width: 5),
-                    Text(confirmed ? 'Confirmed' : 'Pending',
+                    Text(statusLabel,
                         style: SL.manrope(11, weight: FontWeight.w800, color: Colors.white)),
                   ],
                 ),
@@ -66,7 +75,11 @@ class BookingDetailScreen extends StatelessWidget {
                       TextSpan(children: [
                         const TextSpan(text: 'Ref: '),
                         TextSpan(
-                            text: booking?.ref ?? '#SL-2026-4891',
+                            text: booking?.ref.isNotEmpty == true
+                                ? booking!.ref
+                                : (booking != null && booking.id.length >= 8
+                                    ? '#SL-${booking.id.substring(0, 8).toUpperCase()}'
+                                    : '#SL-BOOKING'),
                             style: SL.manrope(12, weight: FontWeight.w800, color: SL.label)),
                       ]),
                       style: SL.manrope(12, color: SL.hint),
@@ -244,7 +257,7 @@ class BookingDetailScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                  ] else ...[
+                  ] else if (status == BookingStatus.pending || status == BookingStatus.confirmed) ...[
                     GestureDetector(
                       onTap: () => _confirmCancel(context, booking),
                       child: Container(
@@ -295,10 +308,16 @@ class BookingDetailScreen extends StatelessWidget {
             child: Text('Keep it', style: SL.manrope(13, weight: FontWeight.w700, color: SL.muted)),
           ),
           TextButton(
-            onPressed: () {
-              if (booking != null) context.read<BookingController>().cancel(booking);
+            onPressed: () async {
               Navigator.pop(ctx);
-              slSnack(context, 'Booking cancelled', icon: Icons.cancel_outlined);
+              if (booking == null) return;
+              final ok = await context.read<BookingController>().cancel(booking);
+              if (!context.mounted) return;
+              if (ok) {
+                slSnack(context, 'Booking cancelled', icon: Icons.cancel_outlined);
+              } else {
+                slSnack(context, 'Couldn\u2019t cancel this booking.', icon: Icons.error_outline);
+              }
             },
             child: Text('Cancel booking', style: SL.manrope(13, weight: FontWeight.w800, color: SL.red)),
           ),

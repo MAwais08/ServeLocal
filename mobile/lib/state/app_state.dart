@@ -1064,13 +1064,8 @@ class BookingController extends ChangeNotifier {
       final idx = _allBookings.indexWhere((b) => b.id == id);
       if (idx != -1) {
         _allBookings[idx] = _mergeBookings(_allBookings[idx], updated);
-      }
-    } catch (e) {
-      final idx = _allBookings.indexWhere((b) => b.id == id);
-      if (idx != -1) {
-        _allBookings[idx].status = BookingStatus.declined;
-      } else {
-        rethrow;
+        // The detail screen reads `active`; point it at the merged copy so it sees cancelledBy.
+        if (_active?.id == id) _active = _allBookings[idx];
       }
     } finally {
       notifyListeners();
@@ -1195,7 +1190,10 @@ class BookingController extends ChangeNotifier {
     return ok;
   }
 
-  void cancel(Booking b) {
+  /// Shows the booking as cancelled at once. Returns false (status restored) when the
+  /// server refused, so the caller can say so instead of claiming it was cancelled.
+  Future<bool> cancel(Booking b) async {
+    final prior = b.status;
     b.status = BookingStatus.declined;
     final idx = _allBookings.indexWhere((item) =>
         (item.id.isNotEmpty && item.id == b.id) ||
@@ -1204,7 +1202,14 @@ class BookingController extends ChangeNotifier {
       _allBookings[idx].status = BookingStatus.declined;
     }
     notifyListeners();
-    if (!_isLocalId(b.id)) cancelBooking(b.id);
+    if (_isLocalId(b.id)) return true;
+    try {
+      await cancelBooking(b.id);
+      return true;
+    } catch (_) {
+      _restoreStatus(b, prior);
+      return false;
+    }
   }
 
   /// Worker proposes a new time. [when] is the real chosen date + time; the two

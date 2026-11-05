@@ -64,6 +64,7 @@ List<Booking> mockBookingsToReturn = [];
   String? lastAddress;
   String? lastDescription;
   String? lastCancelId;
+  bool cancelFails = false;
   @override
   Future<Booking> startBooking(String bookingId) async {
     return Booking(
@@ -152,6 +153,7 @@ List<Booking> mockBookingsToReturn = [];
   @override
   Future<Booking> cancelBooking(String bookingId) async {
     lastCancelId = bookingId;
+    if (cancelFails) throw Exception('refused');
     return mockCancelledBooking ??
         Booking(
           id: bookingId,
@@ -470,6 +472,27 @@ void main() {
 
     // Without the pass-through this is '' and the card's Message button breaks.
     expect(controller.pastBookings.first.clientId, 'client-77');
+  });
+
+  test('BookingController.cancel restores the status and returns false when the server refuses', () async {
+    final fakeService = FakeBookingService()..cancelFails = true;
+    final controller = BookingController(bookingService: fakeService, initialBookings: []);
+    final booking = Booking(
+      id: 'srv-1',
+      ref: 'BK-srv1',
+      pro: Pro(id: 'w1', name: 'P1', initials: 'P1', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B'),
+      service: 'S1',
+      dateLabel: 'D1',
+      timeLabel: 'T1',
+      address: 'A1',
+      total: '100',
+      status: BookingStatus.confirmed,
+    );
+
+    final ok = await controller.cancel(booking);
+
+    expect(ok, isFalse);
+    expect(booking.status, BookingStatus.confirmed);
   });
 
   test('BookingController submitBooking keeps the created booking clientId', () async {
