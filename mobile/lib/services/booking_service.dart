@@ -70,6 +70,19 @@ class BookingService {
     return const WorkerAvailability(slots: []);
   }
 
+  /// One older page of the client's past bookings (page 1 is already in fetchBookings).
+  /// Returns the bookings and whether more pages exist.
+  Future<({List<Booking> bookings, bool hasMore})> fetchPastPage(int page) async {
+    final res = await _api.get('/bookings/mine?status=past&page=$page');
+    final list = <Booking>[];
+    if (res is Map<String, dynamic> && res['bookings'] is List) {
+      for (final item in (res['bookings'] as List)) {
+        if (item is Map<String, dynamic>) list.add(Booking.fromJson(item));
+      }
+    }
+    return (bookings: list, hasMore: res is Map<String, dynamic> && res['hasMore'] == true);
+  }
+
   Future<List<Booking>> fetchBookings() async {
     final results = await Future.wait([
       _api.get('/bookings/mine').catchError((_) => <String, dynamic>{}),

@@ -763,6 +763,29 @@ class BookingController extends ChangeNotifier {
     notifyListeners();
   }
 
+  int _pastPage = 1;
+  bool hasMorePast = true;
+  bool isLoadingMorePast = false;
+
+  /// Appends the next page of older past bookings; loadBookings() keeps them (they are not in its fetch).
+  Future<void> loadMorePast() async {
+    if (isLoadingMorePast || !hasMorePast) return;
+    isLoadingMorePast = true;
+    notifyListeners();
+    try {
+      final page = await _bookingService.fetchPastPage(_pastPage + 1);
+      _pastPage++;
+      final have = _allBookings.map((b) => b.id).toSet();
+      _allBookings = [..._allBookings, ...page.bookings.where((b) => !have.contains(b.id))];
+      hasMorePast = page.hasMore;
+    } catch (_) {
+      // Leave the button available so the user can retry.
+    } finally {
+      isLoadingMorePast = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> loadBookings() async {
     // Skip the first automatic reload after a booking was just submitted.
     // The locally-built booking already has the correct gig price — the API
@@ -1960,7 +1983,36 @@ class ChatController extends ChangeNotifier {
   bool isLoading = false;
   String? errorMessage;
 
-  List<ChatItem> get items => List.unmodifiable(_items);
+  // Messages older than the newest page, loaded on demand ("Load earlier messages").
+  List<ChatItem> _older = [];
+  int _olderPage = 1;
+  bool _olderExhausted = false;
+  bool isLoadingOlder = false;
+  static const _pageSize = 50;
+
+  List<ChatItem> get items => List.unmodifiable([..._older, ..._items]);
+
+  /// True when the newest page was full and no earlier page has come back short.
+  bool get hasOlder => !_olderExhausted && (_older.isNotEmpty || _items.length >= _pageSize);
+
+  Future<void> loadOlder() async {
+    final id = _conversationId;
+    final userId = _currentUserId;
+    if (id == null || userId == null || isLoadingOlder || !hasOlder) return;
+    isLoadingOlder = true;
+    notifyListeners();
+    try {
+      final batch = await _chatService.getMessages(id, currentUserId: userId, isPro: _isPro, page: _olderPage + 1);
+      _olderPage++;
+      _older = [...batch, ..._older];
+      if (batch.length < _pageSize) _olderExhausted = true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
+    } finally {
+      isLoadingOlder = false;
+      notifyListeners();
+    }
+  }
 
   // --- Inbox (the conversation list) -----------------------------------
   // Separate from the per-conversation open()/items state above. Loaded on
@@ -2001,6 +2053,9 @@ class ChatController extends ChangeNotifier {
     // of the round-trip, and (worse) a failed open leaves _conversationId
     // pointing at A, delivering B's next message into A's thread.
     _items = [];
+    _older = [];
+    _olderPage = 1;
+    _olderExhausted = false;
     _conversationId = null;
     _markedRead = false;
     errorMessage = null;

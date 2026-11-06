@@ -366,6 +366,23 @@ describe('GET /api/bookings/mine', () => {
     await cleanupTestBookings();
   });
 
+  it('pages the list: limit caps the page and hasMore says whether another exists', async () => {
+    const token = await createClientAndToken();
+    const workerId = await createWorkerUserId();
+    for (let i = 0; i < 3; i++) {
+      await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ workerId, scheduledAt: validSlot(), address: '142 Market St', description: `Paging ${i}` });
+    }
+    const first = await request(app).get('/api/bookings/mine?limit=2').set('Authorization', `Bearer ${token}`);
+    expect(first.body.bookings).toHaveLength(2);
+    expect(first.body.hasMore).toBe(true);
+    const second = await request(app).get('/api/bookings/mine?limit=2&page=2').set('Authorization', `Bearer ${token}`);
+    expect(second.body.bookings).toHaveLength(1);
+    expect(second.body.hasMore).toBe(false);
+  }, 60000);
+
   it(
     'lists only the authenticated client\'s bookings, filtered by status group',
     async () => {

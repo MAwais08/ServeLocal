@@ -226,6 +226,14 @@ class _ChatScreenState extends State<ChatScreen> {
                         controller: _scroll,
                         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                         children: [
+                          if (chat.hasOlder)
+                            Center(
+                              child: TextButton(
+                                onPressed: chat.isLoadingOlder ? null : () => chat.loadOlder(),
+                                child: Text(chat.isLoadingOlder ? 'Loading…' : 'Load earlier messages',
+                                    style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.teal)),
+                              ),
+                            ),
                           for (var i = 0; i < items.length; i++) ...[
                             if (i > 0) const SizedBox(height: 10),
                             _item(context, items[i], isPro),

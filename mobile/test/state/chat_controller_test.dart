@@ -9,13 +9,15 @@ class FakeChatService extends ChatService {
   final String conversationId;
   final List<ChatItem> messages;
   int getMessagesCallCount = 0;
+  List<ChatItem> olderPage = const [];
 
   @override
   Future<String> startConversation(String otherUserId) async => conversationId;
 
   @override
-  Future<List<ChatItem>> getMessages(String conversationId, {required String currentUserId, required bool isPro}) async {
+  Future<List<ChatItem>> getMessages(String conversationId, {required String currentUserId, required bool isPro, int page = 1}) async {
     getMessagesCallCount++;
+    if (page > 1) return olderPage;
     return messages;
   }
 
@@ -55,7 +57,7 @@ class MultiConversationFakeChatService extends ChatService {
 
   @override
   Future<List<ChatItem>> getMessages(String conversationId,
-      {required String currentUserId, required bool isPro}) async {
+      {required String currentUserId, required bool isPro, int page = 1}) async {
     return threads[conversationId.replaceFirst('conv-', '')] ?? const [];
   }
 
@@ -254,5 +256,19 @@ void main() {
     expect(await chat.sendText('hi'), isTrue);
     expect(await chat.sendQuote(price: 95), isTrue);
     expect(await chat.sendImage([1], 'p.jpg'), isTrue);
+  });
+
+  test('loadOlder prepends earlier messages and stops once a short page comes back', () async {
+    List<ChatItem> texts(int n, String p) => [for (var i = 0; i < n; i++) ChatItem.text(fromClient: true, time: '10:00', text: '$p$i')];
+    final service = FakeChatService(messages: texts(50, 'new'))..olderPage = texts(3, 'old');
+    final chat = ChatController(chatService: service, quoteService: FakeQuoteService());
+    await chat.open('worker-1', currentUserId: 'client-1', isPro: false);
+    expect(chat.hasOlder, isTrue);
+
+    await chat.loadOlder();
+
+    expect(chat.items.length, 53);
+    expect(chat.items.first.text, 'old0');
+    expect(chat.hasOlder, isFalse);
   });
 }

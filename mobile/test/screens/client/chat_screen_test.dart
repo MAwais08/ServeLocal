@@ -18,7 +18,7 @@ class _SeededChatService extends ChatService {
 
   @override
   Future<List<ChatItem>> getMessages(String conversationId,
-          {required String currentUserId, required bool isPro}) async =>
+          {required String currentUserId, required bool isPro, int page = 1}) async =>
       seeded;
 }
 
@@ -31,7 +31,7 @@ class _FailingChatService extends ChatService {
 
   @override
   Future<List<ChatItem>> getMessages(String conversationId,
-          {required String currentUserId, required bool isPro}) async =>
+          {required String currentUserId, required bool isPro, int page = 1}) async =>
       const [];
 }
 

@@ -842,6 +842,18 @@ class _MyBookingsListState extends State<MyBookingsList> {
           _reviewedCard(context, b),
           const SizedBox(height: 14),
         ],
+        Builder(builder: (context) {
+          final c = context.watch<BookingController>();
+          // The first page holds the newest 50 past bookings; offer older ones only when that page was full.
+          if (!c.hasMorePast || past.length < 50) return const SizedBox.shrink();
+          return Center(
+            child: TextButton(
+              onPressed: c.isLoadingMorePast ? null : () => c.loadMorePast(),
+              child: Text(c.isLoadingMorePast ? 'Loading…' : 'Load older bookings',
+                  style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.teal)),
+            ),
+          );
+        }),
       ],
     );
   }

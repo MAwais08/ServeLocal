@@ -45,8 +45,9 @@ class ChatService {
     String conversationId, {
     required String currentUserId,
     required bool isPro,
+    int page = 1,
   }) async {
-    final res = await _api.get('/conversations/$conversationId/messages');
+    final res = await _api.get('/conversations/$conversationId/messages${page > 1 ? '?page=$page' : ''}');
     if (res is Map<String, dynamic> && res['messages'] is List) {
       final list = res['messages'] as List;
       return list

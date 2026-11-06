@@ -241,6 +241,13 @@ function serializeBooking(b: any, viewerId?: string) {
   };
 }
 
+// Lists are paged (newest/soonest first); default 50, max 100. hasMore tells the app to offer "load more".
+function pageParams(query: Record<string, unknown>): { skip: number; take: number; page: number } {
+  const page = Math.max(1, Number.parseInt(String(query.page ?? '1'), 10) || 1);
+  const limit = Math.min(100, Math.max(1, Number.parseInt(String(query.limit ?? '50'), 10) || 50));
+  return { skip: (page - 1) * limit, take: limit + 1, page };
+}
+
 export async function listMyBookings(req: AuthenticatedRequest, res: Response): Promise<void> {
   const clientId = req.user?.userId;
   if (!clientId) {
@@ -264,15 +271,18 @@ export async function listMyBookings(req: AuthenticatedRequest, res: Response): 
         ? [{ scheduledAt: 'asc' }, { createdAt: 'asc' }]
         : [{ updatedAt: 'desc' }, { createdAt: 'desc' }]);
 
-  const bookings = await prisma.booking.findMany({
+  const { skip, take } = pageParams(req.query);
+  const rows = await prisma.booking.findMany({
     where: whereClause,
     include: bookingInclude,
     orderBy: orderByClause,
+    skip,
+    take,
   });
+  const hasMore = rows.length === take;
+  const serialized = rows.slice(0, take - 1).map((b) => serializeBooking(b, clientId));
 
-  const serialized = bookings.map((b) => serializeBooking(b, clientId));
-
-  res.status(200).json({ bookings: serialized });
+  res.status(200).json({ bookings: serialized, hasMore });
 }
 
 export async function listWorkerJobs(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -302,15 +312,18 @@ export async function listWorkerJobs(req: AuthenticatedRequest, res: Response): 
         ? [{ updatedAt: 'desc' }, { createdAt: 'desc' }]
         : [{ scheduledAt: 'asc' }, { createdAt: 'asc' }]);
 
-  const bookings = await prisma.booking.findMany({
+  const { skip, take } = pageParams(req.query);
+  const rows = await prisma.booking.findMany({
     where: whereClause,
     include: bookingInclude,
     orderBy: orderByClause,
+    skip,
+    take,
   });
+  const hasMore = rows.length === take;
+  const serialized = rows.slice(0, take - 1).map((b) => serializeBooking(b, workerId));
 
-  const serialized = bookings.map((b) => serializeBooking(b, workerId));
-
-  res.status(200).json({ bookings: serialized });
+  res.status(200).json({ bookings: serialized, hasMore });
 }
 
 export async function getBooking(req: AuthenticatedRequest, res: Response): Promise<void> {
