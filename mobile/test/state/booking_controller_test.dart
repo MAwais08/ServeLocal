@@ -20,6 +20,12 @@ class _FailingCompleteService extends BookingService {
 }
 
 class FakeBookingService extends BookingService {
+  List<Booking> pastPageTwo = const [];
+  bool pastPageTwoHasMore = false;
+  @override
+  Future<({List<Booking> bookings, bool hasMore})> fetchPastPage(int page) async =>
+      (bookings: pastPageTwo, hasMore: pastPageTwoHasMore);
+
   @override
   Future<Booking> completeBooking(String bookingId, double finalAmount) async {
     return Booking(
@@ -396,6 +402,28 @@ void main() {
     expect(fakeService.lastDescription, 'Fix light switch');
     expect(fakeService.lastScheduledAt, contains('Z')); // ISO 8601 UTC
     expect(controller.upcomingBookings.first.id, 'b-100');
+  });
+
+  test('loadMorePast appends older past bookings without duplicates and stops at the last page', () async {
+    Booking past(String id) => Booking(
+          id: id,
+          ref: 'BK-$id',
+          pro: Pro(id: 'w1', name: 'P', initials: 'P', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B'),
+          service: 'S',
+          dateLabel: 'D',
+          timeLabel: 'T',
+          address: 'A',
+          total: '100',
+          status: BookingStatus.past,
+        );
+    final service = FakeBookingService()..pastPageTwo = [past('b-old1'), past('b-old2')];
+    final controller = BookingController(bookingService: service, initialBookings: [past('srv-1')]);
+
+    await controller.loadMorePast();
+    await controller.loadMorePast(); // second call is a no-op once the last page came back
+
+    expect(controller.pastBookings.map((b) => b.id).toSet(), {'srv-1', 'b-old1', 'b-old2'});
+    expect(controller.hasMorePast, isFalse);
   });
 
   test('BookingController cancelBooking calls service and updates status', () async {
