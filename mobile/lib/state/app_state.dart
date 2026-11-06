@@ -763,6 +763,45 @@ class BookingController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Older pages of the lists whose first page loadBookings() fetches (key = endpoint path).
+  final Map<String, int> _morePage = {};
+  final Map<String, bool> _moreLeft = {};
+  bool isLoadingMore = false;
+  static const _clientUpcomingPath = '/bookings/mine';
+  static const _workerPaths = [
+    '/bookings/worker/mine',
+    '/bookings/worker/mine?status=pending',
+    '/bookings/worker/mine?status=completed',
+  ];
+
+  bool get hasMoreUpcoming => _moreLeft[_clientUpcomingPath] ?? true;
+  bool get hasMoreWorker => _workerPaths.any((p) => _moreLeft[p] ?? true);
+
+  Future<void> loadMoreUpcoming() => _loadMorePaths([_clientUpcomingPath]);
+  Future<void> loadMoreWorker() => _loadMorePaths(_workerPaths);
+
+  Future<void> _loadMorePaths(List<String> paths) async {
+    if (isLoadingMore) return;
+    isLoadingMore = true;
+    notifyListeners();
+    try {
+      for (final path in paths) {
+        if (_moreLeft[path] == false) continue;
+        final next = (_morePage[path] ?? 1) + 1;
+        final page = await _bookingService.fetchPage(path, next);
+        _morePage[path] = next;
+        _moreLeft[path] = page.hasMore;
+        final have = _allBookings.map((b) => b.id).toSet();
+        _allBookings = [..._allBookings, ...page.bookings.where((b) => !have.contains(b.id))];
+      }
+    } catch (_) {
+      // Leave the button available so the user can retry.
+    } finally {
+      isLoadingMore = false;
+      notifyListeners();
+    }
+  }
+
   int _pastPage = 1;
   bool hasMorePast = true;
   bool isLoadingMorePast = false;

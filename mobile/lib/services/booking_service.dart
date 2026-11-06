@@ -72,8 +72,12 @@ class BookingService {
 
   /// One older page of the client's past bookings (page 1 is already in fetchBookings).
   /// Returns the bookings and whether more pages exist.
-  Future<({List<Booking> bookings, bool hasMore})> fetchPastPage(int page) async {
-    final res = await _api.get('/bookings/mine?status=past&page=$page');
+  Future<({List<Booking> bookings, bool hasMore})> fetchPastPage(int page) =>
+      fetchPage('/bookings/mine?status=past', page);
+
+  /// One page of any booking list endpoint ([path] may already carry a query string).
+  Future<({List<Booking> bookings, bool hasMore})> fetchPage(String path, int page) async {
+    final res = await _api.get('$path${path.contains('?') ? '&' : '?'}page=$page');
     final list = <Booking>[];
     if (res is Map<String, dynamic> && res['bookings'] is List) {
       for (final item in (res['bookings'] as List)) {

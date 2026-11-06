@@ -437,6 +437,18 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
             _buildBookingCard(booking),
             const SizedBox(height: 14),
           ],
+        Builder(builder: (context) {
+          final c = context.watch<BookingController>();
+          // Each list's first page holds 50; offer more only once the worker has at least that many.
+          if (!c.hasMoreWorker || allBookings.length < 50) return const SizedBox.shrink();
+          return Center(
+            child: TextButton(
+              onPressed: c.isLoadingMore ? null : () => c.loadMoreWorker(),
+              child: Text(c.isLoadingMore ? 'Loading…' : 'Load more jobs',
+                  style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.teal)),
+            ),
+          );
+        }),
       ],
     );
   }

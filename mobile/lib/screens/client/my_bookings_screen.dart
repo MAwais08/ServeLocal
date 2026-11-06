@@ -283,6 +283,18 @@ class _MyBookingsListState extends State<MyBookingsList> {
                 .slideY(begin: .08, end: 0, duration: slMotion(context, 320.ms)),
             const SizedBox(height: 14),
           ],
+        Builder(builder: (context) {
+          final c = context.watch<BookingController>();
+          // The first page holds the soonest 50; offer more only when that page was full.
+          if (!c.hasMoreUpcoming || upcoming.length < 50) return const SizedBox.shrink();
+          return Center(
+            child: TextButton(
+              onPressed: c.isLoadingMore ? null : () => c.loadMoreUpcoming(),
+              child: Text(c.isLoadingMore ? 'Loading…' : 'Load more bookings',
+                  style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.teal)),
+            ),
+          );
+        }),
       ],
     );
   }

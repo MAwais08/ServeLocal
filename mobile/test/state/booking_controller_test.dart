@@ -20,6 +20,14 @@ class _FailingCompleteService extends BookingService {
 }
 
 class FakeBookingService extends BookingService {
+  List<Booking> pageTwo = const [];
+  String? lastPagePath;
+  @override
+  Future<({List<Booking> bookings, bool hasMore})> fetchPage(String path, int page) async {
+    lastPagePath = path;
+    return (bookings: pageTwo, hasMore: false);
+  }
+
   List<Booking> pastPageTwo = const [];
   bool pastPageTwoHasMore = false;
   @override
@@ -424,6 +432,28 @@ void main() {
 
     expect(controller.pastBookings.map((b) => b.id).toSet(), {'srv-1', 'b-old1', 'b-old2'});
     expect(controller.hasMorePast, isFalse);
+  });
+
+  test('loadMoreUpcoming fetches the next page of the upcoming list and appends it', () async {
+    final extra = Booking(
+      id: 'srv-up2',
+      ref: 'BK-up2',
+      pro: Pro(id: 'w1', name: 'P', initials: 'P', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B'),
+      service: 'S',
+      dateLabel: 'D',
+      timeLabel: 'T',
+      address: 'A',
+      total: '100',
+      status: BookingStatus.confirmed,
+    );
+    final service = FakeBookingService()..pageTwo = [extra];
+    final controller = BookingController(bookingService: service, initialBookings: []);
+
+    await controller.loadMoreUpcoming();
+
+    expect(service.lastPagePath, '/bookings/mine');
+    expect(controller.upcomingBookings.map((b) => b.id), ['srv-up2']);
+    expect(controller.hasMoreUpcoming, isFalse);
   });
 
   test('BookingController cancelBooking calls service and updates status', () async {
