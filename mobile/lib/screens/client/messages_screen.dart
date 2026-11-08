@@ -278,19 +278,21 @@ class _ThreadRow extends StatelessWidget {
             Stack(
               children: [
                 SLAvatar(thread.initials, gradient: thread.gradient, size: 48),
-                Positioned(
-                  bottom: 1,
-                  right: 1,
-                  child: Container(
-                    width: 11,
-                    height: 11,
-                    decoration: BoxDecoration(
-                      color: thread.online ? SL.greenDot : SL.faint,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2),
+                // Presence is not tracked by the backend yet; never show a status dot that cannot be true.
+                if (thread.online)
+                  Positioned(
+                    bottom: 1,
+                    right: 1,
+                    child: Container(
+                      width: 11,
+                      height: 11,
+                      decoration: BoxDecoration(
+                        color: SL.greenDot,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
             const SizedBox(width: 12),

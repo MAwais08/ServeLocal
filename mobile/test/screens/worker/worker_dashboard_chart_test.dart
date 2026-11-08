@@ -76,7 +76,7 @@ List<Container> _barContainers(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('an empty week renders seven zero-height bars and does not throw', (tester) async {
+  testWidgets('an empty week shows the empty state instead of bars and does not throw', (tester) async {
     tester.view.physicalSize = const Size(1400, 3000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -93,9 +93,9 @@ void main() {
 
     expect(tester.takeException(), isNull);
 
-    final bars = _barContainers(tester);
-    expect(bars.length, 7);
-    expect(bars.every((c) => c.constraints!.maxHeight == 0.0), isTrue);
+    // No bookings this week: a plain empty state, never a chart of fake or zero-height bars.
+    expect(find.text('No bookings this week'), findsOneWidget);
+    expect(_barContainers(tester), isEmpty);
   });
 
   testWidgets('bookings on two distinct days in the last 7 produce at least two non-zero bars',
@@ -109,8 +109,9 @@ void main() {
     // dashboard charts (days 1 and 3 stay in range even if the clock is near
     // midnight when the suite runs).
     final now = DateTime.now();
-    final b1 = _bookingOn(now.subtract(const Duration(days: 1)), 'aaa111');
-    final b2 = _bookingOn(now.subtract(const Duration(days: 3)), 'bbb222');
+    final monday = DateTime(now.year, now.month, now.day - (now.weekday - 1), 12);
+    final b1 = _bookingOn(monday, 'aaa111');
+    final b2 = _bookingOn(monday.add(const Duration(days: 2)), 'bbb222');
 
     final booking = BookingController(
       bookingService: _FakeBookingService([b1, b2]),

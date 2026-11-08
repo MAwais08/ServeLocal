@@ -207,17 +207,7 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
                             style: SL.sora(14, weight: FontWeight.w800, color: Colors.white),
                           ),
                           const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: .22),
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Text(
-                              '+ New',
-                              style: SL.manrope(10.5, weight: FontWeight.w800, color: Colors.white),
-                            ),
-                          ),
+                          const Icon(Icons.arrow_forward_rounded, size: 20, color: Colors.white70),
                         ],
                       ),
                     ),

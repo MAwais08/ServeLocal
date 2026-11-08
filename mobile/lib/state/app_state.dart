@@ -1973,7 +1973,7 @@ class ChatThread {
     if (content.isNotEmpty) return content;
     final imageUrl = (last['imageUrl'] as String?)?.trim() ?? '';
     if (imageUrl.isNotEmpty) return 'Photo';
-    if (last['quote'] != null) return 'Quote';
+    if (last['quote'] != null) return 'Sent a quote';
     if (last['jobOffer'] != null) return 'Sent an offer';
     if (last['appointmentRequest'] != null) return 'Proposed an appointment';
     return '';

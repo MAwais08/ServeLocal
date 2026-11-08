@@ -314,7 +314,8 @@ class _CategoryPhotoPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     final (gradient, icon) = _categoryPhotoStyle(category);
     return Container(
-      height: 160,
+      // A placeholder carries no information, so it takes less room than a real photo.
+      height: 120,
       width: double.infinity,
       decoration: BoxDecoration(gradient: gradient),
       child: Center(

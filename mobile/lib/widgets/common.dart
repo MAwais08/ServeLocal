@@ -1051,7 +1051,10 @@ class SLStatCell extends StatelessWidget {
               style: SL.sora(17, weight: FontWeight.w800, color: valueColor),
             ),
             const SizedBox(height: 2),
-            Text(label, style: SL.manrope(11, color: SL.hint)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, maxLines: 1, style: SL.manrope(11, color: SL.hint)),
+            ),
           ],
         ),
       ),

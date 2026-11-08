@@ -34,7 +34,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
 
   /// This calendar week, Monday to Sunday (same window as the "booked" count), each normalised to the busiest day.
   /// An all-zero week returns all-zero bars — an empty chart, not a flat fake.
-  ({List<double> bars, List<String> labels}) _weeklyBookings(List<Booking> bookings) {
+  ({List<double> bars, List<String> labels, List<int> counts}) _weeklyBookings(List<Booking> bookings) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final monday = today.subtract(Duration(days: today.weekday - 1));
@@ -56,14 +56,15 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     return (
       bars: [for (final c in counts) busiest == 0 ? 0.0 : c / busiest],
       labels: [for (final d in days) letters[d.weekday - 1]],
+      counts: counts,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<BookingController>();
+    final loaded = controller.hasLoadedBookings;
     final requestCount = controller.requestCount;
-    final unreadMessages = context.watch<ChatController>().threads.fold<int>(0, (sum, t) => sum + t.unread);
     final confirmed = controller.confirmed;
     final now = DateTime.now();
     final completedThisMonth = controller.bookings.where((b) =>
@@ -97,11 +98,16 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                       shadow: SL.floatShadow,
                       child: Row(
                         children: [
-                          SLStatCell('\$${earningsThisMonth.toStringAsFixed(0)}', 'This month',
+                          // A dash until the first load finishes, so a slow connection never shows false zeros.
+                          SLStatCell(loaded ? '\$${earningsThisMonth.toStringAsFixed(0)}' : '–', 'This month',
                               valueColor: SL.teal),
-                          SLStatCell('$jobsDoneThisMonth', 'Jobs done'),
-                          const SLStatCell('100%', 'Cash kept',
-                              valueColor: SL.green, divider: false),
+                          SLStatCell(loaded ? '$jobsDoneThisMonth' : '–', 'Jobs done'),
+                          Builder(builder: (context) {
+                            final reviews = context.watch<ReviewController>().summary;
+                            final rated = reviews.total > 0 && reviews.avgRating != null;
+                            return SLStatCell(rated ? reviews.avgRating!.toStringAsFixed(1) : '–', 'Rating',
+                                valueColor: SL.amber, divider: false);
+                          }),
                         ],
                       ),
                     ),
@@ -116,6 +122,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                         _requestBanner(context, requestCount),
                         const SizedBox(height: 16),
                       ],
+                      _shortcutRow(context),
+                      const SizedBox(height: 22),
                       Builder(builder: (context) {
                         final today = DateTime(now.year, now.month, now.day);
                         final todaysJobs = confirmed.where((b) {
@@ -132,21 +140,12 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                                 onAction: () => Navigator.pushNamed(context, Routes.workerJobs)),
                             const SizedBox(height: 11),
                             if (todaysJobs.isEmpty)
-                              SLCard(
-                                child: Text('No jobs scheduled for today — accepted bookings scheduled for today will show up here.',
-                                    style: SL.manrope(12.5, color: SL.hint)),
-                              )
+                              _todayEmpty(context, confirmed.where((b) => b.scheduledAt != null && b.scheduledAt!.isAfter(now)).toList()
+                                ..sort((a, b) => a.scheduledAt!.compareTo(b.scheduledAt!)))
                             else
                               for (var i = 0; i < todaysJobs.length; i++) ...[
                                 if (i > 0) const SizedBox(height: 10),
-                                _jobCard(context,
-                                    time: todaysJobs[i].timeLabel,
-                                    confirmed: true,
-                                    title: '${todaysJobs[i].service} · ${todaysJobs[i].clientName}',
-                                    meta: '${todaysJobs[i].address} · ',
-                                    amount: '\$${todaysJobs[i].total.toStringAsFixed(0)}',
-                                    onTap: () => Navigator.pushNamed(context, Routes.workerJobDetail,
-                                        arguments: todaysJobs[i])),
+                                _jobCard(context, todaysJobs[i]),
                               ],
                           ],
                         );
@@ -155,35 +154,6 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                       _earningsChart(context),
                       const SizedBox(height: 14),
                       _jobBoardCard(context, openJobs),
-                      const SizedBox(height: 18),
-                      Text('Quick actions', style: SL.sora(16)),
-                      const SizedBox(height: 11),
-                      Row(
-                        children: [
-                          Expanded(
-                              child: _quickAction(context, Icons.calendar_today_outlined,
-                                  'My Calendar', Routes.calendar)),
-                          const SizedBox(width: 10),
-                          Expanded(
-                              child: _quickAction(context, Icons.chat_bubble_outline_rounded,
-                                  'Messages', Routes.messages,
-                                  badge: unreadMessages > 0 ? '$unreadMessages' : null)),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                              child: _quickAction(context, Icons.construction_outlined,
-                                  'Services', Routes.servicesPricing)),
-                          const SizedBox(width: 10),
-                          Expanded(
-                              child: _quickAction(context, Icons.credit_card_rounded,
-                                  'Subscription', Routes.subscription)),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      _quickAction(context, Icons.payments_outlined, 'My Earnings', Routes.earnings),
                     ],
                   ),
                 ),
@@ -292,6 +262,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: SL.sora(17, color: Colors.white, spacing: -.3)),
                       Text.rich(
                         TextSpan(children: [
@@ -361,55 +333,110 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     );
   }
 
-  Widget _jobCard(BuildContext context,
-      {required String time,
-      required bool confirmed,
-      required String title,
-      required String meta,
-      required String amount,
-      VoidCallback? onTap}) {
+  /// A job for today: a time block on the left (the thing a worker scans for), then
+  /// service, client and address, and the price or "cash on completion".
+  Widget _jobCard(BuildContext context, Booking b) {
+    final parts = b.timeLabel.split(' '); // e.g. "2:52 AM CT"
+    final clock = parts.isNotEmpty ? parts[0] : b.timeLabel;
+    final meridiem = parts.length > 1 ? parts[1] : '';
+    final priced = (double.tryParse(b.total.toStringAsFixed(0)) ?? 0) > 0;
     return SLCard(
-      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-      onTap: onTap,
-      child: Column(
+      padding: const EdgeInsets.all(14),
+      onTap: () => Navigator.pushNamed(context, Routes.workerJobDetail, arguments: b),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(time,
-                    style: SL.manrope(12, weight: FontWeight.w800, color: SL.teal)),
+          Container(
+            width: 62,
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [SL.teal.withValues(alpha: .16), SL.tealBright.withValues(alpha: .07)],
               ),
-              confirmed ? const SLStatusBadge.confirmed() : const SLStatusBadge.pending(),
-            ],
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              children: [
+                Text(clock, style: SL.sora(16, weight: FontWeight.w800, color: SL.tealDeep)),
+                if (meridiem.isNotEmpty)
+                  Text(meridiem, style: SL.manrope(11, weight: FontWeight.w800, color: SL.tealDeep.withValues(alpha: .75))),
+              ],
+            ),
           ),
-          const SizedBox(height: 5),
-          Text(title, style: SL.manrope(14, weight: FontWeight.w800)),
-          const SizedBox(height: 3),
-          Text.rich(
-            TextSpan(children: [
-              TextSpan(text: meta),
-              TextSpan(
-                  text: amount,
-                  style: SL.manrope(12, weight: FontWeight.w800, color: SL.ink)),
-            ]),
-            style: SL.manrope(12, color: SL.muted),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(b.service, maxLines: 1, overflow: TextOverflow.ellipsis, style: SL.manrope(14, weight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                _jobMeta(Icons.person_outline_rounded, b.clientName),
+                const SizedBox(height: 2),
+                _jobMeta(Icons.place_outlined, b.address),
+                const SizedBox(height: 8),
+                Text(priced ? '\$${b.total.toStringAsFixed(0)} cash' : 'Cash on completion',
+                    style: SL.manrope(12, weight: FontWeight.w800, color: SL.tealDeep)),
+              ],
+            ),
           ),
+          const SizedBox(width: 8),
+          const Icon(Icons.chevron_right_rounded, size: 22, color: SL.hint),
+        ],
+      ),
+    );
+  }
+
+  Widget _jobMeta(IconData icon, String text) {
+    return Row(
+      children: [
+        Icon(icon, size: 14, color: SL.hint),
+        const SizedBox(width: 5),
+        Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: SL.manrope(12, color: SL.muted))),
+      ],
+    );
+  }
+
+  /// Empty state for "no jobs today": says so plainly and points at the next job, if any.
+  Widget _todayEmpty(BuildContext context, List<Booking> upcoming) {
+    final next = upcoming.isEmpty ? null : upcoming.first;
+    String? nextLine;
+    if (next != null) {
+      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      final d = next.scheduledAt!.toLocal();
+      nextLine = 'Next: ${days[d.weekday - 1]} ${d.day}/${d.month} · ${next.timeLabel} · ${next.service}';
+    }
+    return SLCard(
+      padding: const EdgeInsets.all(16),
+      onTap: () => Navigator.pushNamed(context, next != null ? Routes.workerJobs : Routes.jobBoard),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(color: SL.teal.withValues(alpha: .1), borderRadius: BorderRadius.circular(15)),
+            child: const Icon(Icons.event_available_rounded, size: 23, color: SL.tealDeep),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Nothing scheduled today', style: SL.manrope(14, weight: FontWeight.w800)),
+                const SizedBox(height: 3),
+                Text(nextLine ?? 'Browse the Job Board to find your next job.',
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: SL.manrope(12, color: SL.muted, height: 1.35)),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, size: 22, color: SL.hint),
         ],
       ),
     );
   }
 
   Widget _earningsChart(BuildContext context) {
-    const barColors = [
-      Color(0xFFD9EEF1),
-      Color(0xFF9BD4DC),
-      Color(0xFFD9EEF1),
-      Color(0xFF4FB4C0),
-      SL.teal,
-      Color(0xFFD9EEF1),
-      Color(0xFFEAF2F4),
-    ];
     final bookings = context.watch<BookingController>().bookings;
     final week = _weeklyBookings(bookings);
     final now = DateTime.now();
@@ -422,52 +449,120 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
       return !local.isBefore(startOfWeek) && local.isBefore(endOfWeek) &&
              b.status != BookingStatus.declined && b.status != BookingStatus.expired;
     }).length;
+    final loaded = context.watch<BookingController>().hasLoadedBookings;
+    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const trackHeight = 84.0;
     return SLCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(child: Text('Bookings this week', style: SL.sora(14))),
-              Text('$booked booked',
-                  style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.teal)),
+              Expanded(child: Text('This week', style: SL.sora(15))),
+              if (loaded && booked > 0)
+                Text('$booked ${booked == 1 ? 'booking' : 'bookings'}',
+                    style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.tealDeep)),
             ],
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 64,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = 0; i < 7; i++) ...[
-                  if (i > 0) const SizedBox(width: 7),
+          const SizedBox(height: 14),
+          if (loaded && booked == 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(color: SL.teal.withValues(alpha: .1), borderRadius: BorderRadius.circular(14)),
+                    child: const Icon(Icons.bar_chart_rounded, size: 22, color: SL.tealDeep),
+                  ),
+                  const SizedBox(width: 14),
                   Expanded(
-                    child: Container(
-                      height: 64 * week.bars[i],
-                      decoration: BoxDecoration(
-                        color: barColors[i],
-                        borderRadius:
-                            const BorderRadius.vertical(top: Radius.circular(6)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('No bookings this week', style: SL.manrope(13.5, weight: FontWeight.w800)),
+                        const SizedBox(height: 2),
+                        Text('Your week fills in as clients book you.',
+                            style: SL.manrope(12, color: SL.muted)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else ...[
+            SizedBox(
+              height: trackHeight + 18,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (var i = 0; i < 7; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (week.counts[i] > 0)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Text('${week.counts[i]}',
+                                  style: SL.manrope(11, weight: FontWeight.w800,
+                                      color: i == today.weekday - 1 ? SL.tealDeep : SL.muted)),
+                            ),
+                          // A faint full-height track behind each day, so an empty day still reads as a day.
+                          SizedBox(
+                            height: trackHeight - 18,
+                            child: Stack(
+                              alignment: Alignment.bottomCenter,
+                              children: [
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: SL.teal.withValues(alpha: .07),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                Container(
+                                  height: week.bars[i] == 0 ? 0 : (trackHeight - 18) * week.bars[i],
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: i == today.weekday - 1
+                                          ? const [SL.tealBright, SL.teal]
+                                          : [SL.teal.withValues(alpha: .5), SL.teal.withValues(alpha: .34)],
+                                    ),
+                                    borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (var i = 0; i < 7; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(dayNames[i],
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: SL.manrope(10.5,
+                            weight: i == today.weekday - 1 ? FontWeight.w800 : FontWeight.w600,
+                            color: i == today.weekday - 1 ? SL.tealDeep : SL.hint)),
                   ),
                 ],
               ],
             ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              for (var i = 0; i < 7; i++) ...[
-                if (i > 0) const SizedBox(width: 7),
-                Expanded(
-                  child: Text(week.labels[i],
-                      textAlign: TextAlign.center,
-                      style: SL.manrope(9.5, weight: FontWeight.w700, color: SL.hint)),
-                ),
-              ],
-            ],
-          ),
+          ],
         ],
       ),
     );
@@ -497,7 +592,9 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                 children: [
                   Text('Job Board',
                       style: SL.manrope(14, weight: FontWeight.w800, color: Colors.white)),
-                  Text('$openJobs open job${openJobs == 1 ? '' : 's'} near you — send offers',
+                  Text(openJobs == 0
+                          ? 'No open jobs right now — new ones appear here'
+                          : '$openJobs open job${openJobs == 1 ? '' : 's'} near you — send offers',
                       style:
                           SL.manrope(12, color: Colors.white.withValues(alpha: .7))),
                 ],
@@ -516,27 +613,57 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     );
   }
 
-  Widget _quickAction(BuildContext context, IconData icon, String label, String route,
-      {String? badge}) {
-    return SLCard(
-      radius: 14,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      onTap: () => Navigator.pushNamed(context, route),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: SL.teal),
-          const SizedBox(width: 10),
-          Expanded(child: Text(label, style: SL.manrope(12.5, weight: FontWeight.w800))),
-          if (badge != null)
-            Container(
-              width: 18,
-              height: 18,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(color: SL.teal, shape: BoxShape.circle),
-              child: Text(badge,
-                  style: SL.manrope(10, weight: FontWeight.w800, color: Colors.white)),
-            ),
-        ],
+  /// The three destinations the bottom nav does not cover. Messages and Services are
+  /// already tabs, so they are not repeated here.
+  Widget _shortcutRow(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(child: _shortcut(context, Icons.calendar_month_rounded, 'Calendar', Routes.calendar)),
+        const SizedBox(width: 10),
+        Expanded(child: _shortcut(context, Icons.payments_rounded, 'Earnings', Routes.earnings)),
+        const SizedBox(width: 10),
+        Expanded(child: _shortcut(context, Icons.workspace_premium_rounded, 'Plan', Routes.subscription)),
+      ],
+    );
+  }
+
+  Widget _shortcut(BuildContext context, IconData icon, String label, String route) {
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.pushNamed(context, route),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: SL.teal.withValues(alpha: .14)),
+            boxShadow: SL.floatShadow,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [SL.teal.withValues(alpha: .16), SL.tealBright.withValues(alpha: .08)],
+                  ),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(icon, size: 21, color: SL.tealDeep),
+              ),
+              const SizedBox(height: 7),
+              Text(label, style: SL.manrope(12, weight: FontWeight.w800)),
+            ],
+          ),
+        ),
       ),
     );
   }

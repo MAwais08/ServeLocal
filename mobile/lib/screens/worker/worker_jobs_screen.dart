@@ -522,11 +522,16 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                   children: [
                     Text(
                       booking.clientName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: SL.sora(14, weight: FontWeight.w800, color: const Color(0xFF122028)),
                     ),
                     const SizedBox(height: 2),
+                    // One line: a long service/offer text must not push the status badge around.
                     Text(
                       '★ ${displayClientRating(booking)} · ${booking.service}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: SL.manrope(11.5, weight: FontWeight.w600, color: SL.muted),
                     ),
                   ],
