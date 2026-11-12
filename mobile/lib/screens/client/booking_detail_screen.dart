@@ -175,7 +175,11 @@ class BookingDetailScreen extends StatelessWidget {
                         SLKeyValueRow('Address', booking?.address ?? '—'),
                         SLKeyValueRow(
                           'Est. total',
-                          booking == null ? '—' : '~\$${booking.total.toStringAsFixed(0)} cash',
+                          booking == null
+                              ? '—'
+                              : ((double.tryParse(booking.total.toStringAsFixed(0)) ?? 0) > 0
+                                  ? '~\$${booking.total.toStringAsFixed(0)} cash'
+                                  : 'Agreed with the pro, paid in cash'),
                           valueColor: SL.teal,
                           divider: false,
                         ),
@@ -183,38 +187,32 @@ class BookingDetailScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  SLMapPlaceholder(
-                    height: 130,
-                    child: Positioned(
-                      left: 10,
-                      bottom: 10,
-                      child: GestureDetector(
-                        onTap: () async {
-                          final addr = booking?.address ?? '';
-                          final q = Uri.encodeComponent(addr);
-                          final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=$q');
-                          if (await canLaunchUrl(uri)) {
-                            await launchUrl(uri, mode: LaunchMode.externalApplication);
-                          } else {
-                            if (context.mounted) slSnack(context, 'Could not open maps', icon: Icons.error_outline);
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(99),
-                            boxShadow: SL.cardShadow,
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.location_on_outlined, size: 12, color: SL.teal),
-                              const SizedBox(width: 5),
-                              Text(booking?.address ?? '—',
-                                  style: SL.manrope(11, weight: FontWeight.w700)),
-                            ],
-                          ),
-                        ),
+                  // No drawn map (it was a placeholder); the address opens in the real Maps app instead.
+                  GestureDetector(
+                    onTap: () async {
+                      final addr = booking?.address ?? '';
+                      if (addr.isEmpty) return;
+                      final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(addr)}');
+                      if (await canLaunchUrl(uri)) {
+                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                      } else if (context.mounted) {
+                        slSnack(context, 'Could not open maps', icon: Icons.error_outline);
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: SL.teal.withValues(alpha: .35), width: 1.4),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.location_on_outlined, size: 18, color: SL.tealDeep),
+                          const SizedBox(width: 8),
+                          Text('Open address in Maps', style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.tealDeep)),
+                        ],
                       ),
                     ),
                   ),

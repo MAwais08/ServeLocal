@@ -131,7 +131,7 @@ class _FavCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 3),
-                Text('${pro.price} ${pro.priceLabel == 'visit fee' ? 'visit' : pro.priceLabel}',
+                Text(pro.priceText,
                     style: SL.manrope(12, weight: FontWeight.w800, color: SL.teal)),
               ],
             ),

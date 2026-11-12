@@ -304,7 +304,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Check your Gmail inbox!', style: SL.sora(14, color: SL.greenDark, weight: FontWeight.w700)),
+                      Text('Check your email inbox!', style: SL.sora(14, color: SL.greenDark, weight: FontWeight.w700)),
                       Text('Code sent to ${_email.text.trim()}',
                           style: SL.manrope(12, color: SL.body)),
                     ],
@@ -329,7 +329,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           Text('Enter Verification Code', style: SL.sora(18, spacing: -.3)),
           const SizedBox(height: 4),
           Text(
-            'Please enter the 6-digit code sent to your Gmail.',
+            'Please enter the 6-digit code sent to your email.',
             style: SL.manrope(13, color: SL.muted),
           ),
           const SizedBox(height: 20),

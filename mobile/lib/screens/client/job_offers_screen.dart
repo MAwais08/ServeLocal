@@ -91,7 +91,7 @@ class _JobOffersScreenState extends State<JobOffersScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: SL.paperBg,
+        backgroundColor: SL.bg,
         body: Column(
           children: [
             SLHeader(
@@ -295,7 +295,7 @@ class _OfferCard extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: SL.coralBg,
+                              color: SL.teal.withValues(alpha: .12),
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: Text(
@@ -303,7 +303,7 @@ class _OfferCard extends StatelessWidget {
                               style: SL.sora(
                                 9.5,
                                 weight: FontWeight.w800,
-                                color: SL.coralDark,
+                                color: SL.tealDeep,
                               ),
                             ),
                           ),

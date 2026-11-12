@@ -6,6 +6,7 @@ import '../../routes.dart';
 import '../../services/location_service.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
+import '../../utils/area_label.dart';
 import '../../utils/image_pick.dart';
 import '../../utils/validators.dart';
 import '../../widgets/common.dart';
@@ -116,7 +117,8 @@ class _PostJobScreenState extends State<PostJobScreen> {
         title: _title.text.trim(),
         description: _description.text.trim(),
         address: _location.text.trim(),
-        areaLabel: _location.text.trim().split(',').first,
+        // Public to every pro on the board: never the street (see publicAreaLabel).
+        areaLabel: publicAreaLabel(_location.text),
         urgency: urgencyApi,
         budgetMode: budgetModeApi,
         budgetMin: minVal,

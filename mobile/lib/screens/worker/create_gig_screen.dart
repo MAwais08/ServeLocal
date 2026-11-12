@@ -429,6 +429,7 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
               child: Center(child: Text('Loading categories…', style: SL.manrope(12.5, color: SL.hint))),
             ),
           GridView.builder(
+            padding: EdgeInsets.zero,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -1088,7 +1089,9 @@ class _CreateGigScreenState extends State<CreateGigScreen> {
                       child: Container(
                         height: 5,
                         decoration: BoxDecoration(
-                          color: i <= _currentStep ? SL.teal : SL.border,
+                          color: i <= _currentStep
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: .24),
                           borderRadius: BorderRadius.circular(99),
                         ),
                       ),

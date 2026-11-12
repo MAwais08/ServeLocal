@@ -61,7 +61,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 controller: _searchCtrl,
                 icon: Icons.search_rounded,
                 hint: 'Search categories…',
-                fill: Colors.white.withValues(alpha: .16),
+                fill: Colors.white,
                 onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
                 suffix: _query.isEmpty
                     ? null
@@ -160,11 +160,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: SL.tealSoft,
+                          color: SL.teal.withValues(alpha: .1),
                           borderRadius: BorderRadius.circular(99),
                         ),
                         child: Text('${cats[i].pros} pros',
-                            style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.teal)),
+                            style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.tealText)),
                       ),
                       const SizedBox(width: 8),
                     ],

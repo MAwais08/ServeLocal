@@ -441,6 +441,7 @@ class _DatePickerSheetState extends State<_DatePickerSheet> {
           ),
           const SizedBox(height: 14),
           GridView.count(
+            padding: EdgeInsets.zero,
             crossAxisCount: 7,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),

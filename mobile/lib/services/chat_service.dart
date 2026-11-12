@@ -58,6 +58,13 @@ class ChatService {
   }
 
   ChatItem _toChatItem(Map<String, dynamic> map, {required String currentUserId, required bool isPro}) {
+    final item = _buildChatItem(map, currentUserId: currentUserId, isPro: isPro);
+    final created = map['createdAt'];
+    if (created is String) item.sentAt = DateTime.tryParse(created)?.toLocal();
+    return item;
+  }
+
+  ChatItem _buildChatItem(Map<String, dynamic> map, {required String currentUserId, required bool isPro}) {
     final senderId = map['senderId'] as String? ?? '';
     final fromClient = senderId == currentUserId ? !isPro : isPro;
     final createdAt = map['createdAt'] as String? ?? '';
@@ -168,4 +175,20 @@ class ChatService {
   Future<void> sendImage(String conversationId, List<int> bytes, String filename) async {
     await _api.postMultipart('/conversations/$conversationId/messages/image', 'file', bytes, filename);
   }
+}
+
+bool sameChatDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// "Today", "Yesterday", or "Mon 9 Nov" (with the year once it is not this year), for a chat's day separators.
+String chatDayLabel(DateTime when, {DateTime? now}) {
+  final today = now ?? DateTime.now();
+  final d = DateTime(when.year, when.month, when.day);
+  final t = DateTime(today.year, today.month, today.day);
+  final diff = t.difference(d).inDays;
+  if (diff == 0) return 'Today';
+  if (diff == 1) return 'Yesterday';
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final base = '${days[when.weekday - 1]} ${when.day} ${months[when.month - 1]}';
+  return when.year == today.year ? base : '$base ${when.year}';
 }

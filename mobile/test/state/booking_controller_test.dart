@@ -456,6 +456,26 @@ void main() {
     expect(controller.hasMoreUpcoming, isFalse);
   });
 
+  test('a request the pro answered with a new time is no longer counted as a new request', () {
+    Booking withStatus(String id, BookingStatus status) => Booking(
+          id: id,
+          ref: 'BK-$id',
+          pro: Pro(id: 'w1', name: 'P', initials: 'P', gradient: SL.avatarTeal, trade: 'T', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B'),
+          service: 'S',
+          dateLabel: 'D',
+          timeLabel: 'T',
+          address: 'A',
+          total: '100',
+          status: status,
+        );
+    final controller = BookingController(
+      initialBookings: [withStatus('a', BookingStatus.pending), withStatus('b', BookingStatus.proposed)],
+    );
+
+    expect(controller.requestCount, 1);
+    expect(controller.pendingRequests.single.id, 'a');
+  });
+
   test('BookingController cancelBooking calls service and updates status', () async {
     final fakeService = FakeBookingService();
     final controller = BookingController(bookingService: fakeService, initialBookings: []);

@@ -115,11 +115,11 @@ class _JobPostsListState extends State<JobPostsList> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: SL.coral.withValues(alpha: .1),
+                    color: SL.teal.withValues(alpha: .1),
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Text(job.category,
-                      style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.coralDeep)),
+                      style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.tealDeep)),
                 ),
                 const Spacer(),
                 Text(job.postedTime, style: SL.manrope(12, color: SL.muted)),
@@ -198,8 +198,8 @@ class _JobPostsListState extends State<JobPostsList> {
             if (job.status == JobStatus.active)
               SLPrimaryButton(
                 'View ${job.offers} Pro ${job.offers == 1 ? 'Offer' : 'Offers'} →',
-                color: SL.coral,
-                shadow: SL.coralShadow,
+                color: SL.teal,
+                shadow: SL.ctaShadow,
                 onTap: () {
                   Navigator.pop(ctx);
                   Navigator.pushNamed(context, Routes.jobOffers);
@@ -227,10 +227,10 @@ class _JobPostsListState extends State<JobPostsList> {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? SL.coral : SL.bgSubtle,
+          color: selected ? SL.teal : SL.bgSubtle,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: selected ? SL.coral : SL.border),
-          boxShadow: selected ? SL.coralShadow : null,
+          border: Border.all(color: selected ? SL.teal : SL.border),
+          boxShadow: selected ? SL.ctaShadow : null,
         ),
         child: Text(
           label,
@@ -261,9 +261,9 @@ class _JobPostsListState extends State<JobPostsList> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-              gradient: SL.coralGradient,
+              gradient: SL.tealButtonGradient,
               borderRadius: BorderRadius.circular(SL.rCardLg),
-              boxShadow: SL.coralShadow,
+              boxShadow: SL.ctaShadow,
             ),
             child: Row(
               children: [
@@ -369,7 +369,7 @@ class JobCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (statusColor, statusBg, statusText) = switch (job.status) {
-      JobStatus.active => (SL.coralDark, SL.coralBg, 'Active · ${job.offers} ${job.offers == 1 ? 'Offer' : 'Offers'}'),
+      JobStatus.active => (SL.tealDeep, SL.teal.withValues(alpha: .12), 'Active · ${job.offers} ${job.offers == 1 ? 'Offer' : 'Offers'}'),
       JobStatus.inProgress => (SL.tealDeep, SL.tealSoft, 'In Progress · Pro hired'),
       JobStatus.completed => (SL.muted, SL.bg, 'Completed ✓'),
       JobStatus.cancelled => (SL.red, SL.redBg, 'Cancelled'),
@@ -398,11 +398,11 @@ class JobCard extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: SL.coral.withValues(alpha: .09),
+                      color: SL.teal.withValues(alpha: .09),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(job.category,
-                        style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.coralDeep)),
+                        style: SL.manrope(11.5, weight: FontWeight.w800, color: SL.tealDeep)),
                   ),
                 ),
               ),
@@ -452,7 +452,7 @@ class JobCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(Icons.payments_outlined, size: 15, color: SL.coralDeep),
+                Icon(Icons.payments_outlined, size: 15, color: SL.tealDeep),
                 const SizedBox(width: 6),
                 Flexible(
                     child: Text(job.budget,
@@ -471,8 +471,8 @@ class JobCard extends StatelessWidget {
             SLPrimaryButton(
               primaryBtnText,
               onTap: onPrimaryAction,
-              color: isInProgress ? SL.teal : SL.coral,
-              shadow: isInProgress ? SL.ctaShadow : SL.coralShadow,
+              color: isInProgress ? SL.teal : SL.teal,
+              shadow: isInProgress ? SL.ctaShadow : SL.ctaShadow,
             ),
           ],
         ],

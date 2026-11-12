@@ -323,7 +323,10 @@ if (gig.whatsIncluded.isNotEmpty) ...[
                               child: _metricStatTile(
                                 icon: Icons.payments_outlined,
                                 label: 'Cash Earnings',
-                                value: '\$${gig.bookingsCount * 95}',
+                                value: () {
+                                  final unitPrice = double.tryParse(gig.price.replaceAll(RegExp(r'[^\d.]'), '')) ?? 0.0;
+                                  return '\$${(unitPrice * gig.bookingsCount).round()}';
+                                }(),
                                 iconColor: SL.teal,
                               ),
                             ),

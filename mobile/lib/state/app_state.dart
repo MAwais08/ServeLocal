@@ -712,9 +712,9 @@ class BookingController extends ChangeNotifier {
   List<Booking> get bookings => List.unmodifiable(_allBookings);
   List<Booking> get upcoming => upcomingBookings;
   List<Booking> get past => pastBookings;
-  List<Booking> get pendingRequests => _allBookings
-      .where((b) => b.status == BookingStatus.pending || b.status == BookingStatus.proposed)
-      .toList();
+  /// Requests waiting for the pro's answer. A booking the pro has already answered with a new
+  /// time ("proposed") now waits on the client, so it is not a new request any more.
+  List<Booking> get pendingRequests => _allBookings.where((b) => b.status == BookingStatus.pending).toList();
   int get requestCount => pendingRequests.length;
   List<Booking> get confirmed =>
       _allBookings.where((b) => b.status == BookingStatus.confirmed || b.status == BookingStatus.inProgress).toList();
@@ -775,6 +775,9 @@ class BookingController extends ChangeNotifier {
   ];
 
   bool get hasMoreUpcoming => _moreLeft[_clientUpcomingPath] ?? true;
+
+  /// "50+" when a list was cut at its first page and more may exist; the exact number otherwise.
+  String capped(int n, bool more) => (more && n >= 50) ? '$n+' : '$n';
   bool get hasMoreWorker => _workerPaths.any((p) => _moreLeft[p] ?? true);
 
   Future<void> loadMoreUpcoming() => _loadMorePaths([_clientUpcomingPath]);

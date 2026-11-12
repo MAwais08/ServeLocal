@@ -78,7 +78,14 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
     final dateTime = b == null ? '—' : '${b.dateLabel} · ${b.timeLabel}';
     final address = b?.address ?? '—';
     final description = b?.description ?? '';
-    final payout = b == null ? '—' : '\$${b.total.toStringAsFixed(0)} cash';
+    final priced = b != null && (double.tryParse(b.total.toStringAsFixed(0)) ?? 0) > 0;
+    final payout = b == null ? '—' : (priced ? '\$${b.total.toStringAsFixed(0)} cash' : 'Set when you finish');
+    // The server only lets a job start from one hour before its time; show that instead of a button that fails.
+    final startsAt = b?.scheduledAt;
+    final tooEarly = b != null &&
+        b.status == BookingStatus.confirmed &&
+        startsAt != null &&
+        startsAt.isAfter(DateTime.now().add(const Duration(hours: 1)));
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -172,29 +179,23 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  SLMapPlaceholder(
-                    height: 120,
-                    child: Positioned(
-                      right: 10,
-                      bottom: 10,
-                      child: GestureDetector(
-                        onTap: () => _getDirections(address),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: SL.teal,
-                            borderRadius: BorderRadius.circular(99),
-                            boxShadow: SL.ctaShadow,
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.near_me_outlined, size: 12, color: Colors.white),
-                              const SizedBox(width: 5),
-                              Text('Get Directions',
-                                  style: SL.manrope(11, weight: FontWeight.w700, color: Colors.white)),
-                            ],
-                          ),
-                        ),
+                  // No drawn map: a made-up pin and route say nothing true. The address opens in the real Maps app.
+                  GestureDetector(
+                    onTap: () => _getDirections(address),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: SL.teal.withValues(alpha: .35), width: 1.4),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.near_me_outlined, size: 18, color: SL.tealDeep),
+                          const SizedBox(width: 8),
+                          Text('Get directions', style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.tealDeep)),
+                        ],
                       ),
                     ),
                   ),
@@ -233,7 +234,28 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
                   const SizedBox(height: 18),
                   // Only a confirmed or running job can be started or completed; a booking
                   // opened from a notification may already be cancelled, completed or pending.
-                  if (b == null || _isActive(b.status))
+                  if (tooEarly)
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: SL.teal.withValues(alpha: .08),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: SL.teal.withValues(alpha: .2)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.schedule_rounded, size: 20, color: SL.tealDeep),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'You can start this job from one hour before it, on ${b.dateLabel} at ${b.timeLabel}.',
+                              style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.tealDeep, height: 1.4),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (b == null || _isActive(b.status))
                   SLPrimaryButton(
                     (b?.status == BookingStatus.inProgress)
                         ? 'Complete Job & Log Earnings →'

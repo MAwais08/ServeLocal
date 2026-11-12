@@ -10,8 +10,29 @@ import '../../widgets/common.dart';
 import '../../widgets/nav_bars.dart';
 
 /// 06 — Account / Client dashboard.
-class AccountScreen extends StatelessWidget {
+class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
+
+  @override
+  State<AccountScreen> createState() => _AccountScreenState();
+}
+
+class _AccountScreenState extends State<AccountScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Once, not per build: a failed load (offline) must not retry in a loop.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<AddressController>().ensureLoaded();
+      // This screen shows booking and job-post totals, so it loads them itself rather than
+      // relying on another tab having been opened first (otherwise they read as false zeros).
+      final b = context.read<BookingController>();
+      if (!b.hasLoadedBookings && !b.isLoading) b.loadBookings();
+      final j = context.read<JobController>();
+      if (!j.hasLoadedMyPosts && !j.isLoading) j.loadMyJobPosts();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,13 +43,13 @@ class AccountScreen extends StatelessWidget {
 
     final name = session.user?.name ?? '';
     final email = session.user?.email ?? '';
-    final bookingsCount = context.watch<BookingController>().bookings.length;
-    final pastOrdersCount = context.watch<BookingController>().pastBookings.length;
+    final bc = context.watch<BookingController>();
+    // A dash until the first load finishes, so a slow connection never shows false zeros.
+    final bookingsCount = bc.hasLoadedBookings ? bc.capped(bc.bookings.length, bc.hasMoreUpcoming || bc.hasMorePast) : '–';
+    final pastOrdersCount = bc.hasLoadedBookings ? bc.capped(bc.pastBookings.length, bc.hasMorePast) : '–';
     final favCount = context.watch<CatalogController>().favouritesCount;
     final addressCount = context.watch<AddressController>().addresses.length;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (context.mounted) context.read<AddressController>().ensureLoaded();
-    });
+    final jobs = context.watch<JobController>();
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -120,7 +141,7 @@ class AccountScreen extends StatelessWidget {
                       shadow: SL.floatShadow,
                       child: Row(
                         children: [
-                          SLStatCell('$bookingsCount', 'Bookings'),
+                          SLStatCell(bookingsCount, 'Bookings'),
                           SLStatCell('$favCount', 'Favourites'),
                           const SLStatCell(r'$0', 'Fees paid', valueColor: SL.green, divider: false),
                         ],
@@ -141,7 +162,7 @@ class AccountScreen extends StatelessWidget {
                         return SLCard(
                           padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
                           onTap: b == null
-                              ? () => Navigator.pushNamed(context, Routes.bookings)
+                              ? () => Navigator.pushNamed(context, Routes.explore)
                               : () {
                                   context.read<BookingController>().select(b);
                                   Navigator.pushNamed(context, Routes.bookingDetail);
@@ -155,11 +176,11 @@ class AccountScreen extends StatelessWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(b?.pro.name ?? 'No upcoming bookings',
+                                    Text(b?.pro.name ?? (context.watch<BookingController>().hasLoadedBookings ? 'No upcoming bookings' : 'Loading…'),
                                         style: SL.manrope(13.5, weight: FontWeight.w800)),
                                     Text(
                                         b == null
-                                            ? 'Tap to find a pro near you'
+                                            ? (context.watch<BookingController>().hasLoadedBookings ? 'Tap to find a pro near you' : ' ')
                                             : '${b.service} · ${b.dateLabel} · ${b.timeLabel}',
                                         style: SL.manrope(12, color: SL.muted),
                                         overflow: TextOverflow.ellipsis),
@@ -187,11 +208,11 @@ class AccountScreen extends StatelessWidget {
                         child: Column(
                           children: [
                             _row(context, Icons.receipt_long_outlined, 'Past Orders',
-                                '$pastOrdersCount', Routes.bookings),
+                                pastOrdersCount, Routes.bookings),
                             _row(context, Icons.favorite_border_rounded, 'Favourite Workers',
                                 '$favCount', Routes.favourites),
                             _row(context, Icons.description_outlined, 'My Job Posts',
-                                '${context.watch<JobController>().posts.length}', Routes.bookings,
+                                jobs.hasLoadedMyPosts ? '${jobs.posts.length}' : '–', Routes.bookings,
                                 arguments: const {'segment': 'jobPosts'}),
                             _row(context, Icons.location_on_outlined, 'Saved Addresses',
                                 '$addressCount', Routes.savedAddresses),
@@ -210,12 +231,36 @@ class AccountScreen extends StatelessWidget {
                       Center(
                         child: GestureDetector(
                           onTap: () async {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                backgroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(SL.rCardLg)),
+                                title: Text('Log out of ServLocal?', style: SL.sora(16, weight: FontWeight.w800)),
+                                content: Text('You will need to sign back in to view your bookings and messages.',
+                                    style: SL.manrope(13, color: SL.body, height: 1.5)),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx, false),
+                                    child: Text('Cancel', style: SL.manrope(13, weight: FontWeight.w700, color: SL.muted)),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx, true),
+                                    child: Text('Log out', style: SL.manrope(13, weight: FontWeight.w800, color: SL.red)),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed != true || !context.mounted) return;
                             context.read<BookingController>().clear();
                             await context.read<SessionState>().signOut();
                             if (context.mounted) Navigator.pushNamedAndRemoveUntil(context, Routes.splash, (route) => false);
                           },
-                          child: Text('Log out',
-                              style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.red)),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                            child: Text('Log out',
+                                style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.red)),
+                          ),
                         ),
                       ),
                     ],

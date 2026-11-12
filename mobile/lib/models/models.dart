@@ -109,6 +109,10 @@ class Pro {
   final String response;
   final String price;
   final String priceLabel;
+
+  /// Shown on cards; a zero rate reads as no fee rather than a misleading "$0".
+  String get priceText =>
+      price == r'$0' || price.isEmpty ? 'No visit fee' : '$price $priceLabel';
   final String bio;
   final String? phone;
 
@@ -942,6 +946,8 @@ class ChatItem {
   final String refId; // quote: the backend Quote id, used to accept/decline via the API
   final String? quoteStatus; // PENDING | ACCEPTED | DECLINED | SUPERSEDED, null for non-quote items
   bool accepted; // true once quoteStatus == ACCEPTED
+  /// When the server created the message; drives the day separators in a chat.
+  DateTime? sentAt;
   bool? _hasBooking;
   bool get hasBooking => _hasBooking ?? false;
   set hasBooking(bool? value) => _hasBooking = value ?? false;

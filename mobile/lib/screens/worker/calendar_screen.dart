@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
+import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
@@ -65,10 +66,133 @@ class _CalendarScreenState extends State<CalendarScreen> {
     });
   }
 
-  bool _hasJobOn(List<Booking> bookings, DateTime day) => bookings.any((b) {
-        final d = b.scheduledAt;
-        return d != null && d.year == day.year && d.month == day.month && d.day == day.day;
-      });
+  DateTime? _selected;
+
+  bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
+  List<Booking> _jobsOn(List<Booking> bookings, DateTime day) {
+    final list = bookings.where((b) {
+      final d = b.scheduledAt?.toLocal();
+      return d != null && _sameDay(d, day);
+    }).toList();
+    list.sort((a, b) => a.scheduledAt!.compareTo(b.scheduledAt!));
+    return list;
+  }
+
+  /// One day in the strip: tap to see that day's jobs below. Filled = selected, ring = today, dot = has jobs.
+  Widget _dayCell(DateTime day, List<Booking> upcoming, DateTime today) {
+    final selected = _sameDay(day, _selected ?? today);
+    final isToday = _sameDay(day, today);
+    final hasJob = _jobsOn(upcoming, day).isNotEmpty;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _selected = day),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? SL.teal : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: selected ? null : Border.all(color: isToday ? SL.teal : SL.border, width: isToday ? 1.4 : 1),
+        ),
+        child: Column(
+          children: [
+            Text(_weekdayNames[day.weekday - 1],
+                style: SL.manrope(9.5,
+                    weight: FontWeight.w700, color: selected ? Colors.white.withValues(alpha: .8) : SL.hint)),
+            const SizedBox(height: 2),
+            Text('${day.day}', style: SL.sora(14, color: selected ? Colors.white : SL.ink)),
+            const SizedBox(height: 4),
+            Container(
+              width: 5,
+              height: 5,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: hasJob ? (selected ? Colors.white : SL.teal) : Colors.transparent,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _dayDetail(BuildContext context, List<Booking> upcoming, DateTime day) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final jobs = _jobsOn(upcoming, day);
+    final title = '${_weekdayNames[day.weekday - 1]} ${day.day} ${months[day.month - 1]}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(title, style: SL.sora(15.5))),
+            if (jobs.isNotEmpty)
+              Text('${jobs.length} job${jobs.length == 1 ? '' : 's'}',
+                  style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.tealDeep)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (jobs.isEmpty)
+          SLCard(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(color: SL.teal.withValues(alpha: .1), borderRadius: BorderRadius.circular(14)),
+                  child: const Icon(Icons.event_available_rounded, size: 22, color: SL.tealDeep),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('No jobs this day', style: SL.manrope(13.5, weight: FontWeight.w800)),
+                      const SizedBox(height: 2),
+                      Text('Clients can book you within your working hours.',
+                          style: SL.manrope(12, color: SL.muted, height: 1.35)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          for (final b in jobs) ...[
+            SLCard(
+              padding: const EdgeInsets.all(14),
+              onTap: () => Navigator.pushNamed(context, Routes.workerJobDetail, arguments: b),
+              child: Row(
+                children: [
+                  Container(
+                    width: 74,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: SL.teal.withValues(alpha: .1), borderRadius: BorderRadius.circular(14)),
+                    child: Text(b.timeLabel.split(' ').take(2).join(' '),
+                        style: SL.sora(12.5, weight: FontWeight.w800, color: SL.tealDeep)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(b.service, maxLines: 1, overflow: TextOverflow.ellipsis, style: SL.manrope(13.5, weight: FontWeight.w800)),
+                        const SizedBox(height: 2),
+                        Text(b.clientName, maxLines: 1, overflow: TextOverflow.ellipsis, style: SL.manrope(12, color: SL.muted)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, size: 20, color: SL.hint),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+      ],
+    );
+  }
 
   Future<void> _blockDates(BuildContext context) async {
     final calendar = context.read<CalendarController>();
@@ -291,49 +415,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     children: [
                       for (var i = 0; i < week.length; i++) ...[
                         if (i > 0) const SizedBox(width: 6),
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            decoration: BoxDecoration(
-                              color: _hasJobOn(upcoming, week[i]) ? SL.teal : Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: _hasJobOn(upcoming, week[i]) ? null : Border.all(color: SL.border),
-                            ),
-                            child: Column(
-                              children: [
-                                Text(_weekdayNames[week[i].weekday - 1],
-                                    style: SL.manrope(9.5,
-                                        weight: FontWeight.w700,
-                                        color: _hasJobOn(upcoming, week[i])
-                                            ? Colors.white.withValues(alpha: .8)
-                                            : SL.hint)),
-                                const SizedBox(height: 2),
-                                Text('${week[i].day}',
-                                    style: SL.sora(14,
-                                        color: _hasJobOn(upcoming, week[i]) ? Colors.white : SL.ink)),
-                              ],
-                            ),
-                          ),
-                        ),
+                        Expanded(child: _dayCell(week[i], upcoming, todayDate)),
                       ],
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration:
-                            const BoxDecoration(color: SL.teal, shape: BoxShape.circle),
-                      ),
-                      const SizedBox(width: 7),
-                      Text('Days with scheduled jobs',
-                          style: SL.manrope(11.5, color: SL.hint)),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
+                  _dayDetail(context, upcoming, _selected ?? todayDate),
+                  const SizedBox(height: 22),
                   SLSectionHeader('Working hours',
                       size: 15.5, actionLabel: 'Edit', onAction: () => _editWorkingHours(context)),
                   const SizedBox(height: 10),

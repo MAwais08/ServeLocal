@@ -152,52 +152,129 @@ class _EarningsScreenState extends State<EarningsScreen> {
         _ => summary.week,
       };
 
+  /// Bars come from the server only as heights relative to the best day (0..1). Because each bar is
+  /// amount ÷ best-day amount, a bar's dollars are exactly bar ÷ sum(bars) × the period total.
   Widget _dailyBreakdown(EarningsPeriod period) {
     final bars = period.bars;
     final labels = period.labels;
-    var maxV = 0.0;
-    for (final b in bars) {
-      if (b > maxV) maxV = b;
-    }
+    final sum = bars.fold<double>(0, (a, b) => a + b);
+    final best = bars.fold<double>(0, (a, b) => b > a ? b : a);
+    const track = 96.0;
+
     return SLCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(_breakdownTitles[_tab], style: SL.sora(14)),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 64,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = 0; i < bars.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 7),
+          Row(
+            children: [
+              Expanded(child: Text(_breakdownTitles[_tab], style: SL.sora(15))),
+              if (sum > 0)
+                Text('Best: ${_money(period.totalEarned * best / sum)}',
+                    style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.tealDeep)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (sum <= 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(color: SL.teal.withValues(alpha: .1), borderRadius: BorderRadius.circular(14)),
+                    child: const Icon(Icons.bar_chart_rounded, size: 22, color: SL.tealDeep),
+                  ),
+                  const SizedBox(width: 14),
                   Expanded(
-                    child: Container(
-                      height: 64 * bars[i],
-                      decoration: BoxDecoration(
-                        color: bars[i] == maxV && maxV > 0 ? SL.teal : const Color(0xFFD3EAEE),
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('No earnings in this period', style: SL.manrope(13.5, weight: FontWeight.w800)),
+                        const SizedBox(height: 2),
+                        Text('Completed jobs show up here by day.', style: SL.manrope(12, color: SL.muted)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else ...[
+            SizedBox(
+              height: track + 20,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (var i = 0; i < bars.length; i++) ...[
+                    if (i > 0) SizedBox(width: bars.length > 8 ? 3 : 8),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          // Dollar label only on days with earnings, and only when the columns are wide enough to read.
+                          if (bars[i] > 0 && bars.length <= 8)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(_money(period.totalEarned * bars[i] / sum),
+                                    style: SL.manrope(10.5, weight: FontWeight.w800,
+                                        color: bars[i] == best ? SL.tealDeep : SL.muted)),
+                              ),
+                            ),
+                          SizedBox(
+                            height: track,
+                            child: Stack(
+                              alignment: Alignment.bottomCenter,
+                              children: [
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: SL.teal.withValues(alpha: .07),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                Container(
+                                  height: bars[i] <= 0 ? 0 : (track * bars[i]).clamp(6.0, track),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: bars[i] == best
+                                          ? const [SL.tealBright, SL.teal]
+                                          : [SL.teal.withValues(alpha: .5), SL.teal.withValues(alpha: .34)],
+                                    ),
+                                    borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (var i = 0; i < labels.length; i++) ...[
+                  if (i > 0) SizedBox(width: bars.length > 8 ? 3 : 8),
+                  Expanded(
+                    child: Text(labels[i],
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        style: SL.manrope(10.5,
+                            weight: i < bars.length && bars[i] == best ? FontWeight.w800 : FontWeight.w600,
+                            color: i < bars.length && bars[i] == best ? SL.tealDeep : SL.hint)),
                   ),
                 ],
               ],
             ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              for (var i = 0; i < labels.length; i++) ...[
-                if (i > 0) const SizedBox(width: 7),
-                Expanded(
-                  child: Text(labels[i],
-                      textAlign: TextAlign.center,
-                      style: SL.manrope(9.5, weight: FontWeight.w700, color: SL.hint)),
-                ),
-              ],
-            ],
-          ),
+          ],
         ],
       ),
     );

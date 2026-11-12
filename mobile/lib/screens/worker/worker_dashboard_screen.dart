@@ -192,7 +192,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('$count new booking request${count == 1 ? '' : 's'}',
+                  Text('${context.read<BookingController>().capped(count, context.read<BookingController>().hasMoreWorker)} new booking request${count == 1 ? '' : 's'}',
                       style: SL.manrope(14, weight: FontWeight.w800)),
                   Text('Tap to accept, decline or suggest a time',
                       style: SL.manrope(12, color: SL.muted)),

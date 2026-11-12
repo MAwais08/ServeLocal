@@ -901,7 +901,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
         ),
         bottomNavigationBar: SLStickyContinueBar(
           summary: summary,
-          ctaLabel: 'Review booking →',
+          // The bar draws its own arrow icon; a "→" in the label made it appear twice.
+          ctaLabel: 'Review booking',
           onTap: isAllCompleted ? _review : null,
         ),
       ),

@@ -186,12 +186,36 @@ class _WorkerProfileScreenState extends State<WorkerProfileScreen> {
                       const SizedBox(height: 18),
                       GestureDetector(
                         onTap: () async {
+                          final confirmed = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              backgroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(SL.rCardLg)),
+                              title: Text('Log out of ServLocal Pro?', style: SL.sora(16, weight: FontWeight.w800)),
+                              content: Text('You will need to sign back in to view your jobs and incoming requests.',
+                                  style: SL.manrope(13, color: SL.body, height: 1.5)),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: Text('Cancel', style: SL.manrope(13, weight: FontWeight.w700, color: SL.muted)),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: Text('Log out', style: SL.manrope(13, weight: FontWeight.w800, color: SL.red)),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirmed != true || !context.mounted) return;
                           context.read<BookingController>().clear();
                           await context.read<SessionState>().signOut();
                           if (context.mounted) Navigator.pushNamedAndRemoveUntil(context, Routes.splash, (route) => false);
                         },
-                        child: Text('Log out',
-                            style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.red)),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                          child: Text('Log out',
+                              style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.red)),
+                        ),
                       ),
                     ],
                   ),

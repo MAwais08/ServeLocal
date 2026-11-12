@@ -240,6 +240,8 @@ class _HomeScreenState extends State<HomeScreen> {
       return const SizedBox.shrink();
     }
     return GridView.count(
+      // Without this a scroll view adds the status-bar height as top padding, leaving a gap under the header.
+      padding: EdgeInsets.zero,
       crossAxisCount: 4,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -454,7 +456,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: SL.manrope(11.5, color: SL.muted)),
                           const SizedBox(height: 6),
-                          Text('${pro.price} ${pro.priceLabel}',
+                          Text(pro.priceText,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: SL.manrope(12, weight: FontWeight.w800, color: SL.teal)),

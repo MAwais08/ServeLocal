@@ -42,8 +42,16 @@ class BookingConfirmedScreen extends StatelessWidget {
         backgroundColor: SL.paperBg,
         body: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(22, 26, 22, 26),
+            padding: const EdgeInsets.fromLTRB(22, 12, 22, 26),
             children: [
+              Align(
+                alignment: Alignment.topRight,
+                child: IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 24, color: SL.ink),
+                  tooltip: 'Close and return Home',
+                  onPressed: () => Navigator.pushNamedAndRemoveUntil(context, Routes.home, (route) => false),
+                ),
+              ),
               Column(
                 children: [
                   Container(
@@ -100,7 +108,11 @@ class BookingConfirmedScreen extends StatelessWidget {
                       TextSpan(children: [
                         const TextSpan(text: 'Ref: '),
                         TextSpan(
-                            text: booking?.ref ?? '#SL-2026-4891',
+                            text: booking?.ref.isNotEmpty == true
+                                ? booking!.ref
+                                : (booking != null && booking.id.length >= 8
+                                    ? '#SL-${booking.id.substring(0, 8).toUpperCase()}'
+                                    : '#SL-BOOKING'),
                             style: SL.manrope(13, weight: FontWeight.w800, color: SL.label)),
                       ]),
                       style: SL.manrope(13, color: SL.muted),

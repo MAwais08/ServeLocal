@@ -183,7 +183,9 @@ class _RolePickerScreenState extends State<RolePickerScreen> {
                         WidgetSpan(
                           alignment: PlaceholderAlignment.middle,
                           child: GestureDetector(
-                            onTap: () => Navigator.maybePop(context),
+                            onTap: () => Navigator.canPop(context)
+                                ? Navigator.pop(context)
+                                : Navigator.pushReplacementNamed(context, Routes.signIn),
                             child: Text('Sign in', style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.teal)),
                           ),
                         ),
@@ -280,7 +282,12 @@ class _GoogleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: enabled && !loading ? onTap : null,
+      onTap: loading
+          ? null
+          : (enabled
+              ? onTap
+              : () => slSnack(context, 'Please select whether you need a service or offer services first',
+                  icon: Icons.info_outline)),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(vertical: 14),

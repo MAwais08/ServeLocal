@@ -80,6 +80,9 @@ void main() {
     final tomorrowDate = DateTime(tomorrow.year, tomorrow.month, tomorrow.day);
     final label = _labelFor(tomorrowDate);
 
+    // The day-detail section sits above the button, so scroll it into view like a user would.
+    await tester.dragUntilVisible(find.text('＋ Block a Date'), find.byType(ListView), const Offset(0, -200));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('＋ Block a Date'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(label));

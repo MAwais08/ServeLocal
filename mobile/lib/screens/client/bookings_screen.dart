@@ -57,7 +57,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: SL.paperBg,
+        backgroundColor: SL.bg,
         body: Stack(
           children: [
             Column(
@@ -158,7 +158,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                           label: 'Job Posts',
                           badge: '$jobPostsCount',
                           selected: !isBookings,
-                          selectedColor: SL.coralDark,
+                          selectedColor: SL.tealDeep,
                           onTap: () => setState(
                             () => _segment = BookingsSegment.jobPosts,
                           ),

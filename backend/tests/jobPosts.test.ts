@@ -109,6 +109,24 @@ describe('POST /api/job-posts', () => {
     expect(response.body.clientId).toBe(client.userId);
   });
 
+  it('never publishes the street as the public area', async () => {
+    const categoryId = await getCategoryId('Plumbing');
+    const client = await createUserAndToken(clientEmail, 'Jenna Client');
+
+    const leaked = await request(app)
+      .post('/api/job-posts')
+      .set('Authorization', `Bearer ${client.token}`)
+      .send({ ...validJobPostPayload(categoryId), address: '12 Maple St Austin TX 78701', areaLabel: '12 Maple St Austin TX 78701' });
+    expect(leaked.status).toBe(201);
+    expect(leaked.body.areaLabel).toBe('Local area');
+
+    const fine = await request(app)
+      .post('/api/job-posts')
+      .set('Authorization', `Bearer ${client.token}`)
+      .send({ ...validJobPostPayload(categoryId), areaLabel: 'Austin, TX 78701' });
+    expect(fine.body.areaLabel).toBe('Austin, TX 78701');
+  });
+
   it('rejects a nonexistent categoryId', async () => {
     const client = await createUserAndToken(clientEmail, 'Jenna Client');
 

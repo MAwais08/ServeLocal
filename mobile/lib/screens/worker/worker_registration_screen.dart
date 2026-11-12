@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -371,31 +372,44 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: SL.border),
             ),
-            child: GestureDetector(
-              onTap: () => setState(() => _agree = !_agree),
-              behavior: HitTestBehavior.opaque,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  SLCheckbox(checked: _agree),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(children: [
-                        const TextSpan(text: 'I agree to the '),
-                        TextSpan(
-                            text: 'Terms of Service',
-                            style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.teal)),
-                        const TextSpan(text: ' & '),
-                        TextSpan(
-                            text: 'Privacy Policy',
-                            style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.teal)),
-                      ]),
-                      style: SL.manrope(12.5, color: SL.body, height: 1.4),
-                    ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                GestureDetector(
+                  onTap: () => setState(() => _agree = !_agree),
+                  child: SLCheckbox(checked: _agree),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(
+                        text: 'I agree to the ',
+                        recognizer: TapGestureRecognizer()
+                          ..onTap = () => setState(() => _agree = !_agree),
+                      ),
+                      TextSpan(
+                        text: 'Terms of Service',
+                        style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.teal),
+                        recognizer: TapGestureRecognizer()
+                          ..onTap = () => Navigator.pushNamed(context, Routes.termsPolicies),
+                      ),
+                      TextSpan(
+                        text: ' & ',
+                        recognizer: TapGestureRecognizer()
+                          ..onTap = () => setState(() => _agree = !_agree),
+                      ),
+                      TextSpan(
+                        text: 'Privacy Policy',
+                        style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.teal),
+                        recognizer: TapGestureRecognizer()
+                          ..onTap = () => Navigator.pushNamed(context, Routes.privacyPolicy),
+                      ),
+                    ]),
+                    style: SL.manrope(12.5, color: SL.body, height: 1.4),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 22),

@@ -93,9 +93,15 @@ class _ServicesPricingScreenState extends State<ServicesPricingScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'My Gigs',
-                    style: SL.sora(20, weight: FontWeight.w800, color: Colors.white),
+                  Row(
+                    children: [
+                      // Opened from Profile, this is a pushed page: give it a way back.
+                      if (Navigator.canPop(context)) ...[const SLBackButton(), const SizedBox(width: 12)],
+                      Text(
+                        'My Gigs',
+                        style: SL.sora(20, weight: FontWeight.w800, color: Colors.white),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(

@@ -405,7 +405,7 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                         _buildPriceRow(
                           'Service Price',
                           _money(draft.visitFee),
-                          caption: 'Gig / Flat service rate',
+                          caption: (draft.quoteId != null && draft.quoteId!.isNotEmpty) ? 'Price agreed with the pro' : 'Flat service rate',
                         ),
                         const SizedBox(height: 12),
                         Row(
@@ -482,7 +482,7 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
               '${draft.dateLabel.isEmpty ? 'Your booking' : draft.dateLabel} · ${draft.timeLabel} · ${draft.issueType.isNotEmpty ? draft.issueType : draft.serviceLabel}',
           ctaLabel: _busy
               ? 'Sending request…'
-              : (_success ? 'Booked!' : 'Send booking request →'),
+              : (_success ? 'Booked!' : 'Send booking request'),
           onTap: (!_busy && !_success) ? _confirm : null,
         ),
       ),

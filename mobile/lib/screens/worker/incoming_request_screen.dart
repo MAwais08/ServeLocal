@@ -10,13 +10,23 @@ import '../../widgets/common.dart';
 
 /// H — Worker · Incoming Booking Request. Driven by the shared BookingController:
 /// the pro accepts, declines, or suggests a new time for a client's request.
-class IncomingRequestScreen extends StatelessWidget {
+class IncomingRequestScreen extends StatefulWidget {
   const IncomingRequestScreen({super.key});
+
+  @override
+  State<IncomingRequestScreen> createState() => _IncomingRequestScreenState();
+}
+
+class _IncomingRequestScreenState extends State<IncomingRequestScreen> {
+  int _currentIndex = 0;
 
   @override
   Widget build(BuildContext context) {
     final requests = context.watch<BookingController>().pendingRequests;
-    final b = requests.isNotEmpty ? requests.first : null;
+    if (_currentIndex >= requests.length && requests.isNotEmpty) {
+      _currentIndex = requests.length - 1;
+    }
+    final b = requests.isNotEmpty ? requests[_currentIndex] : null;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -75,7 +85,39 @@ class IncomingRequestScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      _HeaderCell('\$${b.total.toStringAsFixed(0)}', 'est. earnings'),
+                      // A direct booking has no price until the job is finished; never show a bare "$0".
+                      if ((double.tryParse(b.total.toStringAsFixed(0)) ?? 0) > 0)
+                        _HeaderCell('\$${b.total.toStringAsFixed(0)}', 'est. earnings')
+                      else
+                        const _HeaderCell('Open', 'price set when done'),
+                      if (count > 1) ...[
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .14),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Row(
+                            children: [
+                              IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                icon: const Icon(Icons.chevron_left_rounded, size: 20, color: Colors.white),
+                                onPressed: _currentIndex > 0 ? () => setState(() => _currentIndex--) : null,
+                              ),
+                              Text('${_currentIndex + 1} of $count',
+                                  style: SL.manrope(11.5, weight: FontWeight.w800, color: Colors.white)),
+                              IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                icon: const Icon(Icons.chevron_right_rounded, size: 20, color: Colors.white),
+                                onPressed: _currentIndex < count - 1 ? () => setState(() => _currentIndex++) : null,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ],
@@ -149,7 +191,11 @@ class IncomingRequestScreen extends StatelessWidget {
               ),
               SLKeyValueRow('When', '${b.dateLabel} · ${b.timeLabel}'),
               SLKeyValueRow('Where', b.address),
-              SLKeyValueRow('Payout', '\$${b.total.toStringAsFixed(0)} cash',
+              SLKeyValueRow(
+                  'Payout',
+                  (double.tryParse(b.total.toStringAsFixed(0)) ?? 0) > 0
+                      ? '\$${b.total.toStringAsFixed(0)} cash'
+                      : 'Set when you finish',
                   valueColor: SL.teal, divider: false),
             ],
           ),
@@ -205,6 +251,28 @@ class IncomingRequestScreen extends StatelessWidget {
               flex: 10,
               child: GestureDetector(
                 onTap: () async {
+                  // Same confirmation as the Jobs list: declining tells the client and cannot be undone.
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      backgroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(SL.rCardLg)),
+                      title: Text('Decline this request?', style: SL.sora(16)),
+                      content: Text("${b.clientName.split(' ').first} will be told. This can't be undone.",
+                          style: SL.manrope(13, color: SL.body, height: 1.5)),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: Text('Keep request', style: SL.manrope(13, weight: FontWeight.w700, color: SL.muted)),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: Text('Decline', style: SL.manrope(13, weight: FontWeight.w800, color: SL.red)),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed != true || !context.mounted) return;
                   final ok = await controller.decline(b);
                   if (!context.mounted) return;
                   if (!ok) {
@@ -276,7 +344,16 @@ class IncomingRequestScreen extends StatelessWidget {
 
   Future<void> _suggestTime(BuildContext context, Booking b) async {
     final controller = context.read<BookingController>();
-    const dates = ['Wed, May 27', 'Thu, May 28', 'Fri, May 29', 'Sat, May 30'];
+    // The next seven days starting tomorrow, without Sundays (the pro's default closed day).
+    final today = DateTime.now();
+    final dates = <DateTime>[];
+    for (var i = 1; dates.length < 7; i++) {
+      final d = DateTime(today.year, today.month, today.day + i);
+      if (d.weekday != DateTime.sunday) dates.add(d);
+    }
+    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    String dateLabel(DateTime d) => '${dayNames[d.weekday - 1]} ${d.day} ${monthNames[d.month - 1]}';
     const times = ['9:00 AM', '11:00 AM', '1:00 PM', '3:00 PM', '5:00 PM'];
     var date = dates.first;
     var time = times.first;
@@ -315,7 +392,7 @@ class IncomingRequestScreen extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   for (final d in dates)
-                    SLPill(d, selected: d == date, onTap: () => setSheet(() => date = d)),
+                    SLPill(dateLabel(d), selected: d == date, onTap: () => setSheet(() => date = d)),
                 ],
               ),
               const SizedBox(height: 14),
@@ -330,7 +407,7 @@ class IncomingRequestScreen extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               SLPrimaryButton('Send Proposed Time', onTap: () async {
-                final ok = await controller.propose(b, _resolveProposedDateTime(date, time));
+                final ok = await controller.propose(b, _combine(date, time));
                 if (!ctx.mounted) return;
                 Navigator.pop(ctx);
                 if (!context.mounted) return;
@@ -349,38 +426,22 @@ class IncomingRequestScreen extends StatelessWidget {
     );
   }
 
-  /// Turns the sheet's selected date pill (e.g. "Wed, May 27") and time pill
-  /// (e.g. "3:00 PM") into a concrete [DateTime]. The pills carry no year, so
-  /// the nearest future occurrence is used.
-  DateTime _resolveProposedDateTime(String dateLabel, String timeLabel) {
-    const months = {
-      'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
-      'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12,
-    };
-    final now = DateTime.now();
-    var month = now.month;
-    var day = now.day;
-    final md = RegExp(r'([A-Za-z]{3})[a-z]*\s+(\d{1,2})').firstMatch(dateLabel);
-    if (md != null) {
-      month = months[md.group(1)!.toLowerCase()] ?? month;
-      day = int.parse(md.group(2)!);
-    }
+  /// A chosen day plus a time pill such as "3:00 PM" as a concrete local [DateTime].
+  DateTime _combine(DateTime day, String timeLabel) => combineDayAndTime(day, timeLabel);
+}
 
-    var hour = 9;
-    var minute = 0;
-    final tm = RegExp(r'(\d{1,2}):(\d{2})\s*([AaPp])[Mm]').firstMatch(timeLabel);
-    if (tm != null) {
-      hour = int.parse(tm.group(1)!) % 12;
-      minute = int.parse(tm.group(2)!);
-      if (tm.group(3)!.toLowerCase() == 'p') hour += 12;
-    }
-
-    var result = DateTime(now.year, month, day, hour, minute);
-    if (result.isBefore(now)) {
-      result = DateTime(now.year + 1, month, day, hour, minute);
-    }
-    return result;
+/// A day plus a time label such as "1:00 PM" as a local [DateTime]. An unreadable label falls back
+/// to 9:00 AM, which is why a test pins the real labels.
+DateTime combineDayAndTime(DateTime day, String timeLabel) {
+  var hour = 9;
+  var minute = 0;
+  final tm = RegExp(r'(\d{1,2}):(\d{2})\s*([AaPp])[Mm]').firstMatch(timeLabel);
+  if (tm != null) {
+    hour = int.parse(tm.group(1)!) % 12;
+    minute = int.parse(tm.group(2)!);
+    if (tm.group(3)!.toLowerCase() == 'p') hour += 12;
   }
+  return DateTime(day.year, day.month, day.day, hour, minute);
 }
 
 class _HeaderCell extends StatelessWidget {

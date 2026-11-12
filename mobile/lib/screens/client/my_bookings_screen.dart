@@ -42,7 +42,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     final controller = context.watch<BookingController>();
     final upcoming = controller.upcoming;
     final past = controller.past;
-    final totalPastCount = past.length;
+    final totalPastCount = controller.capped(past.length, controller.hasMorePast);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -67,7 +67,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                         Expanded(
                           child: _segmentedTabButton(
                             title: 'Upcoming',
-                            badge: '${upcoming.length}',
+                            badge: controller.capped(upcoming.length, controller.hasMoreUpcoming),
                             isSelected: _tab == BookingTab.upcoming,
                             onTap: () => setState(() => _tab = BookingTab.upcoming),
                           ),
@@ -75,7 +75,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                         Expanded(
                           child: _segmentedTabButton(
                             title: 'Past History',
-                            badge: '$totalPastCount',
+                            badge: totalPastCount,
                             isSelected: _tab == BookingTab.past,
                             onTap: () => setState(() => _tab = BookingTab.past),
                           ),
@@ -243,7 +243,7 @@ class _MyBookingsListState extends State<MyBookingsList> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              _filterChip('All (${upcoming.length})', UpcomingFilter.all),
+              _filterChip('All (${context.read<BookingController>().capped(upcoming.length, context.read<BookingController>().hasMoreUpcoming)})', UpcomingFilter.all),
               const SizedBox(width: 8),
               _filterChip('Confirmed ($confirmedCount)', UpcomingFilter.confirmed),
               const SizedBox(width: 8),
@@ -449,12 +449,18 @@ class _MyBookingsListState extends State<MyBookingsList> {
                       Expanded(
                         child: Text.rich(
                           TextSpan(children: [
-                            TextSpan(
-                                text: '\$${b.total.toStringAsFixed(0)}',
-                                style: SL.sora(13, weight: FontWeight.w800, color: SL.tealDeep)),
-                            TextSpan(
-                                text: ' cash to worker on arrival',
-                                style: SL.manrope(11.5, color: SL.muted)),
+                            // No price yet (a pro's job quote not agreed): never show a misleading "$0".
+                            if ((double.tryParse(b.total.toStringAsFixed(0)) ?? 0) > 0) ...[
+                              TextSpan(
+                                  text: '\$${b.total.toStringAsFixed(0)}',
+                                  style: SL.sora(13, weight: FontWeight.w800, color: SL.tealDeep)),
+                              TextSpan(
+                                  text: ' cash to worker on arrival',
+                                  style: SL.manrope(11.5, color: SL.muted)),
+                            ] else
+                              TextSpan(
+                                  text: 'Price agreed with the pro · cash on completion',
+                                  style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.tealDeep)),
                           ]),
                         ),
                       ),
@@ -783,8 +789,10 @@ class _MyBookingsListState extends State<MyBookingsList> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('\$${b.total.toStringAsFixed(0)}',
-                      style: SL.sora(16, weight: FontWeight.w800, color: b.status == BookingStatus.declined ? SL.muted : SL.teal)),
+                  // A request that was declined before any price was agreed has no amount to show.
+                  if (!(b.status == BookingStatus.declined && (double.tryParse(b.total.toStringAsFixed(0)) ?? 0) <= 0))
+                    Text('\$${b.total.toStringAsFixed(0)}',
+                        style: SL.sora(16, weight: FontWeight.w800, color: b.status == BookingStatus.declined ? SL.muted : SL.teal)),
                   if (b.status == BookingStatus.declined)
                     Text('cancelled',
                         style: SL.manrope(10.5, weight: FontWeight.w800, color: SL.muted))

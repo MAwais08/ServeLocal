@@ -189,7 +189,7 @@ class _VerifyPhoneScreenState extends State<VerifyPhoneScreen> {
   @override
   Widget build(BuildContext context) {
     final phone = context.read<SignupController>().draft.phone;
-    final display = phone.isEmpty ? '+92 300 1234567' : phone;
+    final display = phone.isEmpty ? '+1 (555) 012-3456' : phone;
     final complete = _code.length == 6;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,

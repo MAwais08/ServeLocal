@@ -33,13 +33,11 @@ class WorkerJobsScreen extends StatefulWidget {
 class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
   late JobsSegment _segment;
   BookingStatusFilter _bookingFilter = BookingStatusFilter.all;
-  int _jobBoardFilterIndex = 0;
   String? _gigTitleFilter;
 
   int _lastCompletedCount = -1;
   late final ConfettiController _confettiController;
 
-  static const _jobBoardFilters = ['All Jobs', 'Plumbing', 'Electrical', '≤ 5 mi', 'Newest'];
 
   @override
   void initState() {
@@ -298,7 +296,7 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                                 'Job Board',
                                 style: SL.sora(12.5,
                                     weight: _segment == JobsSegment.jobBoard ? FontWeight.w800 : FontWeight.w600,
-                                    color: _segment == JobsSegment.jobBoard ? const Color(0xFFC8471F) : Colors.white),
+                                    color: _segment == JobsSegment.jobBoard ? SL.tealDeep : Colors.white),
                               ),
                             ),
                           ),
@@ -398,15 +396,15 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              _buildBookingFilterChip('All (${allBookings.length})', BookingStatusFilter.all),
+              _buildBookingFilterChip('All (${_n(allBookings.length)})', BookingStatusFilter.all),
               const SizedBox(width: 8),
-              _buildBookingFilterChip('Pending ($pendingTotal)', BookingStatusFilter.pending, isAttention: pendingTotal > 0),
+              _buildBookingFilterChip('Pending (${_n(pendingTotal)})', BookingStatusFilter.pending, isAttention: pendingTotal > 0),
               const SizedBox(width: 8),
-              _buildBookingFilterChip('Confirmed ($confirmedTotal)', BookingStatusFilter.confirmed),
+              _buildBookingFilterChip('Confirmed (${_n(confirmedTotal)})', BookingStatusFilter.confirmed),
               const SizedBox(width: 8),
-              _buildBookingFilterChip('Completed ($completedTotal)', BookingStatusFilter.completed),
+              _buildBookingFilterChip('Completed (${_n(completedTotal)})', BookingStatusFilter.completed),
               const SizedBox(width: 8),
-              _buildBookingFilterChip('Cancelled ($cancelledTotal)', BookingStatusFilter.cancelled),
+              _buildBookingFilterChip('Cancelled (${_n(cancelledTotal)})', BookingStatusFilter.cancelled),
             ],
           ),
         ),
@@ -480,6 +478,16 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
   }
 
   // --- BOOKING CARD WITH 4-STEP STEPPER & CASH-FIRST UI (PHONE A2) ---
+  bool _tooEarlyToStart(Booking b) {
+    final at = b.scheduledAt;
+    return b.status == BookingStatus.confirmed && at != null && at.isAfter(DateTime.now().add(const Duration(hours: 1)));
+  }
+
+  String _n(int v) {
+    final c = context.read<BookingController>();
+    return c.capped(v, c.hasMoreWorker);
+  }
+
   Widget _buildBookingCard(Booking booking) {
     final isPending = booking.status == BookingStatus.pending;
     final isConfirmed = booking.status == BookingStatus.confirmed;
@@ -607,15 +615,21 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      booking.total,
-                      style: SL.sora(12.5, weight: FontWeight.w800, color: SL.tealDeep),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      isPending ? 'cash on completion' : 'cash on arrival',
-                      style: SL.manrope(11, color: SL.muted),
-                    ),
+                    if ((double.tryParse(booking.total.toStringAsFixed(0)) ?? 0) > 0) ...[
+                      Text(
+                        booking.total,
+                        style: SL.sora(12.5, weight: FontWeight.w800, color: SL.tealDeep),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        isPending ? 'cash on completion' : 'cash on arrival',
+                        style: SL.manrope(11, color: SL.muted),
+                      ),
+                    ] else
+                      Text(
+                        'Cash on completion · amount set when you finish',
+                        style: SL.manrope(11, weight: FontWeight.w700, color: SL.tealDeep),
+                      ),
                   ],
                 ),
               ],
@@ -796,9 +810,15 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(isInProgress ? Icons.check : Icons.play_arrow_rounded, size: 14, color: Colors.white),
+                          Icon(
+                              isInProgress
+                                  ? Icons.check
+                                  : (_tooEarlyToStart(booking) ? Icons.visibility_outlined : Icons.play_arrow_rounded),
+                              size: 14,
+                              color: Colors.white),
                           const SizedBox(width: 5),
-                          Text(isInProgress ? 'Complete Job' : 'Start Job',
+                          // The server refuses a start earlier than one hour before the job; don't promise it.
+                          Text(isInProgress ? 'Complete Job' : (_tooEarlyToStart(booking) ? 'View job' : 'Start Job'),
                               style: SL.sora(12, weight: FontWeight.w800, color: Colors.white)),
                         ],
                       ),
@@ -855,50 +875,19 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
       );
     }
 
-    // Apply Filter Index
-    List<JobPost> visibleJobs = boardJobs;
-    if (_jobBoardFilterIndex == 1) {
-      visibleJobs = boardJobs.where((j) => j.category.toLowerCase().contains('plumb')).toList();
-    } else if (_jobBoardFilterIndex == 2) {
-      visibleJobs = boardJobs.where((j) => j.category.toLowerCase().contains('electr')).toList();
-    }
+    // The server already limits the board to jobs in this pro's own trade, so there is nothing to filter by here.
+    final visibleJobs = boardJobs;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 110),
       children: [
-        // Filter Chips: All Jobs, Plumbing, Electrical, <= 5 mi, Newest
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: List.generate(_jobBoardFilters.length, (i) {
-              final isSelected = _jobBoardFilterIndex == i;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: GestureDetector(
-                  onTap: () => setState(() => _jobBoardFilterIndex = i),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: isSelected ? SL.teal : const Color(0xFFF7FAFB),
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(color: isSelected ? SL.teal : const Color(0xFFE3EAED)),
-                      boxShadow: isSelected ? SL.cardShadow : null,
-                    ),
-                    child: Text(
-                      _jobBoardFilters[i],
-                      style: SL.manrope(
-                        11.5,
-                        weight: isSelected ? FontWeight.w800 : FontWeight.w700,
-                        color: isSelected ? Colors.white : const Color(0xFF122028),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
+        if (visibleJobs.isNotEmpty) ...[
+          Text(
+            '${visibleJobs.length} open job${visibleJobs.length == 1 ? '' : 's'} in your trade',
+            style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.muted),
           ),
-        ),
-        const SizedBox(height: 14),
+          const SizedBox(height: 12),
+        ],
 
         // List of Job Posts
         if (visibleJobs.isEmpty)
@@ -908,10 +897,10 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
               children: [
                 const Icon(Icons.work_outline_rounded, size: 40, color: SL.muted),
                 const SizedBox(height: 12),
-                Text('No open jobs nearby', style: SL.sora(15, weight: FontWeight.w700, color: SL.navy)),
+                Text('No open jobs right now', style: SL.sora(15, weight: FontWeight.w700, color: SL.navy)),
                 const SizedBox(height: 4),
                 Text(
-                  'New client job postings in your area will appear here automatically.',
+                  'Jobs that clients post in your trade appear here as soon as they are posted.',
                   style: SL.manrope(12.5, color: SL.muted),
                   textAlign: TextAlign.center,
                 ),
@@ -1082,11 +1071,11 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFFEF5F3B), Color(0xFFC8471F)],
+                        colors: [SL.tealBright, SL.teal],
                       ),
                       borderRadius: BorderRadius.circular(11),
                       boxShadow: const [
-                        BoxShadow(color: Color(0x66C8471F), blurRadius: 10, offset: Offset(0, 4)),
+                        BoxShadow(color: Color(0x660097A7), blurRadius: 10, offset: Offset(0, 4)),
                       ],
                     ),
                     child: Row(

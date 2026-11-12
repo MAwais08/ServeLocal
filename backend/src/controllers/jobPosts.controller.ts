@@ -62,6 +62,9 @@ export async function createJobPost(req: AuthenticatedRequest, res: Response): P
       budgetMax: budgetMode === 'SET_RANGE' ? budgetMax : null,
       photoUrls: photoUrls ?? [],
       ...rest,
+      // The area is shown to every pro on the Job Board; the address is not. Old app builds sent the
+      // street as the area, so an area that starts with a street number (or is the address) is replaced.
+      areaLabel: /^\d/.test(rest.areaLabel.trim()) || rest.areaLabel.trim() === rest.address.trim() ? 'Local area' : rest.areaLabel,
     },
   });
 

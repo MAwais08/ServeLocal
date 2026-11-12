@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../routes.dart';
+import '../../services/chat_service.dart' show chatDayLabel, sameChatDay;
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../utils/image_pick.dart';
@@ -235,7 +236,12 @@ class _ChatScreenState extends State<ChatScreen> {
                               ),
                             ),
                           for (var i = 0; i < items.length; i++) ...[
-                            if (i > 0) const SizedBox(height: 10),
+                            // A chat can span days but each bubble only shows a time of day, so mark where the day changes.
+                            if (items[i].sentAt != null &&
+                                (i == 0 || items[i - 1].sentAt == null || !sameChatDay(items[i - 1].sentAt!, items[i].sentAt!)))
+                              _DaySeparator(chatDayLabel(items[i].sentAt!))
+                            else if (i > 0)
+                              const SizedBox(height: 10),
                             _item(context, items[i], isPro),
                           ],
                         ],
@@ -949,6 +955,29 @@ class _OfferCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(label, style: SL.manrope(12, weight: FontWeight.w800, color: color)),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A centred "Today" / "Yesterday" / "Mon 9 Nov" pill between messages from different days.
+class _DaySeparator extends StatelessWidget {
+  const _DaySeparator(this.label);
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(
+            color: SL.teal.withValues(alpha: .08),
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: Text(label, style: SL.manrope(11, weight: FontWeight.w700, color: SL.tealDeep)),
         ),
       ),
     );
