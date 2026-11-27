@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -321,7 +322,11 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                         _buildOverviewRow(
                           icon: Icons.event_available_rounded,
                           label: 'Date & Time',
-                          value: _dateTimeValue(draft.dateLabel, draft.timeLabel),
+                          value: _dateTimeValue(
+                              draft.dateLabel,
+                              draft.timeLabel.trim().isEmpty
+                                  ? draft.timeLabel
+                                  : formatBookingTimeInZone(draft.timeLabel, draft.timeZone)),
                           isHighlight: true,
                           onEdit: () => Navigator.pop(context, 0),
                         ),

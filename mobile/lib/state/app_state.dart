@@ -1111,6 +1111,8 @@ class BookingController extends ChangeNotifier {
       issueType: newB.issueType ?? oldB.issueType,
       accessNotes: newB.accessNotes ?? oldB.accessNotes,
       timeZone: newB.timeZone ?? oldB.timeZone,
+      // Dropping this made a merged booking fall back to the phone's zone (a Friday job read as Saturday).
+      zoneOffsetMinutes: newB.zoneOffsetMinutes ?? oldB.zoneOffsetMinutes,
       cancelledBy: newB.cancelledBy ?? oldB.cancelledBy,
       photoUrl: newB.photoUrl ?? oldB.photoUrl,
     );

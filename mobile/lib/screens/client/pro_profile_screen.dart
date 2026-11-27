@@ -127,10 +127,20 @@ class ProProfileScreen extends StatelessWidget {
                               Text('Services & pricing', style: SL.sora(15.5)),
                               const SizedBox(height: 10),
                               Builder(builder: (context) {
-                                final gigs = context
-                                    .watch<GigController>()
-                                    .browseGigs
-                                    .where((g) => g.workerName == pro.name && g.isActive)
+                                final gigCtrl = context.watch<GigController>();
+                                // Gigs were only loaded by the Explore tab, so a pro opened
+                                // from Home showed "no services". Load them here too.
+                                if (!gigCtrl.hasLoadedBrowseGigs &&
+                                    !gigCtrl.isLoading &&
+                                    gigCtrl.errorMessage == null) {
+                                  WidgetsBinding.instance.addPostFrameCallback(
+                                      (_) => gigCtrl.loadBrowseGigs());
+                                }
+                                final gigs = gigCtrl.browseGigs
+                                    .where((g) =>
+                                        (g.workerId.isNotEmpty && g.workerId == pro.id ||
+                                            g.workerName == pro.name) &&
+                                        g.isActive)
                                     .toList();
                                 if (gigs.isEmpty) {
                                   return SLCard(

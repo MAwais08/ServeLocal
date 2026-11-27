@@ -7,13 +7,9 @@ import 'package:servlocal/services/booking_service.dart';
 import 'package:servlocal/state/app_state.dart';
 import 'package:servlocal/theme.dart';
 
-/// The dashboard's "Bookings this week" chart is built from the worker's real
-/// bookings by `_weeklyBookings`: an all-zero week must render seven zero-height
-/// bars (an empty chart, NOT flat fake heights), and a week with bookings on N
-/// distinct days must render N non-zero bars. This pumps the whole screen and
-/// inspects the bar `Container`s directly (identified by the radius-6
-/// top-rounded decoration unique to `_earningsChart`) rather than asserting on
-/// any hardcoded `MockData.weekBars` shape.
+/// The dashboard's "This week" strip is built from the worker's real bookings by
+/// `_weeklyBookings`: an empty week says so, and a week with bookings on N distinct
+/// days reports N bookings (a dot under each day).
 
 class _FakeBookingService extends BookingService {
   _FakeBookingService(this.result);
@@ -65,18 +61,8 @@ Widget _harness(BookingController booking) {
   );
 }
 
-/// The seven weekly-chart bars: `Container`s whose `BoxDecoration` uses the
-/// radius-6 top-only rounding that only `_earningsChart` applies.
-List<Container> _barContainers(WidgetTester tester) {
-  return tester.widgetList<Container>(find.byType(Container)).where((c) {
-    final d = c.decoration;
-    return d is BoxDecoration &&
-        d.borderRadius == const BorderRadius.vertical(top: Radius.circular(6));
-  }).toList();
-}
-
 void main() {
-  testWidgets('an empty week shows the empty state instead of bars and does not throw', (tester) async {
+  testWidgets('an empty week says nothing is booked and does not throw', (tester) async {
     tester.view.physicalSize = const Size(1400, 3000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -93,12 +79,11 @@ void main() {
 
     expect(tester.takeException(), isNull);
 
-    // No bookings this week: a plain empty state, never a chart of fake or zero-height bars.
-    expect(find.text('No bookings this week'), findsOneWidget);
-    expect(_barContainers(tester), isEmpty);
+    // No bookings this week: a plain empty state, never fake bars.
+    expect(find.text('Nothing booked yet'), findsOneWidget);
   });
 
-  testWidgets('bookings on two distinct days in the last 7 produce at least two non-zero bars',
+  testWidgets('bookings on two distinct days this week are counted',
       (tester) async {
     tester.view.physicalSize = const Size(1400, 3000);
     tester.view.devicePixelRatio = 1.0;
@@ -124,9 +109,6 @@ void main() {
 
     expect(tester.takeException(), isNull);
 
-    final bars = _barContainers(tester);
-    expect(bars.length, 7);
-    final nonZero = bars.where((c) => c.constraints!.maxHeight > 0).length;
-    expect(nonZero, greaterThanOrEqualTo(2));
+    expect(find.text('2 bookings'), findsOneWidget);
   });
 }

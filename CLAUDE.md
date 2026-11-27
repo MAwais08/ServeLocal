@@ -63,6 +63,9 @@ npx prisma studio       # browse the database
 - **Admin TOTP codes are single-use per 30 s window.** A second login with the same code (or a code used in a half-finished login) returns "Invalid code"; wait for the next window. The admin panel's `window.prompt` was replaced by a dialog, but the in-app preview browser still cannot drive native dialogs.
 - **Worker accounts start `INACTIVE` and are hidden from booking.** Tests and scripts that create a worker must set `subscriptionStatus: 'ACTIVE'` (or `TRIALING`), sign up with `role: 'WORKER'` (that is what creates the `Worker` row; `POST /api/workers/profile` only updates it), and use `validSlot()` for booking times (hard-coded dates go stale).
 - **`SessionState.signOut()` is async** (it unregisters the push device over the network). Always `await` it before navigating to splash, or the splash restores the old session from the stored token. `ApiException.toString()` returns only the message so catch blocks can show it directly.
+- **`_mergeBookings` (`mobile/lib/state/app_state.dart`) must copy every `Booking` field.** It rebuilds the object after accept/decline/cancel/complete; it once dropped `zoneOffsetMinutes`, so a Friday 1 PM CT job fell back to the phone zone and read as Saturday. When you add a `Booking` field, add it there too.
+- **Dates and "today" on worker screens use the booking's zone, not the phone's** (`zoneOffsetMinutes`, as in `worker_dashboard_screen.dart`'s `_onBookingClock`); `toLocal()` shifts jobs across midnight when the phone is in another zone.
+- **A dead `flutter run` session ships nothing.** If its log ends in "Lost connection to device", hot restart does nothing and the phone keeps the old build; relaunch before judging a UI change.
 - **Android release/debug relaunch after the app process dies runs the last installed APK, not hot-reloaded code.** After `am kill` or a crash, restart `flutter run` before judging a change.
 
 ## Mobile Commands
@@ -76,7 +79,7 @@ flutter analyze                         # static analysis
 flutter run                             # run on a connected device/emulator
 ```
 
-Last confirmed baseline (2026-11-04): `flutter analyze` → **0 issues**, `flutter test` → **178/178 passing**. Re-run both before trusting a number on a long-lived branch; use `Color.withValues(alpha: …)` over `withOpacity` in any new code.
+Last confirmed baseline (2026-11-12): `flutter analyze` → **0 issues**, `flutter test` → **195/195 passing**. Re-run both before trusting a number on a long-lived branch; use `Color.withValues(alpha: …)` over `withOpacity` in any new code.
 
 Running on a device against the live backend: `flutter run -d <device> --dart-define=API_BASE_URL=https://servelocal-production-397.up.railway.app/api` (a debug build otherwise points at a local backend; release builds use `ApiClient.liveApiUrl`). On this Windows machine Gradle needs `JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=E:\tmp"` set first. Many `mobile/lib` files use **CRLF** line endings (e.g. `models/models.dart`), so multi-line string edits must normalize `\r\n` or they silently fail to match.
 

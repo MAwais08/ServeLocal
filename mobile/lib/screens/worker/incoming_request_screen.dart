@@ -191,6 +191,7 @@ class _IncomingRequestScreenState extends State<IncomingRequestScreen> {
               ),
               SLKeyValueRow('When', '${b.dateLabel} · ${b.timeLabel}'),
               SLKeyValueRow('Where', b.address),
+              if ((b.accessNotes ?? '').trim().isNotEmpty) SLKeyValueRow('Access notes', b.accessNotes!.trim()),
               SLKeyValueRow(
                   'Payout',
                   (double.tryParse(b.total.toStringAsFixed(0)) ?? 0) > 0

@@ -211,6 +211,14 @@ class _RefusingAcceptDeclineService extends BookingService {
   Future<Booking> declineBooking(String bookingId) async => throw Exception('Booking is no longer pending');
 }
 
+/// Answers accept with a booking that carries no zone (the shape of a response that omits it).
+class _ZonelessAcceptService extends BookingService {
+  _ZonelessAcceptService(this.reply);
+  final Booking reply;
+  @override
+  Future<Booking> acceptBooking(String bookingId) async => reply;
+}
+
 class _CapturingRescheduleService extends BookingService {
   String? sentIso;
   @override
@@ -221,6 +229,31 @@ class _CapturingRescheduleService extends BookingService {
 }
 
 void main() {
+  test('accepting keeps the booking zone so its date does not slip to the phone zone', () async {
+    Booking make({int? off}) => Booking(
+          id: '7d5c1b0e-3333-4222-8333-444455556666',
+          ref: 'BK-90',
+          pro: Pro(
+            id: 'w1', name: 'Marcus Johnson', initials: 'MJ', gradient: SL.avatarTeal,
+            trade: 'Plumber', rating: '5', reviews: '1', distance: '1', response: '1', price: '50', bio: 'B',
+          ),
+          service: 'Leak',
+          dateLabel: '11/13/2026',
+          timeLabel: '1:00 PM CT',
+          address: 'A',
+          total: '80',
+          status: BookingStatus.pending,
+          scheduledAt: DateTime.utc(2026, 11, 13, 19),
+          zoneOffsetMinutes: off,
+        );
+    final ctrl = BookingController(
+      bookingService: _ZonelessAcceptService(make()),
+      initialBookings: [make(off: -360)],
+    );
+    await ctrl.acceptBooking('7d5c1b0e-3333-4222-8333-444455556666');
+    expect(ctrl.bookings.first.zoneOffsetMinutes, -360);
+  });
+
   test('a reschedule proposal is sent on the worker clock, not the phone clock', () async {
     final booking = Booking(
       id: '7d5c1b0e-2222-4222-8333-444455556666',

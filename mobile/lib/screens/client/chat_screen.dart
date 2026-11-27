@@ -36,6 +36,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   final _composer = TextEditingController();
   final _scroll = ScrollController();
+  String? _lastSig;
 
   @override
   void didChangeDependencies() {
@@ -70,6 +71,17 @@ class _ChatScreenState extends State<ChatScreen> {
     _composer.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// A reader parked at the bottom should see a newly arrived message.
+  void _followNewest(List<ChatItem> items) {
+    final last = items.isEmpty ? null : items.last;
+    final sig = last == null ? "" : "${last.sentAt}|${last.kind}|${last.text}|${last.refId}";
+    final first = _lastSig == null;
+    final changed = sig != _lastSig;
+    final near = !_scroll.hasClients || _scroll.position.maxScrollExtent - _scroll.offset < 160;
+    _lastSig = sig;
+    if (!first && changed && near) _scrollToEnd();
   }
 
   void _scrollToEnd() {
@@ -200,6 +212,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final isPro = context.watch<SessionState>().isPro;
     final chat = context.watch<ChatController>();
     final items = chat.items;
+    _followNewest(items);
     final partnerInitials = _initialsOf(_partnerName);
     final partnerGradient = isPro ? SL.avatarOrange : SL.avatarTeal;
     final partnerFirst = _partnerName.split(' ').first;

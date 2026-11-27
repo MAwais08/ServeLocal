@@ -19,9 +19,6 @@ class JobBoardScreen extends StatefulWidget {
 }
 
 class _JobBoardScreenState extends State<JobBoardScreen> {
-  static const _filters = ['All Jobs', 'Plumbing', '≤ 5 mi', 'Newest'];
-  int _filter = 0;
-
   @override
   void initState() {
     super.initState();
@@ -35,15 +32,8 @@ class _JobBoardScreenState extends State<JobBoardScreen> {
     final jobController = context.watch<JobController>();
     final realJobs = jobController.boardJobs;
 
-    List<JobPost> visibleJobs;
-    switch (_filter) {
-      case 1:
-        visibleJobs = realJobs.where((j) => j.category.toLowerCase().contains('plumb')).toList();
-        break;
-      default:
-        visibleJobs = realJobs;
-        break;
-    }
+    // The API already scopes the board to this worker's category; no extra filters to fake.
+    final visibleJobs = realJobs;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -54,25 +44,12 @@ class _JobBoardScreenState extends State<JobBoardScreen> {
               children: [
                 SLHeader(
                   title: 'Job board',
-                  subtitle: '${visibleJobs.length} open job${visibleJobs.length == 1 ? '' : 's'} near you',
-                  bottom: SizedBox(
-                    height: 33,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _filters.length,
-                      separatorBuilder: (_, index) => const SizedBox(width: 8),
-                      itemBuilder: (context, i) => SLHeaderPill(
-                        _filters[i],
-                        selected: i == _filter,
-                        onTap: () => setState(() => _filter = i),
-                      ),
-                    ),
-                  ),
+                  subtitle: '${visibleJobs.length} open job${visibleJobs.length == 1 ? '' : 's'} in your trade',
                 ),
                 Expanded(
                   child: visibleJobs.isEmpty
                       ? Center(
-                          child: Text('No jobs match this filter',
+                          child: Text('No open jobs right now',
                               style: SL.manrope(13.5, weight: FontWeight.w700, color: SL.hint)),
                         )
                       : ListView.separated(

@@ -27,6 +27,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context.read<CatalogController>()
         ..loadCategories()
         ..searchWorkers();
+      context.read<BookingController>().loadBookings();
     });
   }
 
@@ -61,14 +62,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      _upNext(context),
                       SLSectionHeader('Services',
                           actionLabel: 'See all',
                           onAction: () => Navigator.pushNamed(context, Routes.categories)),
                       const SizedBox(height: 12),
                       _categoryGrid(context),
                       const SizedBox(height: 18),
-                      _zeroCommissionCard(context),
-                      const SizedBox(height: 14),
                       _postJobCard(context),
                       const SizedBox(height: 22),
                       SLSectionHeader('Top rated near you',
@@ -84,8 +84,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _emergencyCard(context),
                       ..._popularNearYou(context),
+                      const SizedBox(height: 22),
+                      _zeroCommissionCard(context),
                     ],
                   ),
                 ),
@@ -95,6 +96,58 @@ class _HomeScreenState extends State<HomeScreen> {
               alignment: Alignment.bottomCenter,
               child: ClientNavBar(active: ClientTab.home),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The client's next booking, so a returning user lands on what is happening, not a catalogue.
+  Widget _upNext(BuildContext context) {
+    final upcoming = context
+        .watch<BookingController>()
+        .upcomingBookings
+        .where((b) => b.scheduledAt != null && b.scheduledAt!.isAfter(DateTime.now().subtract(const Duration(hours: 3))))
+        .toList()
+      ..sort((a, b) => a.scheduledAt!.compareTo(b.scheduledAt!));
+    if (upcoming.isEmpty) return const SizedBox.shrink();
+    final b = upcoming.first;
+    final waiting = b.status == BookingStatus.pending;
+    final proposed = b.status == BookingStatus.proposed;
+    final label = proposed ? 'New time proposed' : waiting ? 'Waiting for ${b.pro.name.split(' ').first}' : 'Up next';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: SLCard(
+        padding: const EdgeInsets.all(14),
+        onTap: () => Navigator.pushNamed(context, Routes.myBookings),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: (proposed ? SL.amber : SL.teal).withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(proposed ? Icons.update_rounded : Icons.event_available_rounded,
+                  size: 22, color: proposed ? SL.amber : SL.tealDeep),
+            ),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      style: SL.manrope(11.5,
+                          weight: FontWeight.w800, color: proposed ? SL.amber : SL.tealDeep)),
+                  const SizedBox(height: 2),
+                  Text(b.service, maxLines: 1, overflow: TextOverflow.ellipsis, style: SL.manrope(14, weight: FontWeight.w800)),
+                  Text('${b.dateLabel} · ${b.timeLabel}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: SL.manrope(12, color: SL.muted)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 22, color: SL.hint),
           ],
         ),
       ),
@@ -284,72 +337,90 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Recruiting banner for pros: quiet and last, so it never competes with hiring.
   Widget _zeroCommissionCard(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: SL.navy, borderRadius: BorderRadius.circular(SL.rCardLg)),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Zero commission', style: SL.sora(16, color: Colors.white)),
-                const SizedBox(height: 3),
-                Text('Pros keep 100%. Flat \$5/mo.',
-                    style: SL.manrope(12.5,
-                        color: Colors.white.withValues(alpha: .75), height: 1.5)),
-              ],
+    return GestureDetector(
+      onTap: () => Navigator.pushNamed(context, Routes.workerLanding),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: SL.navy, borderRadius: BorderRadius.circular(SL.rCardLg)),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Are you a pro?', style: SL.sora(15, color: Colors.white)),
+                  const SizedBox(height: 3),
+                  Text('Zero commission. Keep 100% for a flat \$5/mo.',
+                      style: SL.manrope(12, color: Colors.white.withValues(alpha: .72), height: 1.45)),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 14),
-          GestureDetector(
-            onTap: () => Navigator.pushNamed(context, Routes.workerLanding),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration:
-                  BoxDecoration(color: SL.teal, borderRadius: BorderRadius.circular(99)),
-              child: Text('Join as a pro',
-                  style: SL.manrope(12.5, weight: FontWeight.w700, color: Colors.white)),
+            const SizedBox(width: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              decoration: BoxDecoration(color: SL.teal, borderRadius: BorderRadius.circular(99)),
+              child: Text('Join', style: SL.manrope(12.5, weight: FontWeight.w800, color: Colors.white)),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
+  /// The main action on this screen: one hero card, with "ASAP" folded in instead of a second card.
   Widget _postJobCard(BuildContext context) {
-    return SLCard(
-      border: Border.all(color: SL.teal.withValues(alpha: .35), width: 1.4),
-      shadow: const [
-        BoxShadow(color: Color(0x2E0097A7), blurRadius: 14, offset: Offset(0, 4), spreadRadius: -6),
-      ],
+    return GestureDetector(
       onTap: () => Navigator.pushNamed(context, Routes.postJob),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: SL.teal.withValues(alpha: .1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.post_add_rounded, size: 20, color: SL.teal),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [SL.teal, SL.tealDeep],
           ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Not sure who to hire? Post a job',
-                    style: SL.manrope(14, weight: FontWeight.w800)),
-                const SizedBox(height: 1),
-                Text('Verified pros send you offers', style: SL.manrope(12, color: SL.muted)),
-              ],
+          borderRadius: BorderRadius.circular(SL.rCardLg),
+          boxShadow: const [
+            BoxShadow(color: Color(0x330097A7), blurRadius: 18, offset: Offset(0, 8), spreadRadius: -6),
+          ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Not sure who to hire?', style: SL.sora(16.5, color: Colors.white)),
+                  const SizedBox(height: 4),
+                  Text('Post a job and verified pros send you offers. Need it today? Mark it ASAP.',
+                      style: SL.manrope(12.5, color: Colors.white.withValues(alpha: .85), height: 1.45)),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Post a job', style: SL.manrope(13, weight: FontWeight.w800, color: SL.tealDeep)),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.arrow_forward_rounded, size: 15, color: SL.tealDeep),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const Icon(Icons.arrow_forward_rounded, size: 16, color: SL.teal),
-        ],
+            const SizedBox(width: 10),
+            Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .16), shape: BoxShape.circle),
+              child: const Icon(Icons.post_add_rounded, size: 28, color: Colors.white),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -473,41 +544,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _emergencyCard(BuildContext context) {
-    return SLCard(
-      padding: const EdgeInsets.all(14),
-      onTap: () => Navigator.pushNamed(context, Routes.postJob),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration:
-                BoxDecoration(color: SL.redBg, borderRadius: BorderRadius.circular(12)),
-            child: const Icon(Icons.warning_amber_rounded, size: 19, color: SL.red),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Need it urgently?', style: SL.manrope(13.5, weight: FontWeight.w800)),
-                Text('Post an ASAP job and pros send offers', style: SL.manrope(11.5, color: SL.muted)),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right_rounded, size: 20, color: SL.faint),
-        ],
-      ),
-    );
-  }
-
   /// "Popular near you" — up to two live workers from the search feed. There
   /// is no backend "most booked" metric, so there are no booking-count badges;
   /// each row is a plain nav row. Renders nothing when the search feed is
   /// empty.
   List<Widget> _popularNearYou(BuildContext context) {
-    final pros = context.watch<CatalogController>().searchResults.take(2).toList();
+    // The first five already sit in "Top rated"; only list the rest so nobody appears twice.
+    final pros = context.watch<CatalogController>().searchResults.skip(5).take(3).toList();
     if (pros.isEmpty) return const [];
     return [
       const SizedBox(height: 22),

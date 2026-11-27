@@ -212,6 +212,7 @@ class _WorkerJobDetailScreenState extends State<WorkerJobDetailScreen> {
                         SLKeyValueRow('Service', service),
                         SLKeyValueRow('Date & time', dateTime),
                         SLKeyValueRow('Address', address),
+                        if ((b?.accessNotes ?? '').trim().isNotEmpty) SLKeyValueRow('Access notes', b!.accessNotes!.trim()),
                         SLKeyValueRow('Your earnings', payout,
                             valueColor: SL.green, divider: false),
                       ],

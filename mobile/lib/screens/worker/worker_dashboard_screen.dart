@@ -32,6 +32,15 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     });
   }
 
+  /// When the booking happens on its own clock (the worker's zone), so a 1 PM Friday job
+  /// is Friday here even when this phone is hours ahead.
+  DateTime? _onBookingClock(Booking b) {
+    final at = b.scheduledAt;
+    if (at == null) return null;
+    final off = b.zoneOffsetMinutes;
+    return off == null ? at.toLocal() : at.toUtc().add(Duration(minutes: off));
+  }
+
   /// This calendar week, Monday to Sunday (same window as the "booked" count), each normalised to the busiest day.
   /// An all-zero week returns all-zero bars — an empty chart, not a flat fake.
   ({List<double> bars, List<String> labels, List<int> counts}) _weeklyBookings(List<Booking> bookings) {
@@ -41,7 +50,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     final days = [for (var i = 0; i < 7; i++) DateTime(monday.year, monday.month, monday.day + i)];
     final counts = List<int>.filled(7, 0);
     for (final b in bookings) {
-      final d = b.scheduledAt?.toLocal();
+      final d = _onBookingClock(b);
       if (d == null || b.status == BookingStatus.declined || b.status == BookingStatus.expired) continue;
       final day = DateTime(d.year, d.month, d.day);
       for (var i = 0; i < 7; i++) {
@@ -88,31 +97,15 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
             ListView(
               padding: const EdgeInsets.only(bottom: 110),
               children: [
-                _header(context),
-                Transform.translate(
-                  offset: const Offset(0, -24),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 22),
-                    child: SLCard(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shadow: SL.floatShadow,
-                      child: Row(
-                        children: [
-                          // A dash until the first load finishes, so a slow connection never shows false zeros.
-                          SLStatCell(loaded ? '\$${earningsThisMonth.toStringAsFixed(0)}' : '–', 'This month',
-                              valueColor: SL.teal),
-                          SLStatCell(loaded ? '$jobsDoneThisMonth' : '–', 'Jobs done'),
-                          Builder(builder: (context) {
-                            final reviews = context.watch<ReviewController>().summary;
-                            final rated = reviews.total > 0 && reviews.avgRating != null;
-                            return SLStatCell(rated ? reviews.avgRating!.toStringAsFixed(1) : '–', 'Rating',
-                                valueColor: SL.amber, divider: false);
-                          }),
-                        ],
-                      ),
-                    ),
+                _header(
+                  context,
+                  _hero(
+                    context,
+                    earnings: loaded ? '\$${earningsThisMonth.toStringAsFixed(0)}' : '–',
+                    jobs: loaded ? '$jobsDoneThisMonth' : '–',
                   ),
                 ),
+                const SizedBox(height: 18),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 22),
                   child: Column(
@@ -122,13 +115,11 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                         _requestBanner(context, requestCount),
                         const SizedBox(height: 16),
                       ],
-                      _shortcutRow(context),
-                      const SizedBox(height: 22),
                       Builder(builder: (context) {
                         final today = DateTime(now.year, now.month, now.day);
                         final todaysJobs = confirmed.where((b) {
                           if (b.scheduledAt == null) return false;
-                          final local = b.scheduledAt!.toLocal();
+                          final local = _onBookingClock(b)!;
                           return local.year == today.year && local.month == today.month && local.day == today.day;
                         }).toList();
                         return Column(
@@ -151,7 +142,9 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                         );
                       }),
                       const SizedBox(height: 18),
-                      _earningsChart(context),
+                      _weekStrip(context),
+                      const SizedBox(height: 18),
+                      _shortcutRow(context),
                       const SizedBox(height: 14),
                       _jobBoardCard(context, openJobs),
                     ],
@@ -206,7 +199,7 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     );
   }
 
-  Widget _header(BuildContext context) {
+  Widget _header(BuildContext context, Widget hero) {
     final draft = context.read<SignupController>().draft;
     final sessionState = context.watch<SessionState>();
     final user = sessionState.user;
@@ -226,8 +219,10 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
         child: CustomPaint(
           painter: const SLDottedTexturePainter(),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 16, 22, 48),
-            child: Row(
+            padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 16, 22, 26),
+            child: Column(
+              children: [
+                Row(
               children: [
                 Container(
                   width: 52,
@@ -265,22 +260,8 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: SL.sora(17, color: Colors.white, spacing: -.3)),
-                      Text.rich(
-                        TextSpan(children: [
-                          TextSpan(text: (user != null && user.trade.isNotEmpty) ? user.trade : 'Pro'),
-                          if (context.watch<ReviewController>().summary.total == 0)
-                            const TextSpan(text: ' · New pro')
-                          else ...[
-                            const TextSpan(text: ' · '),
-                            const WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Icon(Icons.star_rounded, size: 11, color: SL.yellow),
-                            ),
-                            TextSpan(
-                                text:
-                                    ' ${context.watch<ReviewController>().summary.avgRating!.toStringAsFixed(1)} (${context.watch<ReviewController>().summary.total})'),
-                          ],
-                        ]),
+                      Text(
+                        (user != null && user.trade.isNotEmpty) ? user.trade : 'Pro',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: SL.manrope(12, color: Colors.white.withValues(alpha: .8)),
@@ -325,6 +306,10 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
                   ),
                   );
                 }),
+              ],
+            ),
+            const SizedBox(height: 22),
+            hero,
               ],
             ),
           ),
@@ -404,7 +389,11 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     String? nextLine;
     if (next != null) {
       const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-      final d = next.scheduledAt!.toLocal();
+      // Same clock as the time label: the booking's zone, not the phone's.
+      final off = next.zoneOffsetMinutes;
+      final d = off == null
+          ? next.scheduledAt!.toLocal()
+          : next.scheduledAt!.toUtc().add(Duration(minutes: off));
       nextLine = 'Next: ${days[d.weekday - 1]} ${d.day}/${d.month} · ${next.timeLabel} · ${next.service}';
     }
     return SLCard(
@@ -436,133 +425,118 @@ class _WorkerDashboardScreenState extends State<WorkerDashboardScreen> {
     );
   }
 
-  Widget _earningsChart(BuildContext context) {
-    final bookings = context.watch<BookingController>().bookings;
-    final week = _weeklyBookings(bookings);
+  /// Income first: it is the number a pro opens the app to see.
+  Widget _hero(BuildContext context, {required String earnings, required String jobs}) {
+    final reviews = context.watch<ReviewController>().summary;
+    final rated = reviews.total > 0 && reviews.avgRating != null;
+    Widget chip(IconData icon, String text) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .14),
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: SL.yellow),
+              const SizedBox(width: 5),
+              Text(text, style: SL.manrope(12, weight: FontWeight.w800, color: Colors.white)),
+            ],
+          ),
+        );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Earned this month',
+                  style: SL.manrope(12.5, weight: FontWeight.w700, color: Colors.white.withValues(alpha: .7))),
+              const SizedBox(height: 2),
+              Text(earnings, style: SL.sora(38, color: Colors.white, spacing: -1)),
+            ],
+          ),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            chip(Icons.check_circle_rounded, '$jobs ${jobs == '1' ? 'job' : 'jobs'} done'),
+            const SizedBox(height: 8),
+            chip(Icons.star_rounded, rated ? reviews.avgRating!.toStringAsFixed(1) : 'New pro'),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// The week as seven day chips: today filled, a dot under every day that has a booking.
+  Widget _weekStrip(BuildContext context) {
+    final controller = context.watch<BookingController>();
+    final week = _weeklyBookings(controller.bookings);
+    final loaded = controller.hasLoadedBookings;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final startOfWeek = today.subtract(Duration(days: today.weekday - 1));
-    final endOfWeek = startOfWeek.add(const Duration(days: 7));
-    final booked = bookings.where((b) {
-      if (b.scheduledAt == null) return false;
-      final local = b.scheduledAt!.toLocal();
-      return !local.isBefore(startOfWeek) && local.isBefore(endOfWeek) &&
-             b.status != BookingStatus.declined && b.status != BookingStatus.expired;
-    }).length;
-    final loaded = context.watch<BookingController>().hasLoadedBookings;
-    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const trackHeight = 84.0;
+    final monday = today.subtract(Duration(days: today.weekday - 1));
+    final booked = week.counts.fold<int>(0, (a, b) => a + b);
     return SLCard(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+      onTap: () => Navigator.pushNamed(context, Routes.calendar),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text('This week', style: SL.sora(15))),
-              if (loaded && booked > 0)
-                Text('$booked ${booked == 1 ? 'booking' : 'bookings'}',
-                    style: SL.manrope(12.5, weight: FontWeight.w800, color: SL.tealDeep)),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (loaded && booked == 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(color: SL.teal.withValues(alpha: .1), borderRadius: BorderRadius.circular(14)),
-                    child: const Icon(Icons.bar_chart_rounded, size: 22, color: SL.tealDeep),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('No bookings this week', style: SL.manrope(13.5, weight: FontWeight.w800)),
-                        const SizedBox(height: 2),
-                        Text('Your week fills in as clients book you.',
-                            style: SL.manrope(12, color: SL.muted)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else ...[
-            SizedBox(
-              height: trackHeight + 18,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (var i = 0; i < 7; i++) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          if (week.counts[i] > 0)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Text('${week.counts[i]}',
-                                  style: SL.manrope(11, weight: FontWeight.w800,
-                                      color: i == today.weekday - 1 ? SL.tealDeep : SL.muted)),
-                            ),
-                          // A faint full-height track behind each day, so an empty day still reads as a day.
-                          SizedBox(
-                            height: trackHeight - 18,
-                            child: Stack(
-                              alignment: Alignment.bottomCenter,
-                              children: [
-                                Container(
-                                  decoration: BoxDecoration(
-                                    color: SL.teal.withValues(alpha: .07),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                ),
-                                Container(
-                                  height: week.bars[i] == 0 ? 0 : (trackHeight - 18) * week.bars[i],
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: i == today.weekday - 1
-                                          ? const [SL.tealBright, SL.teal]
-                                          : [SL.teal.withValues(alpha: .5), SL.teal.withValues(alpha: .34)],
-                                    ),
-                                    borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Row(
               children: [
-                for (var i = 0; i < 7; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(dayNames[i],
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        style: SL.manrope(10.5,
-                            weight: i == today.weekday - 1 ? FontWeight.w800 : FontWeight.w600,
-                            color: i == today.weekday - 1 ? SL.tealDeep : SL.hint)),
-                  ),
-                ],
+                Expanded(child: Text('This week', style: SL.sora(15))),
+                Text(!loaded ? '' : booked == 0 ? 'Nothing booked yet' : '$booked ${booked == 1 ? 'booking' : 'bookings'}',
+                    style: SL.manrope(12.5, weight: FontWeight.w800, color: booked == 0 ? SL.hint : SL.tealDeep)),
               ],
             ),
-          ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              for (var i = 0; i < 7; i++)
+                Expanded(
+                  child: Builder(builder: (context) {
+                    final day = DateTime(monday.year, monday.month, monday.day + i);
+                    final isToday = day == today;
+                    final has = week.counts[i] > 0;
+                    return Column(
+                      children: [
+                        Text(week.labels[i],
+                            style: SL.manrope(11, weight: FontWeight.w700, color: isToday ? SL.tealDeep : SL.hint)),
+                        const SizedBox(height: 8),
+                        Container(
+                          width: 36,
+                          height: 36,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isToday ? SL.teal : (has ? SL.teal.withValues(alpha: .12) : Colors.transparent),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text('${day.day}',
+                              style: SL.manrope(13.5,
+                                  weight: isToday || has ? FontWeight.w800 : FontWeight.w600,
+                                  color: isToday ? Colors.white : (has ? SL.tealDeep : SL.muted))),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          width: 5,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: has ? SL.teal : Colors.transparent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ],
+                    );
+                  }),
+                ),
+            ],
+          ),
         ],
       ),
     );
