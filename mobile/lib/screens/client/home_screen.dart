@@ -271,7 +271,9 @@ class _HomeScreenState extends State<HomeScreen> {
           const Icon(Icons.search_rounded, size: 18, color: SL.teal),
           const SizedBox(width: 10),
           Expanded(
-            child: Text('Search plumbers, electricians…', style: SL.manrope(14, color: SL.hint)),
+            // One line: a wrapped hint makes the card taller and it then covers the greeting above.
+            child: Text('Search plumbers, electricians…',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: SL.manrope(14, color: SL.hint)),
           ),
           Container(width: 1, height: 18, color: const Color(0xFFE5EAED)),
           const SizedBox(width: 12),
