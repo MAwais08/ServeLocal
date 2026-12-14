@@ -14,6 +14,8 @@ void main() {
     final size = tester.getSize(find.ancestor(of: find.text('Show'), matching: find.byType(ConstrainedBox)).first);
     expect(size.width, greaterThanOrEqualTo(48));
     expect(size.height, greaterThanOrEqualTo(48));
+    // Must not stretch across the field and hide the hint text.
+    expect(size.width, lessThan(100));
     handle.dispose();
   });
 

@@ -219,7 +219,10 @@ class _SLTextFieldState extends State<SLTextField> {
             onTap: () => setState(() => _obscured = !_obscured),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              // widthFactor/heightFactor: a bare Center would fill the whole field and hide the hint.
               child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
                 child: Text(
                   _obscured ? 'Show' : 'Hide',
                   style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.teal),
