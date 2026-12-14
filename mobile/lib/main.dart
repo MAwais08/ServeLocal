@@ -95,23 +95,27 @@ class ServLocalApp extends StatelessWidget {
               final mq = MediaQuery.of(context);
               // Accessibility: honour the user's text-size setting but cap it so
               // large fonts never break fixed-height chrome.
+              // Tablet / desktop: a centred column, wide enough to use the screen without stretching phone layouts.
+              final isWide = mq.size.width >= 600;
+              final columnWidth = isWide ? (mq.size.width * 0.6).clamp(480.0, 760.0) : mq.size.width;
               final scaled = MediaQuery(
                 data: mq.copyWith(
+                  // Screens that read MediaQuery.size must see the column, not the whole display.
+                  size: Size(columnWidth, mq.size.height),
                   textScaler: mq.textScaler.clamp(minScaleFactor: 1.0, maxScaleFactor: 1.3),
                 ),
                 child: child ?? const SizedBox.shrink(),
               );
-              // Phones: full-bleed. Tablet / desktop: centre a phone-width column on
-              // a neutral backdrop instead of stretching the mobile layout wide.
+              // Phones: full-bleed. Tablet / desktop: the column sits on a neutral backdrop.
               final Widget content;
-              if (mq.size.width < 600) {
+              if (!isWide) {
                 content = scaled;
               } else {
                 content = ColoredBox(
                   color: const Color(0xFF0C171C),
                   child: Center(
                     child: Container(
-                      width: 428,
+                      width: columnWidth,
                       height: double.infinity,
                       decoration: const BoxDecoration(
                         color: SL.bg,
