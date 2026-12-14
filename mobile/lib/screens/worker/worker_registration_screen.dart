@@ -424,9 +424,14 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
                 WidgetSpan(
                   alignment: PlaceholderAlignment.middle,
                   child: GestureDetector(
-                    onTap: () => Navigator.maybePop(context),
-                    child: Text('Sign in',
-                        style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.teal)),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.pushNamedAndRemoveUntil(
+                        context, Routes.signIn, (r) => r.isFirst),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+                      child: Text('Sign in',
+                          style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.teal)),
+                    ),
                   ),
                 ),
               ]),

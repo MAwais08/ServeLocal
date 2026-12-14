@@ -35,21 +35,30 @@ class CountryCodeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      label: 'Country code ${country.dialCode}',
+      excludeSemantics: true,
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(width: 8),
-          Text(country.flag, style: const TextStyle(fontSize: 18)),
-          const SizedBox(width: 6),
-          Text(country.dialCode, style: SL.manrope(14, weight: FontWeight.w800, color: SL.ink)),
-          const Icon(Icons.expand_more_rounded, size: 18, color: SL.hint),
-          const SizedBox(width: 6),
-          Container(width: 1, height: 22, color: SL.border),
-          const SizedBox(width: 10),
-        ],
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(width: 8),
+              Text(country.flag, style: const TextStyle(fontSize: 18)),
+              const SizedBox(width: 6),
+              Text(country.dialCode, style: SL.manrope(14, weight: FontWeight.w800, color: SL.ink)),
+              const Icon(Icons.expand_more_rounded, size: 18, color: SL.hint),
+              const SizedBox(width: 6),
+              Container(width: 1, height: 22, color: SL.border),
+              const SizedBox(width: 10),
+            ],
+          ),
+        ),
       ),
     );
   }

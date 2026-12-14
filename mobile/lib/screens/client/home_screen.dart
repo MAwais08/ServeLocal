@@ -166,7 +166,9 @@ class _HomeScreenState extends State<HomeScreen> {
         child: CustomPaint(
           painter: const SLDottedTexturePainter(),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 16, 22, 36),
+            // The search card overlaps the header's bottom edge and grows with text size, so grow the padding too.
+            padding: EdgeInsets.fromLTRB(22, MediaQuery.paddingOf(context).top + 16, 22,
+                36 + (MediaQuery.textScalerOf(context).scale(1) - 1) * 48),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -322,11 +324,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 8),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text(
-                      cat.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: SL.manrope(11, weight: FontWeight.w700, color: SL.label),
+                    // Shrink to fit so large text never cuts a service name to "Plumbi…".
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        cat.label,
+                        maxLines: 1,
+                        style: SL.manrope(11, weight: FontWeight.w700, color: SL.label),
+                      ),
                     ),
                   ),
                 ],

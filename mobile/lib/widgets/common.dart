@@ -268,21 +268,29 @@ class SLBackButton extends StatelessWidget {
       button: true,
       label: 'Back',
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap ?? () => _back(context),
-        child: Container(
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: dark
-                ? const Color(0x8C122028)
-                : Colors.white.withValues(alpha: .14),
-          ),
-          child: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            size: 16,
-            color: Colors.white,
+        // 48 dp touch target around the 40 dp visual circle.
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: dark
+                    ? const Color(0x8C122028)
+                    : Colors.white.withValues(alpha: .14),
+              ),
+              child: const Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: 16,
+                color: Colors.white,
+              ),
+            ),
           ),
         ),
       ),

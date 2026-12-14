@@ -404,7 +404,10 @@ class Booking {
         ? null
         : (json['timeZone'] as String? ?? (json['worker'] as Map?)?['timeZone'] as String? ?? 'America/Chicago');
 
-    final dateStr = '${shown.month}/${shown.day}/${shown.year}';
+    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final dateStr =
+        '${weekdays[shown.weekday - 1]}, ${months[shown.month - 1]} ${shown.day}, ${shown.year}';
     final hour = shown.hour > 12 ? shown.hour - 12 : (shown.hour == 0 ? 12 : shown.hour);
     final period = shown.hour >= 12 ? 'PM' : 'AM';
     final minuteStr = shown.minute.toString().padLeft(2, '0');

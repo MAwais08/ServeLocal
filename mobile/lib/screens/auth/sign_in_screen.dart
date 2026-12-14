@@ -294,9 +294,10 @@ class _SignInScreenState extends State<SignInScreen> {
                           Align(
                             alignment: Alignment.centerRight,
                             child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
                               onTap: () => Navigator.pushNamed(context, Routes.forgotPassword),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 4),
+                                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
                                 child: Text('Forgot password?',
                                     style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.teal)),
                               ),
@@ -315,9 +316,13 @@ class _SignInScreenState extends State<SignInScreen> {
                           WidgetSpan(
                             alignment: PlaceholderAlignment.middle,
                             child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
                               onTap: () => Navigator.pushNamed(context, Routes.createAccount),
-                              child: Text('Create account',
-                                  style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.teal)),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+                                child: Text('Create account',
+                                    style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.teal)),
+                              ),
                             ),
                           ),
                         ]),

@@ -31,6 +31,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   final _password = TextEditingController();
   bool _agree = false;
   bool _busy = false;
+  bool _termsError = false;
   String? _errorMessage;
   CountryCode _country = CountryCode.us;
 
@@ -47,7 +48,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     if (!_formKey.currentState!.validate()) return;
     context.read<SignupController>().isCompletingSocialProfile = false;
     if (!_agree) {
-      slSnack(context, 'Please accept the Terms & Privacy Policy', icon: Icons.info_outline);
+      setState(() => _termsError = true);
+      slSnack(context, 'Please accept the Terms & Privacy Policy', icon: Icons.error_outline);
       return;
     }
     setState(() {
@@ -79,7 +81,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
         _errorMessage = e.message;
         _busy = false;
       });
-      slSnack(context, e.message, icon: Icons.error_outline);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -226,7 +227,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: SL.border),
+                        border: Border.all(color: _termsError && !_agree ? SL.red : SL.border),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
@@ -280,9 +281,14 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                           WidgetSpan(
                             alignment: PlaceholderAlignment.middle,
                             child: GestureDetector(
-                              onTap: () => Navigator.maybePop(context),
-                              child: Text('Sign in',
-                                  style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.teal)),
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => Navigator.pushNamedAndRemoveUntil(
+                                  context, Routes.signIn, (r) => r.isFirst),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+                                child: Text('Sign in',
+                                    style: SL.manrope(13.5, weight: FontWeight.w800, color: SL.teal)),
+                              ),
                             ),
                           ),
                         ]),

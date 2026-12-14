@@ -29,7 +29,11 @@ class SLTextField extends StatefulWidget {
     this.textCapitalization = TextCapitalization.none,
     this.onSubmitted,
     this.hasError = false,
+    this.semanticLabel,
   });
+
+  /// Screen-reader name; falls back to [hint].
+  final String? semanticLabel;
 
   final TextEditingController? controller;
   final FocusNode? focusNode;
@@ -139,7 +143,11 @@ class _SLTextFieldState extends State<SLTextField> {
                 ),
               ],
       ),
-      child: TextFormField(
+      child: Semantics(
+        // The visible field label is a separate Text, so name the field from its hint for screen readers.
+        label: widget.semanticLabel ?? widget.hint,
+        textField: true,
+        child: TextFormField(
         controller: widget.controller,
         focusNode: _focusNode,
         keyboardType: widget.keyboardType ??
@@ -192,6 +200,7 @@ class _SLTextFieldState extends State<SLTextField> {
           focusedErrorBorder: _border(SL.red, 1.8),
           errorStyle: SL.manrope(11.5, weight: FontWeight.w600, color: SL.red),
         ),
+        ),
       ),
     );
   }
@@ -200,11 +209,23 @@ class _SLTextFieldState extends State<SLTextField> {
     if (widget.obscure) {
       return Padding(
         padding: const EdgeInsets.only(right: 14),
-        child: GestureDetector(
+        child: Semantics(
+          button: true,
+          label: _obscured ? 'Show password' : 'Hide password',
+          excludeSemantics: true,
           onTap: () => setState(() => _obscured = !_obscured),
-          child: Text(
-            _obscured ? 'Show' : 'Hide',
-            style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.teal),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _obscured = !_obscured),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Center(
+                child: Text(
+                  _obscured ? 'Show' : 'Hide',
+                  style: SL.manrope(12.5, weight: FontWeight.w700, color: SL.teal),
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -349,7 +370,9 @@ class SLOtpFieldState extends State<SLOtpField> {
           }
           return KeyEventResult.ignored;
         },
-        child: TextField(
+        child: Semantics(
+          label: 'Code digit ${i + 1} of ${widget.length}',
+          child: TextField(
           controller: _controllers[i],
           focusNode: _nodes[i],
           autofocus: i == 0,
@@ -380,6 +403,7 @@ class SLOtpFieldState extends State<SLOtpField> {
                 width: 2.0,
               ),
             ),
+          ),
           ),
         ),
       ),
