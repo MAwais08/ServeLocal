@@ -45,6 +45,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   bool _isSection4Confirmed = false;
   bool _addressError = false;
   bool _issueError = false;
+  // Set when Confirm/Review is tapped, so an empty description shows the red counter + hint.
+  bool _descTried = false;
 
   // Section-3 "access notes" — presentational/local only.
   final Set<String> _selectedAccessNotes = {};
@@ -206,12 +208,14 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
 
   void _confirmSection4() {
     final desc = _descriptionCtl.text.trim();
-    if (desc.isEmpty || desc.length < 10) {
-      slSnack(context, 'Description must be at least 10 characters', icon: Icons.error_outline);
-      return;
-    }
-    if (desc.length > 500) {
-      slSnack(context, 'Description cannot exceed 500 characters', icon: Icons.error_outline);
+    if (desc.length < 10 || desc.length > 500) {
+      setState(() => _descTried = true);
+      slSnack(
+          context,
+          desc.length > 500
+              ? 'Description cannot exceed 500 characters'
+              : 'Description must be at least 10 characters',
+          icon: Icons.error_outline);
       return;
     }
     FocusScope.of(context).unfocus();
@@ -645,7 +649,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     final descLen = _descriptionCtl.text.length;
     final hasTyped = descLen > 0;
     // Only show error state once user has started typing
-    final descErr = hasTyped && (descLen < 10 || descLen > 500);
+    final descErr = (hasTyped || _descTried) && (descLen < 10 || descLen > 500);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -789,6 +793,14 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           maxLines: 5,
           minLines: 4,
         ),
+        if (descErr) ...[
+          const SizedBox(height: 6),
+          Text(
+              descLen > 500
+                  ? 'Keep it under 500 characters.'
+                  : 'Required: describe the issue in at least 10 characters.',
+              style: SL.manrope(11.5, weight: FontWeight.w700, color: SL.red)),
+        ],
         const SizedBox(height: 18),
         _sectionConfirmButton('Confirm details', _confirmSection4),
       ],

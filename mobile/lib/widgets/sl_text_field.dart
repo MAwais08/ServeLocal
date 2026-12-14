@@ -293,7 +293,8 @@ class SLOtpFieldState extends State<SLOtpField> {
       children: [
         for (var i = 0; i < widget.length; i++) ...[
           if (i > 0) const SizedBox(width: 8),
-          _buildOtpBox(i),
+          // Flexible: the fixed 48 px box is clamped to its share, so six boxes fit a 360 dp phone.
+          Flexible(child: _buildOtpBox(i)),
         ],
       ],
     );
