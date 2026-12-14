@@ -396,7 +396,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           controller: _addressCtl,
           focusNode: _addressFocusNode,
           icon: Icons.location_on_outlined,
-          hint: 'Enter service address (street, city, ZIP)',
+          hint: 'Street, city, ZIP',
           hasError: _addressError,
           onChanged: (_) {
             if (_addressError) setState(() => _addressError = false);
@@ -766,6 +766,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             const SizedBox(width: 6),
             Text('Describe the issue',
                 style: SL.sora(12.5, weight: FontWeight.w700, color: SL.ink)),
+            const SizedBox(width: 6),
+            Text('Required', style: SL.manrope(11, weight: FontWeight.w700, color: SL.red)),
             const Spacer(),
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
@@ -837,7 +839,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     final doneCount = isAllCompleted ? 4 : _completedCount;
 
     final summary = isAllCompleted
-        ? '${draft.dateLabel} · ${draft.timeLabel} · ${_issueCtl.text.trim()}'
+        ? '${draft.dateLabel} · ${formatBookingTimeInZone(draft.timeLabel, draft.timeZone)} · ${_issueCtl.text.trim()}'
         : '$doneCount of 4 sections confirmed · Confirm all to review';
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

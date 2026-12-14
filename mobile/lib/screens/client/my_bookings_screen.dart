@@ -483,6 +483,7 @@ class _MyBookingsListState extends State<MyBookingsList> {
                                 firstName.toLowerCase().contains('service') || firstName.trim().isEmpty
                                     ? "Awaiting worker's confirmation"
                                     : "Awaiting $firstName's confirmation",
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: SL.manrope(11.5, weight: FontWeight.w800, color: const Color(0xFFE65100))),
                           ),

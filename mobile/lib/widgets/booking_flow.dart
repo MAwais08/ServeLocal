@@ -193,7 +193,7 @@ class _SLAccordionSectionState extends State<SLAccordionSection> {
                     Text(widget.doneLabel!, style: SL.manrope(10, weight: FontWeight.w600, color: SL.hint)),
                   Text(
                     widget.doneValue ?? widget.title,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: SL.sora(12.5, color: SL.ink),
                   ),

@@ -33,6 +33,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   bool _busy = false;
   bool _termsError = false;
   String? _errorMessage;
+  final _scroll = ScrollController();
   CountryCode _country = CountryCode.us;
 
   @override
@@ -41,6 +42,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     _email.dispose();
     _phone.dispose();
     _password.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -77,18 +79,24 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       Navigator.pushNamed(context, Routes.verifyPhone);
     } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() {
-        _errorMessage = e.message;
-        _busy = false;
-      });
+      _showError(e.message);
     } catch (e) {
       if (!mounted) return;
-      setState(() {
-        _errorMessage = e.toString().replaceFirst(RegExp(r'^Exception:\s*'), '');
-        _busy = false;
-      });
-      slSnack(context, e.toString(), icon: Icons.error_outline);
+      _showError(e.toString().replaceFirst(RegExp(r'^Exception:\s*'), ''));
     }
+  }
+
+  /// Shows the banner and scrolls to it: it sits above the form and was off-screen after Continue.
+  void _showError(String message) {
+    setState(() {
+      _errorMessage = message;
+      _busy = false;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+      }
+    });
   }
 
   @override
@@ -127,6 +135,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
               child: Form(
                 key: _formKey,
                 child: ListView(
+                  controller: _scroll,
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 26),
                   children: [
                     if (_errorMessage != null) ...[
@@ -148,6 +157,17 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                                 style: SL.manrope(13, weight: FontWeight.w600, color: const Color(0xFF991B1B)),
                               ),
                             ),
+                            if (_errorMessage!.toLowerCase().contains('already exists'))
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => Navigator.pushNamedAndRemoveUntil(
+                                    context, Routes.signIn, (r) => r.isFirst),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                                  child: Text('Sign in',
+                                      style: SL.manrope(13, weight: FontWeight.w800, color: SL.teal)),
+                                ),
+                              ),
                           ],
                         ),
                       ),

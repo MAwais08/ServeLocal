@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/models.dart';
 import '../../routes.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -576,7 +577,7 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
         bottomNavigationBar: SLStickyContinueBar(
           summary: _selectedTime.isEmpty
               ? 'Select a time slot to continue'
-              : '${_weekdayNames[_selectedDate.weekday % 7]}, ${_monthNames[_selectedDate.month - 1]} ${_selectedDate.day}  ·  $_selectedTime',
+              : '${_weekdayNames[_selectedDate.weekday % 7]}, ${_monthNames[_selectedDate.month - 1]} ${_selectedDate.day}  ·  ${formatBookingTimeInZone(_selectedTime, _zone)}',
           ctaLabel: 'Continue to details',
           onTap: _continue,
         ),
