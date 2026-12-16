@@ -105,7 +105,8 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     _dates = List.generate(14, (i) => today.add(Duration(days: i)));
-    _selectedTime = _earliestAvailableSlot() ?? '';
+    // Nothing is preselected: the summary bar must not show a time the user never picked.
+    _selectedTime = '';
     WidgetsBinding.instance.addPostFrameCallback((_) => _fetchSlots());
   }
 
@@ -162,9 +163,10 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
   /// jumps forward to the new date's earliest available slot if the
   /// previously-selected time now falls inside the notice window.
   void _reconcileSelectedTime() {
-    if (_isSlotDisabled(_selectedTime)) {
-      _selectedTime = _earliestAvailableSlot() ?? _selectedTime;
-    }
+    if (_selectedTime.isEmpty) return;
+    // A pick that is no longer offered (other day, or inside the notice window) is cleared, not silently moved.
+    final offered = _allSlots.contains(_selectedTime) || _selectedTime == _customTime;
+    if (!offered || _isSlotDisabled(_selectedTime)) _selectedTime = '';
   }
 
   Future<void> _pickCustomDate() async {
@@ -241,7 +243,7 @@ class _BookingTimeScreenState extends State<BookingTimeScreen> {
       slSnack(
         context,
         'Please select a time slot before continuing.',
-        icon: Icons.access_time_outlined,
+        icon: Icons.error_outline,
       );
       return;
     }

@@ -35,6 +35,9 @@ class _SignInScreenState extends State<SignInScreen> {
     // e.g. when a test swaps out the whole tree, throwing "Looking up a
     // deactivated widget's ancestor is unsafe").
     _session = context.read<SessionState>();
+    // Sign-up passes the email the user already typed, so they do not retype it.
+    final arg = ModalRoute.of(context)?.settings.arguments;
+    if (arg is String && arg.isNotEmpty && _email.text.isEmpty) _email.text = arg;
   }
 
   @override

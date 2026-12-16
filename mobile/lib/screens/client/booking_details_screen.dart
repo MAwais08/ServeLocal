@@ -92,9 +92,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     if (draft.description.isNotEmpty && draft.description.length >= 10) {
       _isSection4Confirmed = true;
       _maxUnlockedSection = 4;
-    } else if (draft.issueType.isNotEmpty) {
-      _maxUnlockedSection = 2;
     } else if (draft.address.isNotEmpty) {
+      // The issue type is pre-filled from the service title, so it is never counted as confirmed by itself.
       _maxUnlockedSection = 2;
     }
 
@@ -142,7 +141,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     if (index == 4) {
       return _isSection4Confirmed ? SLAccordionState.done : SLAccordionState.locked;
     }
-    if (index <= _maxUnlockedSection) return SLAccordionState.done;
+    // Done = confirmed. The section equal to _maxUnlockedSection is unlocked but not confirmed yet.
+    if (index < _maxUnlockedSection) return SLAccordionState.done;
     return SLAccordionState.locked;
   }
 

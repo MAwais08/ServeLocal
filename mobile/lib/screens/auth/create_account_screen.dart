@@ -63,7 +63,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       signup.role = UserRole.client;
       final fullPhone = '${_country.dialCode}${_phone.text.trim().replaceAll(RegExp(r'\D'), '')}';
       await AuthService().checkAvailability(
-        email: _email.text.trim(),
+        email: _email.text.trim().toLowerCase(),
         phone: fullPhone,
         role: UserRole.client,
       );
@@ -72,7 +72,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
 
       final draft = signup.draft;
       draft.name = _name.text.trim();
-      draft.email = _email.text.trim();
+      draft.email = _email.text.trim().toLowerCase();
       draft.phone = fullPhone;
       draft.password = _password.text;
       FocusScope.of(context).unfocus();
@@ -161,7 +161,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                               GestureDetector(
                                 behavior: HitTestBehavior.opaque,
                                 onTap: () => Navigator.pushNamedAndRemoveUntil(
-                                    context, Routes.signIn, (r) => r.isFirst),
+                                    context, Routes.signIn, (r) => r.isFirst,
+                                    arguments: _email.text.trim()),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
                                   child: Text('Sign in',
@@ -303,7 +304,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onTap: () => Navigator.pushNamedAndRemoveUntil(
-                                  context, Routes.signIn, (r) => r.isFirst),
+                                  context, Routes.signIn, (r) => r.isFirst,
+                                    arguments: _email.text.trim()),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
                                 child: Text('Sign in',
